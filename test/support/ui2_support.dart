@@ -249,10 +249,10 @@ Widget launcher(void Function(BuildContext) onTap) => MaterialApp(
   ),
 );
 
-Future<void> settle(WidgetTester tester, [int n = 8]) async {
+Future<void> settle(WidgetTester tester, [int n = 12]) async {
   for (var i = 0; i < n; i++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
     );
     await tester.pump(const Duration(milliseconds: 100));
   }

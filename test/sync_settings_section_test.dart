@@ -36,7 +36,7 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 40; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }

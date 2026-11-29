@@ -71,6 +71,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Create the Gradle wrapper
+        run: flutter build apk --config-only
+
       - name: JUnit (RemoteTerminalSession)
         working-directory: android
         run: ./gradlew :termux_terminal_view:testDebugUnitTest --stacktrace

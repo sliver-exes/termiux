@@ -25,9 +25,7 @@ bool _registered = false;
 
 /// Registers [kBundledLicenses] with Flutter's [LicenseRegistry] so they show
 /// up on the page opened by `showLicensePage`. Idempotent.
-void registerBundledLicenses([
-  Future<String> Function(String path)? load,
-]) {
+void registerBundledLicenses([Future<String> Function(String path)? load]) {
   if (_registered && load == null) return;
   _registered = true;
   final loader = load ?? rootBundle.loadString;

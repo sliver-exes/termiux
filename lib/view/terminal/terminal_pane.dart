@@ -183,33 +183,73 @@ class _TerminalPaneState extends State<TerminalPane> {
           color: theme.background,
           child: Column(
             children: [
-              if (dropped)
+              if (dropped && s.reconnect.active)
                 Material(
-                  key: const Key('reconnectBanner'),
+                  key: const Key('reconnectingBanner'),
                   color: terminalStatusBannerBackgroundColor(colorScheme),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 6,
+                      vertical: 4,
                     ),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: Text(
-                            s.lastError ?? 'Connection lost',
-                            style: TextStyle(
-                              color: terminalStatusBannerForegroundColor(
-                                colorScheme,
-                              ),
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: terminalStatusBannerForegroundColor(
+                              colorScheme,
                             ),
                           ),
                         ),
-                        TextButton(
-                          key: const Key('reconnectButton'),
-                          onPressed: widget.onReconnect,
-                          child: const Text('Reconnect'),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Reconnecting… (attempt ${s.reconnect.attempt})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: terminalStatusBannerForegroundColor(
+                              colorScheme,
+                            ),
+                          ),
                         ),
                       ],
+                    ),
+                  ),
+                )
+              else if (dropped)
+                Material(
+                  key: const Key('reconnectBanner'),
+                  color: terminalStatusBannerBackgroundColor(colorScheme),
+                  child: InkWell(
+                    onTap: widget.onReconnect,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.reconnect.phase == ReconnectPhase.gaveUp
+                                  ? 'Disconnected — Tap to reconnect'
+                                  : s.lastError ?? 'Connection lost',
+                              style: TextStyle(
+                                color: terminalStatusBannerForegroundColor(
+                                  colorScheme,
+                                ),
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            key: const Key('reconnectButton'),
+                            onPressed: widget.onReconnect,
+                            child: const Text('Reconnect'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

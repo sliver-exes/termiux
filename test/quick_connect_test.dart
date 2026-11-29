@@ -7,9 +7,18 @@ void main() {
       QuickTarget(host: h, username: u, port: p);
 
   test('ssh command forms', () {
-    expect(parseQuickConnect('ssh root@10.0.0.1 -p 2222'), t('10.0.0.1', 'root', 2222));
-    expect(parseQuickConnect('ssh -p 2222 root@10.0.0.1'), t('10.0.0.1', 'root', 2222));
-    expect(parseQuickConnect('ssh -p2222 me@box.example.com'), t('box.example.com', 'me', 2222));
+    expect(
+      parseQuickConnect('ssh root@10.0.0.1 -p 2222'),
+      t('10.0.0.1', 'root', 2222),
+    );
+    expect(
+      parseQuickConnect('ssh -p 2222 root@10.0.0.1'),
+      t('10.0.0.1', 'root', 2222),
+    );
+    expect(
+      parseQuickConnect('ssh -p2222 me@box.example.com'),
+      t('box.example.com', 'me', 2222),
+    );
     expect(parseQuickConnect('ssh me@box'), t('box', 'me'));
     expect(parseQuickConnect('  ssh   host  '), t('host'));
     expect(parseQuickConnect('ssh://me@host:2200'), t('host', 'me', 2200));

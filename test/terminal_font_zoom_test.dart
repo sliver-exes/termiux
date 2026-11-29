@@ -68,5 +68,4 @@ void main() {
       expect(zoomedTerminalFontSize(13, 0.1), 8);
     });
   });
-
 }

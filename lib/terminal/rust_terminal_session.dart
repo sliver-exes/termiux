@@ -32,14 +32,14 @@ class RustTerminalSession implements TerminalSession {
   void resize(int cols, int rows) => _shell.resize(cols: cols, rows: rows);
 
   @override
+  int? get exitStatus => _shell.exitStatus();
+
+  @override
   Future<void> get done => _done.future;
 
   @override
   Future<void> close() async {
     _shell.close();
-    await _done.future.timeout(
-      const Duration(seconds: 3),
-      onTimeout: () {},
-    );
+    await _done.future.timeout(const Duration(seconds: 3), onTimeout: () {});
   }
 }

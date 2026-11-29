@@ -10,6 +10,8 @@ import 'package:termiux/data/store/record_repository.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
+import 'package:termiux/session/services_reconnect_connector.dart';
+import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
 import 'package:termiux/crypto/rust_vault_crypto.dart';
 import 'package:termiux/ssh/rust_ssh_connector.dart';
@@ -110,7 +112,7 @@ class Services {
     await backup.init();
     final scheduler = SyncScheduler(engine: sync, store: store, backup: backup)
       ..start();
-    return _instance = Services(
+    final services = _instance = Services(
       store: store,
       rclone: rclone,
       sync: sync,
@@ -118,6 +120,11 @@ class Services {
       syncScheduler: scheduler,
       ssh: const RustSshConnector(),
     );
+    SessionManager.instance
+      ..reconnectFactory = ((session) =>
+          ServicesReconnectConnector(session, services))
+      ..observeLifecycle();
+    return services;
   }
 
   /// Installs [services] as the global instance (widget tests).

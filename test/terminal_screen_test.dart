@@ -38,7 +38,18 @@ void main() {
     await tester.pump();
 
     expect(find.text('box'), findsOneWidget);
-    for (final k in ['ESC', '/', '|', 'HOME', 'END', 'PGUP', 'TAB', 'CTRL', 'ALT', 'PGDN']) {
+    for (final k in [
+      'ESC',
+      '/',
+      '|',
+      'HOME',
+      'END',
+      'PGUP',
+      'TAB',
+      'CTRL',
+      'ALT',
+      'PGDN',
+    ]) {
       expect(find.byKey(Key('extraKey_$k')), findsOneWidget, reason: k);
     }
 

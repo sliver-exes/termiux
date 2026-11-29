@@ -1,13 +1,14 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/session/reconnect_controller.dart';
 import 'package:termiux/session/session_service.dart';
 
 /// The list of open sessions (terminal and SFTP). A plain
 /// [ChangeNotifier]; the Connections tab and the terminal tab strip observe
 /// it. Keeps the Android foreground service in step with the session count.
-class SessionManager extends ChangeNotifier {
+class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
   SessionManager({SessionServiceBridge? service})
     : _service = service ?? SessionServiceBridge();
 
@@ -16,6 +17,28 @@ class SessionManager extends ChangeNotifier {
 
   /// Replaces the global manager (widget tests).
   static void forTest(SessionManager manager) => _instance = manager;
+
+  /// Builds the connector that silently reconnects a dropped terminal of
+  /// [Host]. Null (tests) disables auto-reconnect.
+  ReconnectConnector Function(AppSession session)? reconnectFactory;
+
+  /// Timer source of the reconnect controllers (tests inject a fake).
+  ReconnectTimerFactory? reconnectTimers;
+
+  final Map<String, ReconnectController> _reconnectors = {};
+
+  /// Retries pending reconnects when the app returns to the foreground (the
+  /// network may have changed meanwhile).
+  void observeLifecycle() => WidgetsBinding.instance.addObserver(this);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      for (final r in _reconnectors.values) {
+        r.nudge();
+      }
+    }
+  }
 
   final SessionServiceBridge _service;
   final List<AppSession> _sessions = <AppSession>[];
@@ -40,6 +63,14 @@ class SessionManager extends ChangeNotifier {
   AppSession create(Host host, SessionKind kind) {
     final s = AppSession(id: 's${++_seq}', host: host, kind: kind);
     s.addListener(_changed);
+    final factory = reconnectFactory;
+    if (kind == SessionKind.terminal && factory != null) {
+      _reconnectors[s.id] = ReconnectController(
+        session: s,
+        connector: factory(s),
+        timers: reconnectTimers,
+      );
+    }
     _sessions.add(s);
     _changed();
     return s;
@@ -56,6 +87,7 @@ class SessionManager extends ChangeNotifier {
   }
 
   Future<void> close(AppSession s) async {
+    _reconnectors.remove(s.id)?.dispose();
     await s.close();
     s.removeListener(_changed);
     _sessions.remove(s);

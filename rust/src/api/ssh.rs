@@ -384,8 +384,13 @@ pub async fn ssh_connect_core(
 
 pub struct ShellHandle {
     tx: mpsc::UnboundedSender<ShellCmd>,
+    /// Exit status reported by the remote shell; `EXIT_NONE` until one arrives.
+    exit: std::sync::Arc<std::sync::atomic::AtomicI64>,
     out_rx: Mutex<Option<mpsc::UnboundedReceiver<Vec<u8>>>>,
 }
+
+#[frb(ignore)]
+const EXIT_NONE: i64 = -1;
 
 #[frb(ignore)]
 enum ShellCmd {
@@ -419,6 +424,15 @@ impl ShellHandle {
     #[frb(sync)]
     pub fn close(&self) {
         let _ = self.tx.send(ShellCmd::Close);
+    }
+
+    /// Exit status the remote shell reported (a signal counts as 255), or
+    /// None when the stream ended without one (connection dropped). Valid
+    /// once the output stream has ended.
+    #[frb(sync)]
+    pub fn exit_status(&self) -> Option<u32> {
+        let v = self.exit.load(std::sync::atomic::Ordering::SeqCst);
+        if v == EXIT_NONE { None } else { Some(v as u32) }
     }
 }
 
@@ -572,12 +586,20 @@ impl SshSession {
         ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[]).await?;
         ch.request_shell(true).await?;
         let (tx, mut rx) = mpsc::unbounded_channel::<ShellCmd>();
+        let exit = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(EXIT_NONE));
+        let exit_task = exit.clone();
         tokio::spawn(async move {
             loop {
                 tokio::select! {
                     m = ch.wait() => match m {
                         Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
                             if !on_output(data[..].to_vec()) { break; }
+                        }
+                        Some(ChannelMsg::ExitStatus { exit_status }) => {
+                            exit_task.store(exit_status as i64, std::sync::atomic::Ordering::SeqCst);
+                        }
+                        Some(ChannelMsg::ExitSignal { .. }) => {
+                            exit_task.store(255, std::sync::atomic::Ordering::SeqCst);
                         }
                         Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                         Some(_) => {}
@@ -591,7 +613,7 @@ impl SshSession {
             }
             let _ = ch.close().await;
         });
-        Ok(ShellHandle { tx, out_rx: Mutex::new(None) })
+        Ok(ShellHandle { tx, exit, out_rx: Mutex::new(None) })
     }
 
     /// Detects the remote OS with one exec probe (falls back to `cmd /c ver`).

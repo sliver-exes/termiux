@@ -46,7 +46,6 @@ Future<GroupChoice?> chooseGroup(
   );
 }
 
-
 /// Generic single-choice dialog over `(id, label)` pairs. Returns the chosen
 /// id, [none] for the "None" row, or null when dismissed.
 Future<String?> chooseOne(

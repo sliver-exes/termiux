@@ -60,6 +60,9 @@ void main() {
     final r = await runner.run(['lsd', 'remote:']);
     expect(r.ok, isFalse);
     expect(r.exitCode, 3);
-    expect(r.stdout.trim(), 'args:--config ${dir.path}/rclone.conf lsd remote:');
+    expect(
+      r.stdout.trim(),
+      'args:--config ${dir.path}/rclone.conf lsd remote:',
+    );
   });
 }

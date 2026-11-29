@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 413137038;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1696018486;
 
 // Section: executor
 
@@ -1586,6 +1586,53 @@ fn wire__crate__api__ssh__ShellHandle_close_impl(
                 let output_ok = Ok::<_, ()>({
                     crate::api::ssh::ShellHandle::close(&*api_that_guard);
                 })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__ssh__ShellHandle_exit_status_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ShellHandle_exit_status",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Ok::<_, ()>(crate::api::ssh::ShellHandle::exit_status(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -4028,41 +4075,41 @@ fn pde_ffi_dispatcher_primary_impl(
         24 => wire__crate__api__sftp__SftpHandle_write_text_impl(port, ptr, rust_vec_len, data_len),
         25 => wire__crate__api__sftp__SftpWriter_finish_impl(port, ptr, rust_vec_len, data_len),
         26 => wire__crate__api__sftp__SftpWriter_write_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__ssh__ShellHandle_output_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__ssh__SshSession_close_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__ssh__SshSession_detect_os_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__ssh__SshSession_exec_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__ssh__SshSession_forward_dynamic_impl(
+        29 => wire__crate__api__ssh__ShellHandle_output_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ssh__SshSession_close_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__ssh__SshSession_detect_os_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__ssh__SshSession_exec_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__ssh__SshSession_forward_dynamic_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => {
+        36 => {
             wire__crate__api__ssh__SshSession_forward_local_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => {
+        37 => {
             wire__crate__api__ssh__SshSession_forward_remote_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__ssh__SshSession_open_shell_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__ssh__SshSession_wait_closed_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__keys__fingerprint_of_public_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__keys__generate_key_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__keys__import_key_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__common__init_app_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__os_detect__parse_os_probe_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__keys__public_key_of_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__transfer__transfer_server_to_server_impl(
+        40 => wire__crate__api__ssh__SshSession_open_shell_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__ssh__SshSession_wait_closed_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__keys__fingerprint_of_public_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__keys__generate_key_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__keys__import_key_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__common__init_app_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__os_detect__parse_os_probe_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__keys__public_key_of_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__transfer__transfer_server_to_server_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__vault__vault_create_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__vault__vault_derive_key_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__vault__vault_unlock_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__vault__vault_create_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__vault__vault_derive_key_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__vault__vault_unlock_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4080,19 +4127,20 @@ fn pde_ffi_dispatcher_sync_impl(
         3 => wire__crate__api__common__CancelToken_new_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__ssh__ForwardHandle_port_impl(ptr, rust_vec_len, data_len),
         27 => wire__crate__api__ssh__ShellHandle_close_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__ssh__ShellHandle_resize_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__ssh__ShellHandle_write_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__ssh__SshSession_host_key_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__ssh__SshSession_is_closed_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__ssh__evaluate_known_host_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__vault__random_bytes_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__vault__vault_aad_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__vault__vault_default_params_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__vault__vault_is_v2_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__vault__vault_make_key_check_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__vault__vault_open_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__vault__vault_seal_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__vault__vault_verify_key_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__ssh__ShellHandle_exit_status_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__ssh__ShellHandle_resize_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__ssh__ShellHandle_write_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__ssh__SshSession_host_key_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__ssh__SshSession_is_closed_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__ssh__evaluate_known_host_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__vault__random_bytes_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__vault__vault_aad_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__vault__vault_default_params_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__vault__vault_is_v2_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__vault__vault_make_key_check_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__vault__vault_open_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__vault__vault_seal_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__vault__vault_verify_key_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

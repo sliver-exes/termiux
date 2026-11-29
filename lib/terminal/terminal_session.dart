@@ -13,6 +13,10 @@ abstract interface class TerminalSession {
   /// Tells the remote pty the visible size in character cells.
   void resize(int cols, int rows);
 
+  /// Exit status the remote shell reported, once [done] completed; null when
+  /// the stream ended without one (the connection dropped, or [close]).
+  int? get exitStatus;
+
   /// Completes when the session ended (remote exit, drop, or [close]).
   Future<void> get done;
 

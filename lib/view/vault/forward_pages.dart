@@ -12,7 +12,8 @@ import 'package:termiux/view/vault/page_frame.dart';
 String describeForward(PortForward f) {
   final bind = '${f.bindHost}:${f.bindPort}';
   return switch (f.kind) {
-    ForwardKind.local => 'Local $bind -> ${f.destHost ?? '?'}:${f.destPort ?? '?'}',
+    ForwardKind.local =>
+      'Local $bind -> ${f.destHost ?? '?'}:${f.destPort ?? '?'}',
     ForwardKind.remote =>
       'Remote $bind -> ${f.destHost ?? '?'}:${f.destPort ?? '?'}',
     ForwardKind.dynamic => 'SOCKS proxy on $bind',
@@ -52,7 +53,8 @@ class ForwardsPage extends StatelessWidget {
       empty: (ctx) => EmptyState(
         icon: Icons.arrow_forward_rounded,
         title: 'Set up port forwarding',
-        text: 'Reach a service on a server through a local port, or expose a '
+        text:
+            'Reach a service on a server through a local port, or expose a '
             'local one on the server.',
         actionLabel: 'New rule',
         onAction: () => pushPage<void>(ctx, const ForwardEditor()),
@@ -151,13 +153,13 @@ class _ForwardEditorState extends State<ForwardEditor> {
   static const _explain = {
     ForwardKind.local:
         'Local: connections to a port on this device are carried through the '
-            'host to an address it can reach.',
+        'host to an address it can reach.',
     ForwardKind.remote:
         'Remote: a port on the host is carried back to an address this '
-            'device can reach.',
+        'device can reach.',
     ForwardKind.dynamic:
         'Dynamic: a SOCKS proxy on this device that sends traffic out '
-            'through the host.',
+        'through the host.',
   };
 
   @override

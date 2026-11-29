@@ -81,43 +81,39 @@ class KeychainPage extends StatelessWidget {
 }
 
 /// "New SSH key": Generate, Paste, or Import from a file.
-Future<void> showNewKeySheet(BuildContext context) => showActionSheet(
-  context,
-  [
-    SheetItem(
-      Icons.auto_awesome_rounded,
-      'Generate',
-      () => pushPage<void>(context, const KeyGenerateEditor()),
-      key: const Key('keyGenerate'),
-    ),
-    SheetItem(
-      Icons.content_paste_rounded,
-      'Paste',
-      () => pushPage<void>(context, const KeyImportEditor()),
-      key: const Key('keyPaste'),
-    ),
-    SheetItem(Icons.upload_file_rounded, 'Import from file', () async {
-      String? text;
-      try {
-        final f = await FilePicker.pickFile(dialogTitle: 'Choose a private key');
-        if (f?.path != null) {
-          text = await File(f!.path!).readAsString();
-        }
-      } on Object catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Could not read the file: $e')));
-        }
-        return;
+Future<void> showNewKeySheet(BuildContext context) => showActionSheet(context, [
+  SheetItem(
+    Icons.auto_awesome_rounded,
+    'Generate',
+    () => pushPage<void>(context, const KeyGenerateEditor()),
+    key: const Key('keyGenerate'),
+  ),
+  SheetItem(
+    Icons.content_paste_rounded,
+    'Paste',
+    () => pushPage<void>(context, const KeyImportEditor()),
+    key: const Key('keyPaste'),
+  ),
+  SheetItem(Icons.upload_file_rounded, 'Import from file', () async {
+    String? text;
+    try {
+      final f = await FilePicker.pickFile(dialogTitle: 'Choose a private key');
+      if (f?.path != null) {
+        text = await File(f!.path!).readAsString();
       }
-      if (text != null && context.mounted) {
-        await pushPage<void>(context, KeyImportEditor(initialText: text));
+    } on Object catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not read the file: $e')));
       }
-    }, key: const Key('keyFile')),
-  ],
-  title: 'New SSH key',
-);
+      return;
+    }
+    if (text != null && context.mounted) {
+      await pushPage<void>(context, KeyImportEditor(initialText: text));
+    }
+  }, key: const Key('keyFile')),
+], title: 'New SSH key');
 
 Future<SshKey> _saveKeyInfo(
   KeyInfo info, {
@@ -343,7 +339,10 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   controller: _text,
                   minLines: 5,
                   maxLines: 10,
-                  style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12),
+                  style: const TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 12,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Private key',
                     alignLabelWithHint: true,
@@ -466,7 +465,9 @@ class _KeyDetailState extends State<KeyDetail> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Type: ${(k.algorithm ?? 'unknown').toUpperCase()}'),
+                          Text(
+                            'Type: ${(k.algorithm ?? 'unknown').toUpperCase()}',
+                          ),
                           Text(
                             _fingerprint ?? '',
                             style: TextStyle(color: tx.muted, fontSize: 12),
@@ -499,7 +500,9 @@ class _KeyDetailState extends State<KeyDetail> {
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: k.publicKey!));
+                      await Clipboard.setData(
+                        ClipboardData(text: k.publicKey!),
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Public key copied')),
@@ -607,7 +610,9 @@ class _IdentityEditorState extends State<IdentityEditor> {
                   TxChooserRow(
                     icon: Icons.key_rounded,
                     label: 'Key',
-                    value: _keyId == null ? null : _services.keys.get(_keyId!)?.label,
+                    value: _keyId == null
+                        ? null
+                        : _services.keys.get(_keyId!)?.label,
                     onClear: () => setState(() => _keyId = null),
                     onTap: () async {
                       final id = await chooseOne(
@@ -615,7 +620,8 @@ class _IdentityEditorState extends State<IdentityEditor> {
                         title: 'Select key',
                         current: _keyId,
                         options: [
-                          for (final k in _services.keys.list()) (k.id, k.label),
+                          for (final k in _services.keys.list())
+                            (k.id, k.label),
                         ],
                         emptyText: 'No keys yet.',
                       );

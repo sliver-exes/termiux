@@ -129,6 +129,27 @@ The data never touches the phone. Over exec channels on the SOURCE host:
    from the destination's authorized_keys and the work dir from the source;
    `TransferSummary.cleanup_ok` reports whether both are gone.
 
+### Auto-reconnect (`lib/session/reconnect_*.dart`)
+
+`AppSession` records how a connection ended (`DropInfo`): shell exit with a
+status (`ShellHandle.exit_status`) is `remoteExit`, a stream end with the
+connection still up after 2 s is `remoteEnded`, anything else is `transport`.
+Only `transport` drops start `ReconnectController` (one per terminal session,
+made by `SessionManager.reconnectFactory`): `BackoffPolicy` 1, 2, 4, 8, 16,
+then 30 s (jitter +-20%, never above 30 s), max 10 attempts or 5 min. The tab
+shows a small "Reconnecting... (attempt n)" banner; on success a new shell is
+opened at the current terminal size, the xterm buffer is kept and a dim
+`[reconnected]` line is written; after giving up the banner reads
+"Disconnected - Tap to reconnect" (normal connect sheet). `ServicesReconnectConnector`
+reuses stored credentials (plus a password typed at connect, memory only) and
+`TofuHostKeyVerifier` with an ask callback that always answers false, so a
+new or changed key is never trusted; auth failure, host key problems, passphrase
+or keyboard-interactive prompts stop auto-reconnect and leave the normal
+banner. Closing the tab disposes the controller (timer cancelled); app resume
+retries at once (`SessionManager` lifecycle observer).
+Gap: port forwards are not tied to sessions in the UI yet, so none are
+re-established.
+
 ### Tests
 
 * `cargo test --lib` in `rust/`: unit tests (vault, keys, OS probe fixtures,

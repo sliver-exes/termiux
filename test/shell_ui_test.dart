@@ -159,10 +159,7 @@ void main() {
     await settle(tester);
 
     expect(services.hosts.list().map((h) => h.label), ['gamma']);
-    expect(
-      services.store.trash().map((r) => r.id).toSet(),
-      {a.id, b.id},
-    );
+    expect(services.store.trash().map((r) => r.id).toSet(), {a.id, b.id});
     expect(find.text('alpha'), findsNothing);
     expect(find.text('gamma'), findsOneWidget);
   });

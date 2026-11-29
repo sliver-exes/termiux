@@ -29,14 +29,17 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Future<SyncDevice> device(String name, {bool remote = true, FakeRclone? rc}) =>
-      SyncDevice.create(
-        name,
-        rc ?? rclone,
-        tmp,
-        clock: () => now,
-        config: remote ? _cfg : null,
-      );
+  Future<SyncDevice> device(
+    String name, {
+    bool remote = true,
+    FakeRclone? rc,
+  }) => SyncDevice.create(
+    name,
+    rc ?? rclone,
+    tmp,
+    clock: () => now,
+    config: remote ? _cfg : null,
+  );
 
   Future<(SyncDevice, SyncDevice)> pair() async {
     final a = await device('a');
@@ -53,32 +56,35 @@ void main() {
   Directory recordsDir([String dir = 'records']) =>
       Directory(p.join(remoteRoot.path, 'sync', 'termiux', dir));
 
-  List<String> names(Directory d) =>
-      d.existsSync() ? (d.listSync().map((e) => p.basename(e.path)).toList()..sort()) : [];
+  List<String> names(Directory d) => d.existsSync()
+      ? (d.listSync().map((e) => p.basename(e.path)).toList()..sort())
+      : [];
 
   group('Recently deleted', () {
-    test('a delete keeps the data; restore propagates to other devices',
-        () async {
-      final (a, b) = await pair();
-      await a.host('h1', 'prod-db');
-      await a.engine.syncNow();
-      await b.engine.syncNow();
-      now += 1000;
-      await a.store.delete('h1');
-      await a.engine.syncNow();
-      await b.engine.syncNow();
-      final trashed = b.store.trash().single;
-      expect(trashed.data['label'], 'prod-db');
-      expect(trashed.deviceId, 'dev-a'); // who deleted it
+    test(
+      'a delete keeps the data; restore propagates to other devices',
+      () async {
+        final (a, b) = await pair();
+        await a.host('h1', 'prod-db');
+        await a.engine.syncNow();
+        await b.engine.syncNow();
+        now += 1000;
+        await a.store.delete('h1');
+        await a.engine.syncNow();
+        await b.engine.syncNow();
+        final trashed = b.store.trash().single;
+        expect(trashed.data['label'], 'prod-db');
+        expect(trashed.deviceId, 'dev-a'); // who deleted it
 
-      now += 1000;
-      await b.store.restore('h1');
-      await b.engine.syncNow();
-      await a.engine.syncNow();
-      expect(a.label('h1'), 'prod-db');
-      expect(a.store.get('h1')!.deleted, isFalse);
-      expect(a.store.trash(), isEmpty);
-    });
+        now += 1000;
+        await b.store.restore('h1');
+        await b.engine.syncNow();
+        await a.engine.syncNow();
+        expect(a.label('h1'), 'prod-db');
+        expect(a.store.get('h1')!.deleted, isFalse);
+        expect(a.store.trash(), isEmpty);
+      },
+    );
 
     test('delete forever propagates as a purged tombstone', () async {
       final (a, b) = await pair();
@@ -110,28 +116,30 @@ void main() {
       return (a, b);
     }
 
-    test('pauses on many deletions; Keep mine restores them everywhere',
-        () async {
-      final (a, b) = await eight();
-      for (var i = 0; i < 6; i++) {
-        await a.store.delete('h$i');
-      }
-      await a.engine.syncNow();
-      await b.engine.syncNow();
-      expect(b.engine.state.heldDeletes, 6);
-      expect(b.engine.state.heldBy, ['dev-a']);
-      expect(b.store.query(RecordType.host), hasLength(8)); // nothing applied
-      // The rest of the sync still ran: a new record from b went up.
-      await b.host('new', 'fresh');
-      await b.engine.syncNow();
-      expect(b.engine.state.heldDeletes, 6);
+    test(
+      'pauses on many deletions; Keep mine restores them everywhere',
+      () async {
+        final (a, b) = await eight();
+        for (var i = 0; i < 6; i++) {
+          await a.store.delete('h$i');
+        }
+        await a.engine.syncNow();
+        await b.engine.syncNow();
+        expect(b.engine.state.heldDeletes, 6);
+        expect(b.engine.state.heldBy, ['dev-a']);
+        expect(b.store.query(RecordType.host), hasLength(8)); // nothing applied
+        // The rest of the sync still ran: a new record from b went up.
+        await b.host('new', 'fresh');
+        await b.engine.syncNow();
+        expect(b.engine.state.heldDeletes, 6);
 
-      expect(await b.engine.keepMine(), 6);
-      expect(b.engine.held, isNull);
-      await a.engine.syncNow();
-      expect(a.store.query(RecordType.host), hasLength(9));
-      expect(a.store.trash(), isEmpty);
-    });
+        expect(await b.engine.keepMine(), 6);
+        expect(b.engine.held, isNull);
+        await a.engine.syncNow();
+        expect(a.store.query(RecordType.host), hasLength(9));
+        expect(a.store.trash(), isEmpty);
+      },
+    );
 
     test('Apply accepts the deletions', () async {
       final (a, b) = await eight();
@@ -200,26 +208,33 @@ void main() {
   });
 
   group('automatic backups', () {
-    test('rotation keeps the last N automatic backups, never manual ones',
-        () async {
-      final (a, _) = await pair();
-      await a.backup.update((s) => s.keep = 3);
-      await a.host('h1', 'x');
-      await a.backup.runNow(manual: true);
-      for (var i = 0; i < 5; i++) {
-        now += 1000;
-        await a.backup.runNow();
-      }
-      for (final dir in [localBackups(a), cloudBackups()]) {
-        final all = names(dir);
-        expect(all.where((n) => n.startsWith('termiux-auto-')), hasLength(3));
-        expect(all.where((n) => n.startsWith('termiux-backup-')), hasLength(1));
-      }
-      // The three kept are the newest.
-      final auto = names(localBackups(a)).where((n) => n.contains('auto')).toList();
-      expect(auto.first.compareTo(auto.last) < 0, isTrue);
-      expect(auto.first, contains('1970-01-11-000003'));
-    });
+    test(
+      'rotation keeps the last N automatic backups, never manual ones',
+      () async {
+        final (a, _) = await pair();
+        await a.backup.update((s) => s.keep = 3);
+        await a.host('h1', 'x');
+        await a.backup.runNow(manual: true);
+        for (var i = 0; i < 5; i++) {
+          now += 1000;
+          await a.backup.runNow();
+        }
+        for (final dir in [localBackups(a), cloudBackups()]) {
+          final all = names(dir);
+          expect(all.where((n) => n.startsWith('termiux-auto-')), hasLength(3));
+          expect(
+            all.where((n) => n.startsWith('termiux-backup-')),
+            hasLength(1),
+          );
+        }
+        // The three kept are the newest.
+        final auto = names(
+          localBackups(a),
+        ).where((n) => n.contains('auto')).toList();
+        expect(auto.first.compareTo(auto.last) < 0, isTrue);
+        expect(auto.first, contains('1970-01-11-000003'));
+      },
+    );
 
     test('two backups in the same second never overwrite each other', () async {
       final (a, _) = await pair();
@@ -260,8 +275,7 @@ void main() {
       expect(info.header.keyKind, 'vault');
     });
 
-    test('local-only: needs a backup password, never touches rclone',
-        () async {
+    test('local-only: needs a backup password, never touches rclone', () async {
       final a = await device('a', remote: false);
       await a.host('h1', 'secret-label');
       expect(await a.backup.runIfDue(), isNull); // no key: nothing written
@@ -307,7 +321,10 @@ void main() {
         c.backup.importBackup(bytes, passphrase: 'wrong wrong wrong'),
         throwsA(isA<WrongPassphraseException>()),
       );
-      expect((await c.backup.importBackup(bytes, passphrase: _pass)).applied, 2);
+      expect(
+        (await c.backup.importBackup(bytes, passphrase: _pass)).applied,
+        2,
+      );
     });
 
     test('with a backup password, on a device that has none', () async {
@@ -367,16 +384,18 @@ void main() {
       expect(a.store.get('z')!.deleted, isTrue);
     });
 
-    test('replace: matches the backup, extras go to Recently deleted',
-        () async {
-      final (a, bytes) = await setup();
-      final r = await a.backup.importBackup(bytes, replace: true);
-      expect(r.deleted, 1);
-      expect(a.label('x'), 'x-old');
-      expect(a.label('z'), 'z-only-in-backup');
-      expect(a.store.get('y')!.deleted, isTrue);
-      expect(a.store.trash().single.data['label'], 'y-only-local');
-    });
+    test(
+      'replace: matches the backup, extras go to Recently deleted',
+      () async {
+        final (a, bytes) = await setup();
+        final r = await a.backup.importBackup(bytes, replace: true);
+        expect(r.deleted, 1);
+        expect(a.label('x'), 'x-old');
+        expect(a.label('z'), 'z-only-in-backup');
+        expect(a.store.get('y')!.deleted, isTrue);
+        expect(a.store.trash().single.data['label'], 'y-only-local');
+      },
+    );
   });
 
   group('old generation retention', () {
@@ -398,10 +417,13 @@ void main() {
       now += 2 * _day;
       await a.engine.syncNow();
       expect(recordsDir().existsSync(), isFalse);
-      final header = jsonDecode(
-        File(p.join(remoteRoot.path, 'sync', 'termiux', 'vault.json'))
-            .readAsStringSync(),
-      ) as Map<String, Object?>;
+      final header =
+          jsonDecode(
+                File(
+                  p.join(remoteRoot.path, 'sync', 'termiux', 'vault.json'),
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
       expect(header['retired'], isEmpty);
       // The new vault is intact and others can still join it.
       await b.engine.joinVault('new passphrase 123');

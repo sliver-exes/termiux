@@ -6,9 +6,13 @@ enum AuthKind { identity, key, password }
 /// How a host authenticates: through a saved identity, straight through an
 /// SSH key, or with a password kept on the host itself (stored encrypted).
 class AuthRef {
-  const AuthRef.identity(String this.refId) : kind = AuthKind.identity, password = null;
+  const AuthRef.identity(String this.refId)
+    : kind = AuthKind.identity,
+      password = null;
   const AuthRef.key(String this.refId) : kind = AuthKind.key, password = null;
-  const AuthRef.password(this.password) : kind = AuthKind.password, refId = null;
+  const AuthRef.password(this.password)
+    : kind = AuthKind.password,
+      refId = null;
 
   final AuthKind kind;
 

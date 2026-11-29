@@ -260,6 +260,7 @@ class ConnectController extends ChangeNotifier {
       }
       _set(step, StepStatus.done);
       _wrongPassword = false;
+      session.typedPassword = _typedPassword ?? session.typedPassword;
       unawaited(_detectOs(conn));
       return session;
     } on Object catch (e) {
@@ -290,23 +291,7 @@ class ConnectController extends ChangeNotifier {
     }
   }
 
-  List<SshJump> _resolveJumps() {
-    final chain = <Host>[];
-    var next = host.jumpHostId;
-    while (next != null && chain.length < 5) {
-      final j = services.hosts.get(next);
-      if (j == null || j.id == host.id) break;
-      chain.insert(0, j);
-      next = j.jumpHostId;
-    }
-    return [
-      for (final j in chain)
-        SshJump(
-          SshTarget(host: j.address, port: j.port, keepAlive: j.keepAlive),
-          services.credentials.resolve(j),
-        ),
-    ];
-  }
+  List<SshJump> _resolveJumps() => resolveJumps(services, host);
 
   /// First successful connect: store the OS on the host record.
   Future<void> _detectOs(SshConnection conn) async {
@@ -322,4 +307,23 @@ class ConnectController extends ChangeNotifier {
       // Detection is best effort.
     }
   }
+}
+
+/// Jump host chain of [host] (outermost first), with stored credentials.
+List<SshJump> resolveJumps(Services services, Host host) {
+  final chain = <Host>[];
+  var next = host.jumpHostId;
+  while (next != null && chain.length < 5) {
+    final j = services.hosts.get(next);
+    if (j == null || j.id == host.id) break;
+    chain.insert(0, j);
+    next = j.jumpHostId;
+  }
+  return [
+    for (final j in chain)
+      SshJump(
+        SshTarget(host: j.address, port: j.port, keepAlive: j.keepAlive),
+        services.credentials.resolve(j),
+      ),
+  ];
 }

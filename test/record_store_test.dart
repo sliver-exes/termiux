@@ -62,26 +62,28 @@ void main() {
     expect(s.trash().single.id, a.id);
   });
 
-  test('restore is newer than the tombstone; purgeForever clears data',
-      () async {
-    final s = make();
-    await s.open();
-    final a = await s.upsert(RecordType.host, {'label': 'a'});
-    final b = await s.upsert(RecordType.host, {'label': 'b'});
-    now = 2000;
-    await s.delete(a.id);
-    await s.delete(b.id);
-    now = 1500; // clock behind: stamps still increase
-    final back = await s.restore(a.id);
-    expect(back!.deleted, isFalse);
-    expect(back.updatedAt, greaterThan(2000));
-    expect(s.query(RecordType.host).single.data['label'], 'a');
-    await s.purgeForever(b.id);
-    expect(s.get(b.id)!.deleted, isTrue);
-    expect(s.get(b.id)!.data, isEmpty);
-    expect(s.trash(), isEmpty);
-    expect(await s.restore(b.id), isNull);
-  });
+  test(
+    'restore is newer than the tombstone; purgeForever clears data',
+    () async {
+      final s = make();
+      await s.open();
+      final a = await s.upsert(RecordType.host, {'label': 'a'});
+      final b = await s.upsert(RecordType.host, {'label': 'b'});
+      now = 2000;
+      await s.delete(a.id);
+      await s.delete(b.id);
+      now = 1500; // clock behind: stamps still increase
+      final back = await s.restore(a.id);
+      expect(back!.deleted, isFalse);
+      expect(back.updatedAt, greaterThan(2000));
+      expect(s.query(RecordType.host).single.data['label'], 'a');
+      await s.purgeForever(b.id);
+      expect(s.get(b.id)!.deleted, isTrue);
+      expect(s.get(b.id)!.data, isEmpty);
+      expect(s.trash(), isEmpty);
+      expect(await s.restore(b.id), isNull);
+    },
+  );
 
   test('persists across reopen and the file is encrypted', () async {
     final s = make();
@@ -96,7 +98,10 @@ void main() {
     final again = make();
     await again.open();
     expect(again.deviceId, id);
-    expect(again.query(RecordType.host).single.data['label'], 'secret-label-xyz');
+    expect(
+      again.query(RecordType.host).single.data['label'],
+      'secret-label-xyz',
+    );
   });
 
   test('wrong key or tampered file fails instead of returning data', () async {

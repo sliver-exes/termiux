@@ -69,6 +69,8 @@ class _AppGateState extends State<AppGate> {
     }
     return onboarded
         ? const HomeScreen()
-        : WelcomeScreen(onDone: ({required openSync}) => _finish(openSync: openSync));
+        : WelcomeScreen(
+            onDone: ({required openSync}) => _finish(openSync: openSync),
+          );
   }
 }

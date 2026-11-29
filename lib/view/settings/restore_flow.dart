@@ -33,7 +33,9 @@ Future<RestoreMode?> showRestorePreview(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Made ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(h.createdAt))}'),
+        Text(
+          'Made ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(h.createdAt))}',
+        ),
         if (h.device.isNotEmpty) Text('On ${h.device}'),
         Text('Contains ${describeCounts(h)}'),
         Text(

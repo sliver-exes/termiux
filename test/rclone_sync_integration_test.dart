@@ -104,7 +104,10 @@ void main() async {
     );
     await a.host('h1', 'prod');
     await a.engine.syncNow();
-    await a.engine.changePassphrase('correct horse battery', 'new passphrase 9');
+    await a.engine.changePassphrase(
+      'correct horse battery',
+      'new passphrase 9',
+    );
     await expectLater(
       b.engine.syncNow(),
       throwsA(isA<PassphraseChangedException>()),

@@ -33,9 +33,8 @@ class FakeRclone implements RcloneRunner {
   Future<Process> start(List<String> args) =>
       throw UnsupportedError('FakeRclone.start');
 
-  String _path(String arg) => arg.startsWith('fake:')
-      ? p.join(root.path, arg.substring(5))
-      : arg;
+  String _path(String arg) =>
+      arg.startsWith('fake:') ? p.join(root.path, arg.substring(5)) : arg;
 
   @override
   Future<RcloneResult> run(List<String> args, {Duration? timeout}) async {

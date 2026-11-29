@@ -27,13 +27,8 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Future<SyncDevice> device(String name) => SyncDevice.create(
-    name,
-    rclone,
-    tmp,
-    clock: () => now,
-    config: _cfg,
-  );
+  Future<SyncDevice> device(String name) =>
+      SyncDevice.create(name, rclone, tmp, clock: () => now, config: _cfg);
 
   Directory recordsDir([String dir = 'records']) =>
       Directory(p.join(remoteRoot.path, 'sync', 'termiux', dir));
@@ -50,28 +45,31 @@ void main() {
   }
 
   group('setup', () {
-    test('create writes a header without secrets and uploads records', () async {
-      final a = await device('a');
-      await a.host('h1', 'prod');
-      await a.engine.createVault('correct horse battery');
+    test(
+      'create writes a header without secrets and uploads records',
+      () async {
+        final a = await device('a');
+        await a.host('h1', 'prod');
+        await a.engine.createVault('correct horse battery');
 
-      expect(a.engine.isConfigured, isTrue);
-      final header = vaultFile().readAsStringSync();
-      expect(header, isNot(contains('correct horse')));
-      final j = jsonDecode(header) as Map<String, Object?>;
-      expect(j.keys, containsAll(['format', 'kdf', 'salt', 'check']));
-      expect(recordsDir().listSync().map((e) => p.basename(e.path)), [
-        'h1.bin',
-      ]);
-      // Sealed: the label is not readable on the remote.
-      expect(
-        File(p.join(recordsDir().path, 'h1.bin')).readAsStringSync(
-          encoding: latin1,
-        ),
-        isNot(contains('prod')),
-      );
-      expect(a.engine.pendingCount, 0);
-    });
+        expect(a.engine.isConfigured, isTrue);
+        final header = vaultFile().readAsStringSync();
+        expect(header, isNot(contains('correct horse')));
+        final j = jsonDecode(header) as Map<String, Object?>;
+        expect(j.keys, containsAll(['format', 'kdf', 'salt', 'check']));
+        expect(recordsDir().listSync().map((e) => p.basename(e.path)), [
+          'h1.bin',
+        ]);
+        // Sealed: the label is not readable on the remote.
+        expect(
+          File(
+            p.join(recordsDir().path, 'h1.bin'),
+          ).readAsStringSync(encoding: latin1),
+          isNot(contains('prod')),
+        );
+        expect(a.engine.pendingCount, 0);
+      },
+    );
 
     test('create refuses when a vault already exists', () async {
       final a = await device('a');
@@ -280,7 +278,9 @@ void main() {
       await a.engine.syncNow();
       await b.engine.syncNow();
       expect(
-        rclone.log.where((c) => {'deletefile', 'purge', 'delete'}.contains(c.first)),
+        rclone.log.where(
+          (c) => {'deletefile', 'purge', 'delete'}.contains(c.first),
+        ),
         isEmpty,
       );
       expect(recordsDir().listSync(), hasLength(1));
@@ -365,10 +365,10 @@ void main() {
       expect(recordsDir().existsSync(), isTrue);
       final header =
           jsonDecode(vaultFile().readAsStringSync()) as Map<String, Object?>;
-      expect(
-        (header['retired']! as List).single,
-        {'dir': 'records', 'deleteAfter': now + 30 * _day},
-      );
+      expect((header['retired']! as List).single, {
+        'dir': 'records',
+        'deleteAfter': now + 30 * _day,
+      });
       expect(recordsDir('records-g2').listSync(), hasLength(2));
       expect(a.engine.pendingCount, 0);
       await a.host('h3', 'after');
@@ -402,32 +402,37 @@ void main() {
       expect(vaultFile().readAsStringSync(), before);
     });
 
-    test('interrupted before the header swap leaves the old vault valid',
-        () async {
-      final (a, b) = await pair();
-      for (var i = 0; i < 3; i++) {
-        await a.host('h$i', 'v$i');
-      }
-      await a.engine.syncNow();
-      final before = vaultFile().readAsStringSync();
-      rclone.failCopyAfterFiles = 1; // fails while uploading the new dir
-      await expectLater(
-        a.engine.changePassphrase('correct horse battery', 'new passphrase 123'),
-        throwsA(isA<SyncException>()),
-      );
-      expect(vaultFile().readAsStringSync(), before);
-      expect(recordsDir().listSync(), hasLength(3));
-      // The old passphrase still works everywhere.
-      await b.host('h9', 'still-works');
-      await b.engine.syncNow();
-      await a.engine.syncNow();
-      expect(a.label('h9'), 'still-works');
-      // And a retry succeeds.
-      await a.engine.changePassphrase(
-        'correct horse battery',
-        'new passphrase 123',
-      );
-      expect(recordsDir('records-g2').listSync(), hasLength(4));
-    });
+    test(
+      'interrupted before the header swap leaves the old vault valid',
+      () async {
+        final (a, b) = await pair();
+        for (var i = 0; i < 3; i++) {
+          await a.host('h$i', 'v$i');
+        }
+        await a.engine.syncNow();
+        final before = vaultFile().readAsStringSync();
+        rclone.failCopyAfterFiles = 1; // fails while uploading the new dir
+        await expectLater(
+          a.engine.changePassphrase(
+            'correct horse battery',
+            'new passphrase 123',
+          ),
+          throwsA(isA<SyncException>()),
+        );
+        expect(vaultFile().readAsStringSync(), before);
+        expect(recordsDir().listSync(), hasLength(3));
+        // The old passphrase still works everywhere.
+        await b.host('h9', 'still-works');
+        await b.engine.syncNow();
+        await a.engine.syncNow();
+        expect(a.label('h9'), 'still-works');
+        // And a retry succeeds.
+        await a.engine.changePassphrase(
+          'correct horse battery',
+          'new passphrase 123',
+        );
+        expect(recordsDir('records-g2').listSync(), hasLength(4));
+      },
+    );
   });
 }

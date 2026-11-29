@@ -3,8 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
-import 'package:termiux/view/terminal_visuals.dart'
-    show TerminalThemeChoice;
+import 'package:termiux/view/terminal_visuals.dart' show TerminalThemeChoice;
 
 class AppSettingsRepository {
   AppSettingsRepository._();

@@ -49,8 +49,9 @@ class DartVaultCrypto implements VaultCrypto {
   String get kdf => 'pbkdf2-hmac-sha256-$pbkdf2Iterations';
 
   @override
-  Uint8List randomBytes(int length) =>
-      Uint8List.fromList(List<int>.generate(length, (_) => _random.nextInt(256)));
+  Uint8List randomBytes(int length) => Uint8List.fromList(
+    List<int>.generate(length, (_) => _random.nextInt(256)),
+  );
 
   @override
   Future<Uint8List> seal(

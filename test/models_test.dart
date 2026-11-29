@@ -12,13 +12,8 @@ import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 
-SyncRecord rec(RecordType t, Map<String, Object?> data) => SyncRecord(
-  id: 'id1',
-  type: t,
-  updatedAt: 1,
-  deviceId: 'd',
-  data: data,
-);
+SyncRecord rec(RecordType t, Map<String, Object?> data) =>
+    SyncRecord(id: 'id1', type: t, updatedAt: 1, deviceId: 'd', data: data);
 
 void main() {
   late Directory dir;
@@ -108,10 +103,7 @@ void main() {
           fingerprint: 'SHA256:abc',
         ).toData(),
       ),
-      (
-        RecordType.setting,
-        const AppSetting(key: 'k', value: [1, 2]).toData(),
-      ),
+      (RecordType.setting, const AppSetting(key: 'k', value: [1, 2]).toData()),
     ];
     final builders = <RecordType, RecordModel Function(SyncRecord)>{
       RecordType.group: HostGroup.fromRecord,
@@ -291,30 +283,35 @@ void main() {
     });
 
     test('same key is accepted silently', () async {
-      expect(await verify(key('ssh-ed25519', 'SHA256:ed', host: 'trusted')),
-          isTrue);
+      expect(
+        await verify(key('ssh-ed25519', 'SHA256:ed', host: 'trusted')),
+        isTrue,
+      );
       expect(asked, isEmpty);
     });
 
     test('changed fingerprint, same type: mismatch', () async {
       answer = false;
-      expect(await verify(key('ssh-ed25519', 'SHA256:x', host: 'trusted')),
-          isFalse);
+      expect(
+        await verify(key('ssh-ed25519', 'SHA256:x', host: 'trusted')),
+        isFalse,
+      );
       expect(asked.single!.fingerprint, 'SHA256:ed');
     });
 
     test('different key type for a known host is a mismatch', () async {
       answer = false;
-      expect(await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
-          isFalse);
+      expect(
+        await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
+        isFalse,
+      );
       expect(asked, hasLength(1));
       expect(asked.single, isNotNull);
       expect(asked.single!.keyType, 'ssh-ed25519');
     });
 
     test('unknown host is a new-host prompt', () async {
-      expect(await verify(key('ssh-ed25519', 'SHA256:n', host: 'new')),
-          isTrue);
+      expect(await verify(key('ssh-ed25519', 'SHA256:n', host: 'new')), isTrue);
       expect(asked, [null]);
     });
 
@@ -327,13 +324,13 @@ void main() {
       expect(all.single.fingerprint, 'SHA256:ed');
     });
 
-    test('accepted replacement supersedes older records of the host',
-        () async {
-      expect(await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
-          isTrue);
+    test('accepted replacement supersedes older records of the host', () async {
+      expect(
+        await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
+        isTrue,
+      );
       final all = known.list();
       expect(all.single.keyType, 'ssh-rsa');
     });
   });
 }
-

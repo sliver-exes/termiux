@@ -78,10 +78,7 @@ class TxTile extends StatelessWidget {
             children: [
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 150),
-                child: KeyedSubtree(
-                  key: ValueKey(selected),
-                  child: shown,
-                ),
+                child: KeyedSubtree(key: ValueKey(selected), child: shown),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -256,10 +253,10 @@ Future<void> showActionSheet(
 }
 
 /// Pushes [page] on the root navigator (above the shell's bars).
-Future<T?> pushPage<T>(BuildContext context, Widget page) =>
-    Navigator.of(context, rootNavigator: true).push<T>(
-      MaterialPageRoute<T>(builder: (_) => page),
-    );
+Future<T?> pushPage<T>(BuildContext context, Widget page) => Navigator.of(
+  context,
+  rootNavigator: true,
+).push<T>(MaterialPageRoute<T>(builder: (_) => page));
 
 /// White rounded card that groups form fields.
 class TxFormCard extends StatelessWidget {
@@ -338,7 +335,9 @@ class TxChooserRow extends StatelessWidget {
                   Text(
                     value == null || value!.isEmpty ? 'None' : value!,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: value == null || value!.isEmpty ? tx.hint : tx.text,
+                      color: value == null || value!.isEmpty
+                          ? tx.hint
+                          : tx.text,
                     ),
                   ),
                 ],

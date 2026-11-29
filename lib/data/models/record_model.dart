@@ -14,5 +14,6 @@ abstract class RecordModel {
   Map<String, Object?> toData();
 }
 
-List<String> stringList(Object? value) =>
-    [for (final e in (value as List? ?? const <Object?>[])) e as String];
+List<String> stringList(Object? value) => [
+  for (final e in (value as List? ?? const <Object?>[])) e as String,
+];

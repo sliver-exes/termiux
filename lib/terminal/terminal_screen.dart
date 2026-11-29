@@ -17,10 +17,8 @@ import 'package:termiux/view/terminal_visuals.dart';
 enum _Conn { connecting, connected, disconnected }
 
 /// Opens the session once the view has a size (cols x rows in cells).
-typedef TerminalSessionOpener = Future<TerminalSession> Function(
-  int cols,
-  int rows,
-);
+typedef TerminalSessionOpener =
+    Future<TerminalSession> Function(int cols, int rows);
 
 /// A terminal for any [TerminalSession]: xterm view, the extra-keys bar and
 /// pty resize. The session comes from [open], so the screen knows nothing
@@ -244,9 +242,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _zoomEnd() {
-    unawaited(
-      _repo.setTerminalFontSize(_fontSize).catchError((Object _) {}),
-    );
+    unawaited(_repo.setTerminalFontSize(_fontSize).catchError((Object _) {}));
   }
 
   @override

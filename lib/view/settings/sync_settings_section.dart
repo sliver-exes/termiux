@@ -55,9 +55,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// Runs [action] with the busy flag and turns failures into a snackbar.
@@ -221,14 +219,12 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           color: s.phase == SyncPhase.error ? theme.colorScheme.error : null,
           child: ListTile(
             key: const Key('syncStatus'),
-            leading: Icon(
-              switch (s.phase) {
-                SyncPhase.error => Icons.sync_problem_rounded,
-                SyncPhase.syncing => Icons.sync_rounded,
-                SyncPhase.idle => Icons.cloud_done_rounded,
-                SyncPhase.disabled => Icons.cloud_off_rounded,
-              },
-            ),
+            leading: Icon(switch (s.phase) {
+              SyncPhase.error => Icons.sync_problem_rounded,
+              SyncPhase.syncing => Icons.sync_rounded,
+              SyncPhase.idle => Icons.cloud_done_rounded,
+              SyncPhase.disabled => Icons.cloud_off_rounded,
+            }),
             title: Text(statusText),
             subtitle: Text(
               [

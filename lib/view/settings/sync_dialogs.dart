@@ -95,7 +95,8 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: LinearProgressIndicator(
-                  value: (strength.index) / (PassphraseStrength.values.length - 1),
+                  value:
+                      (strength.index) / (PassphraseStrength.values.length - 1),
                 ),
               ),
             TextField(
@@ -302,8 +303,9 @@ class _FolderBrowserState extends State<_FolderBrowser> {
       );
       if (!mounted) return;
       setState(
-        () => _dirs = [for (final e in entries ?? const <RemoteEntry>[]) e.name]
-          ..sort(),
+        () =>
+            _dirs = [for (final e in entries ?? const <RemoteEntry>[]) e.name]
+              ..sort(),
       );
     } on Object catch (e) {
       if (!mounted) return;

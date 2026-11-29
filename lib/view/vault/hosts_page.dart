@@ -58,10 +58,9 @@ class HostsPage extends StatelessWidget {
             leading: const TxIconTile(icon: Icons.folder_rounded),
             section: 'Groups',
             updatedAt: updated(g.id),
-            onOpen: (ctx) =>
-                Navigator.of(ctx).push(
-                  MaterialPageRoute<void>(builder: (_) => HostsPage(group: g)),
-                ),
+            onOpen: (ctx) => Navigator.of(ctx).push(
+              MaterialPageRoute<void>(builder: (_) => HostsPage(group: g)),
+            ),
             onEdit: (ctx) => pushPage<void>(ctx, GroupEditor(group: g)),
             delete: () => s.groups.delete(g.id),
             data: g,

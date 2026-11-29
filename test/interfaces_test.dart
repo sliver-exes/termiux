@@ -29,7 +29,11 @@ void main() {
     });
 
     test('wrong key, tamper and wrong aad fail', () async {
-      final sealed = await crypto.seal(key, plain, aad: Uint8List.fromList([1]));
+      final sealed = await crypto.seal(
+        key,
+        plain,
+        aad: Uint8List.fromList([1]),
+      );
       final other = Uint8List.fromList(List.filled(32, 9));
       await expectLater(
         crypto.open(other, sealed, aad: Uint8List.fromList([1])),

@@ -55,6 +55,11 @@ abstract class ForwardHandle implements RustOpaqueInterface {
 abstract class ShellHandle implements RustOpaqueInterface {
   void close();
 
+  /// Exit status the remote shell reported (a signal counts as 255), or
+  /// None when the stream ended without one (connection dropped). Valid
+  /// once the output stream has ended.
+  int? exitStatus();
+
   /// Output stream of the shell (stdout and stderr merged). Call once; it
   /// ends when the shell ends.
   Stream<Uint8List> output();

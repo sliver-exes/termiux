@@ -38,10 +38,9 @@ void main() {
 
   test('bold + colour 4 draws bright blue #729FCF', () {
     expect(
-      painter(boldAsBright: true).resolveForegroundColor(
-        CellColor.named | 4,
-        bold: true,
-      ),
+      painter(
+        boldAsBright: true,
+      ).resolveForegroundColor(CellColor.named | 4, bold: true),
       const Color(0xFF729FCF),
     );
   });
@@ -63,6 +62,9 @@ void main() {
       p.resolveForegroundColor(CellColor.rgb | 0x112233, bold: true),
       const Color(0xFF112233),
     );
-    expect(p.resolveForegroundColor(CellColor.normal, bold: true), theme.foreground);
+    expect(
+      p.resolveForegroundColor(CellColor.normal, bold: true),
+      theme.foreground,
+    );
   });
 }

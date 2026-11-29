@@ -88,7 +88,9 @@ void main() {
     await tester.pump();
     expect(find.text('Does not match'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byKey(const Key('passphraseConfirm'))).onPressed,
+      tester
+          .widget<FilledButton>(find.byKey(const Key('passphraseConfirm')))
+          .onPressed,
       isNull,
     );
     await tester.enterText(

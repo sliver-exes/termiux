@@ -179,26 +179,28 @@ ThemeData buildTermiusTheme({
       : accent.color;
   final c = dark ? TxColors.dark(accentColor) : TxColors.light(accentColor);
   final scheme =
-      ColorScheme.fromSeed(seedColor: accentColor, brightness: brightness)
-          .copyWith(
-            primary: accentColor,
-            onPrimary: Colors.white,
-            primaryContainer: c.fab,
-            onPrimaryContainer: c.fabFg,
-            secondaryContainer: c.fab,
-            onSecondaryContainer: c.fabFg,
-            surface: c.bg,
-            onSurface: c.text,
-            onSurfaceVariant: c.muted,
-            surfaceContainerLowest: c.chip,
-            surfaceContainerLow: c.card,
-            surfaceContainer: c.card,
-            surfaceContainerHigh: c.card,
-            surfaceContainerHighest: c.chip,
-            outline: c.hint,
-            outlineVariant: c.border,
-            error: c.danger,
-          );
+      ColorScheme.fromSeed(
+        seedColor: accentColor,
+        brightness: brightness,
+      ).copyWith(
+        primary: accentColor,
+        onPrimary: Colors.white,
+        primaryContainer: c.fab,
+        onPrimaryContainer: c.fabFg,
+        secondaryContainer: c.fab,
+        onSecondaryContainer: c.fabFg,
+        surface: c.bg,
+        onSurface: c.text,
+        onSurfaceVariant: c.muted,
+        surfaceContainerLowest: c.chip,
+        surfaceContainerLow: c.card,
+        surfaceContainer: c.card,
+        surfaceContainerHigh: c.card,
+        surfaceContainerHighest: c.chip,
+        outline: c.hint,
+        outlineVariant: c.border,
+        error: c.danger,
+      );
   const font = 'Inter';
   final base = ThemeData(
     useMaterial3: true,
@@ -214,11 +216,14 @@ ThemeData buildTermiusTheme({
   return base.copyWith(
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    extensions: [c, GlassTokens(
-      brightness: brightness,
-      accent: accentColor,
-      reduceTransparency: true,
-    )],
+    extensions: [
+      c,
+      GlassTokens(
+        brightness: brightness,
+        accent: accentColor,
+        reduceTransparency: true,
+      ),
+    ],
     textTheme: text,
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
@@ -253,7 +258,11 @@ ThemeData buildTermiusTheme({
         fontWeight: FontWeight.w500,
         color: c.text,
       ),
-      subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 14, color: c.muted),
+      subtitleTextStyle: TextStyle(
+        fontFamily: font,
+        fontSize: 14,
+        color: c.muted,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
@@ -318,7 +327,12 @@ ThemeData buildTermiusTheme({
       indicatorColor: c.fab,
       indicatorShape: const StadiumBorder(),
       labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(fontFamily: font, fontSize: 12, fontWeight: FontWeight.w600, color: c.text),
+        TextStyle(
+          fontFamily: font,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: c.text,
+        ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (s) => IconThemeData(

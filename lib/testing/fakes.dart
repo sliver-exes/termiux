@@ -21,6 +21,20 @@ class FakeTerminalSession implements TerminalSession {
   final List<(int, int)> resizes = <(int, int)>[];
   bool closed = false;
 
+  /// What [exitStatus] reports (set before ending the shell to fake `exit`).
+  @override
+  int? exitStatus;
+
+  /// Ends the stream as if the shell exited with [code] (null: the
+  /// connection dropped without a status).
+  Future<void> endRemote({int? code}) async {
+    exitStatus = code;
+    await _out.close();
+    if (!_done.isCompleted) {
+      _done.complete();
+    }
+  }
+
   String get writtenText => utf8.decode([for (final w in written) ...w]);
 
   @override

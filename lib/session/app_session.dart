@@ -6,6 +6,7 @@ import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/data/models/host.dart';
+import 'package:termiux/session/reconnect_policy.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/terminal/terminal_session.dart';
@@ -13,6 +14,33 @@ import 'package:termiux/terminal/terminal_session.dart';
 enum SessionKind { terminal, sftp }
 
 enum SessionStatus { connecting, connected, dropped, closed }
+
+enum ReconnectPhase { idle, waiting, connecting, gaveUp, stopped }
+
+/// Progress of the silent auto-reconnect, shown as a small banner in the tab.
+class ReconnectState {
+  const ReconnectState(this.phase, {this.attempt = 0, this.delay});
+  static const idle = ReconnectState(ReconnectPhase.idle);
+
+  final ReconnectPhase phase;
+
+  /// 1-based number of the current or upcoming attempt.
+  final int attempt;
+
+  /// Wait before the attempt, while [phase] is waiting.
+  final Duration? delay;
+
+  bool get active =>
+      phase == ReconnectPhase.waiting || phase == ReconnectPhase.connecting;
+}
+
+/// How the last connection ended.
+class DropInfo {
+  const DropInfo(this.why, this.reason, {this.exitStatus});
+  final String why;
+  final DisconnectReason reason;
+  final int? exitStatus;
+}
 
 /// One open session: a terminal shell or an SFTP browser on one SSH
 /// connection. Owns the xterm [Terminal] so the screen buffer survives tab
@@ -47,6 +75,15 @@ class AppSession extends ChangeNotifier {
   TerminalSession? shell;
   SftpClient? sftp;
   String? lastError;
+
+  /// How the connection last ended (null while connected).
+  DropInfo? lastDrop;
+
+  /// Auto-reconnect progress; written by the reconnect controller.
+  ReconnectState reconnect = ReconnectState.idle;
+
+  /// Password typed at connect time (memory only), reused by auto-reconnect.
+  String? typedPassword;
   final DateTime startedAt = DateTime.now();
 
   StreamSubscription<String>? _out;
@@ -75,29 +112,72 @@ class AppSession extends ChangeNotifier {
     shell = shellSession;
     sftp = sftpClient;
     lastError = null;
+    lastDrop = null;
     status = SessionStatus.connected;
     if (shellSession != null) {
       _out = shellSession.output
           .cast<List<int>>()
           .transform(const Utf8Decoder(allowMalformed: true))
           .listen(terminal.write);
-      unawaited(shellSession.done.then((_) => _drop(gen, 'Connection closed')));
+      unawaited(_shellEnded(gen, shellSession, conn));
     }
-    unawaited(conn.done.then((_) => _drop(gen, 'Connection lost')));
+    unawaited(
+      conn.done.then(
+        (_) => _drop(gen, 'Connection lost', DisconnectReason.transport),
+      ),
+    );
     notifyListeners();
   }
 
-  void _drop(int gen, String why) {
+  /// How long the connection gets to report itself closed after the shell
+  /// stream ended without an exit status, before that is read as the remote
+  /// side ending the shell (not a network drop).
+  static const shellEndGrace = Duration(seconds: 2);
+
+  Future<void> _shellEnded(
+    int gen,
+    TerminalSession shell,
+    SshConnection conn,
+  ) async {
+    await shell.done;
+    if (gen != _generation) return;
+    final code = shell.exitStatus;
+    if (code != null) {
+      _drop(gen, 'Connection closed', DisconnectReason.remoteExit, code);
+      return;
+    }
+    var lost = false;
+    await conn.done
+        .then((_) => lost = true)
+        .timeout(shellEndGrace, onTimeout: () => false);
+    if (gen != _generation) return;
+    _drop(
+      gen,
+      lost ? 'Connection lost' : 'Connection closed',
+      lost ? DisconnectReason.transport : DisconnectReason.remoteEnded,
+    );
+  }
+
+  void _drop(int gen, String why, DisconnectReason reason, [int? exitStatus]) {
     if (gen != _generation || status != SessionStatus.connected) {
       return;
     }
     status = SessionStatus.dropped;
     lastError = why;
+    lastDrop = DropInfo(why, reason, exitStatus: exitStatus);
+    notifyListeners();
+  }
+
+  /// Updates the auto-reconnect progress; [error] replaces the banner text.
+  void setReconnect(ReconnectState state, {String? error}) {
+    reconnect = state;
+    if (error != null) lastError = error;
     notifyListeners();
   }
 
   /// Marks the session as dropped (used when an operation finds it dead).
-  void markDropped(String why) => _drop(_generation, why);
+  void markDropped(String why) =>
+      _drop(_generation, why, DisconnectReason.transport);
 
   void markConnecting() {
     status = SessionStatus.connecting;

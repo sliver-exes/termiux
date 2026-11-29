@@ -192,7 +192,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           VerticalDivider(width: 1, color: tx.border),
           Expanded(
-            child: KeyedSubtree(key: ValueKey(_section), child: _page(_section)),
+            child: KeyedSubtree(
+              key: ValueKey(_section),
+              child: _page(_section),
+            ),
           ),
         ],
       ),

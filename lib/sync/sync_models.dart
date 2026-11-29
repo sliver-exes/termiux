@@ -172,8 +172,7 @@ class SyncException implements Exception {
 
 /// The passphrase did not open the vault's key-check blob.
 class WrongPassphraseException extends SyncException {
-  const WrongPassphraseException()
-    : super('Wrong passphrase for this vault.');
+  const WrongPassphraseException() : super('Wrong passphrase for this vault.');
 }
 
 /// Joined with a salt/KDF that differs from the saved one: the passphrase was
@@ -192,8 +191,7 @@ class VaultExistsException extends SyncException {
 }
 
 class NoVaultException extends SyncException {
-  const NoVaultException()
-    : super('No Termiux vault found in that folder.');
+  const NoVaultException() : super('No Termiux vault found in that folder.');
 }
 
 /// A backup made under a different vault needs its own passphrase.

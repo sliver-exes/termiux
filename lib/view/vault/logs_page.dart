@@ -13,7 +13,8 @@ class LogsPage extends StatelessWidget {
     body: const EmptyState(
       icon: Icons.history_rounded,
       title: 'Logs will appear here',
-      text: 'Connection logs of your sessions are listed here once logging '
+      text:
+          'Connection logs of your sessions are listed here once logging '
           'is available.',
     ),
   );

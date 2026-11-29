@@ -12,9 +12,10 @@ import 'support/ui_harness.dart';
 void main() {
   test('kAppVersion matches pubspec and every licence asset exists', () {
     final pub = File('pubspec.yaml').readAsStringSync();
-    final v = RegExp(r'^version:\s*([\d.]+)', multiLine: true)
-        .firstMatch(pub)!
-        .group(1);
+    final v = RegExp(
+      r'^version:\s*([\d.]+)',
+      multiLine: true,
+    ).firstMatch(pub)!.group(1);
     expect(kAppVersion, v);
     expect(pub, contains('assets/licenses/'));
     for (final (_, path) in kBundledLicenses) {

@@ -60,7 +60,8 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   Color get shadow => Colors.transparent;
 
-  Color get chromeFill => dark ? const Color(0xff141729) : const Color(0xffedf1f2);
+  Color get chromeFill =>
+      dark ? const Color(0xff141729) : const Color(0xffedf1f2);
 
   double get blurSigma => 24;
 

@@ -31,7 +31,10 @@ void main() {
     test('transfer errors are typed', () {
       final u = mapTxError(const TxError.destUnreachable(host: 'b', port: 22));
       expect(u, isA<TransferDestUnreachable>());
-      expect(mapTxError(const TxError.missingTool('rsync')), isA<TransferMissingTool>());
+      expect(
+        mapTxError(const TxError.missingTool('rsync')),
+        isA<TransferMissingTool>(),
+      );
       expect(mapTxError(const TxError.cancelled()), isA<TransferCancelled>());
       expect(mapTxError(const TxError.transfer('x')), isA<TransferFailed>());
     });

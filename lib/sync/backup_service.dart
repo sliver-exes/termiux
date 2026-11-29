@@ -90,7 +90,9 @@ class BackupSettingsStore {
     try {
       if (file.existsSync()) {
         return BackupSettings.fromJson(
-          Map<String, Object?>.from(jsonDecode(await file.readAsString()) as Map),
+          Map<String, Object?>.from(
+            jsonDecode(await file.readAsString()) as Map,
+          ),
         );
       }
     } on Object {
@@ -123,12 +125,15 @@ class BackupInfo {
 
   /// Local file path (local source only).
   final String? path;
-  DateTime get created =>
-      DateTime.fromMillisecondsSinceEpoch(header.createdAt);
+  DateTime get created => DateTime.fromMillisecondsSinceEpoch(header.createdAt);
 }
 
 class BackupRunResult {
-  const BackupRunResult({this.localPath, this.cloudPath, this.errors = const []});
+  const BackupRunResult({
+    this.localPath,
+    this.cloudPath,
+    this.errors = const [],
+  });
   final String? localPath;
   final String? cloudPath;
   final List<String> errors;
@@ -356,8 +361,9 @@ class BackupService {
       try {
         final cfg = engine.config!;
         final existing = <String>{
-          for (final e in await engine.remote.lsjson('${cfg.base}/backups') ??
-              const <RemoteEntry>[])
+          for (final e
+              in await engine.remote.lsjson('${cfg.base}/backups') ??
+                  const <RemoteEntry>[])
             e.name,
         };
         final name = _unique(base, existing);
@@ -424,7 +430,8 @@ class BackupService {
     }
   }
 
-  List<String> _oldest(List<String> sortedNames) => sortedNames.length <= settings.keep
+  List<String> _oldest(List<String> sortedNames) =>
+      sortedNames.length <= settings.keep
       ? const []
       : sortedNames.sublist(0, sortedNames.length - settings.keep);
 
@@ -479,7 +486,9 @@ class BackupService {
                 const <RemoteEntry>[]) {
           if (!e.name.endsWith('.tvault')) continue;
           try {
-            final text = await engine.remote.cat('${cfg.base}/backups/${e.name}');
+            final text = await engine.remote.cat(
+              '${cfg.base}/backups/${e.name}',
+            );
             if (text == null) continue;
             out.add(
               BackupInfo(
@@ -578,10 +587,7 @@ class BackupService {
     return result;
   }
 
-  Future<ImportResult> _replace(
-    List<SyncRecord> backup,
-    bool confirmed,
-  ) async {
+  Future<ImportResult> _replace(List<SyncRecord> backup, bool confirmed) async {
     final byId = {for (final r in backup) r.id: r};
     final writes = <SyncRecord>[];
     final deletes = <String>[];

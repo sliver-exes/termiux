@@ -157,7 +157,9 @@ class VaultSyncEngine implements SyncEngine {
   Future<void> setConfig(SyncConfig config) => _locked(() async {
     final old = _local.config;
     final changed =
-        old == null || old.remote != config.remote || old.folder != config.folder;
+        old == null ||
+        old.remote != config.remote ||
+        old.folder != config.folder;
     if (changed) {
       final fresh = SyncLocalState()..config = config;
       _local = fresh;
@@ -215,70 +217,70 @@ class VaultSyncEngine implements SyncEngine {
   /// An automatic backup runs first ([beforePassphraseChange]). Interrupted
   /// before 3, the old vault stays fully valid; the orphan directory is
   /// replaced on the next attempt.
-  Future<void> changePassphrase(String current, String next) =>
-      _locked(() async {
-        final cfg = _requireConfig();
-        if (_key == null) {
-          throw const NoVaultException();
-        }
-        final header = await _readHeader(cfg) ?? (throw const NoVaultException());
-        await _deriveAndVerify(current, header);
-        await beforePassphraseChange?.call();
-        final result = await _runSync();
-        if (result.unreadable > 0) {
-          throw const SyncException(
-            'Some remote records could not be read, so the passphrase was '
-            'not changed. Sync again first.',
-          );
-        }
-        final salt = _crypto.randomBytes(16);
-        final newKey = await _crypto.deriveKey(next, salt);
-        final generation = header.generation + 1;
-        final newDir = 'records-g$generation';
-        final snapshot = store.all();
-        final up = await _freshDir('rekey');
-        for (final r in snapshot) {
-          await File(p.join(up.path, '${r.id}.bin')).writeAsBytes(
-            await _sealer.seal(newKey, r),
-            flush: true,
-          );
-        }
-        final newPath = '${cfg.base}/$newDir';
-        await remote.purge(newPath); // leftovers of an interrupted attempt
-        if (snapshot.isNotEmpty) {
-          await remote.copy(up.path, newPath, ignoreTimes: true);
-        }
-        final newHeader = header.copyWith(
-          kdf: _crypto.kdf,
-          salt: salt,
-          check: await _sealCheck(newKey),
-          recordsDir: newDir,
-          generation: generation,
-          updatedAt: _clock(),
-          retired: [
-            ...header.retired,
-            RetiredDir(
-              header.recordsDir,
-              _clock() + retiredRetention.inMilliseconds,
-            ),
-          ],
+  Future<void> changePassphrase(String current, String next) => _locked(
+    () async {
+      final cfg = _requireConfig();
+      if (_key == null) {
+        throw const NoVaultException();
+      }
+      final header = await _readHeader(cfg) ?? (throw const NoVaultException());
+      await _deriveAndVerify(current, header);
+      await beforePassphraseChange?.call();
+      final result = await _runSync();
+      if (result.unreadable > 0) {
+        throw const SyncException(
+          'Some remote records could not be read, so the passphrase was '
+          'not changed. Sync again first.',
         );
-        await _writeHeader(cfg, newHeader); // the switch
-        _key = newKey;
-        await stateStore.writeKey(newKey);
-        _local
-          ..saltB64 = base64Encode(salt)
-          ..generation = generation
-          ..needsPassphrase = false
-          ..headerJson = newHeader.encode()
-          ..resetCursor();
-        for (final r in snapshot) {
-          _local.pushed[r.id] = recordStamp(r);
-        }
-        await _refreshSigs(cfg, newHeader, snapshot.map((r) => r.id));
-        await stateStore.save(_local);
-        _emit();
-      });
+      }
+      final salt = _crypto.randomBytes(16);
+      final newKey = await _crypto.deriveKey(next, salt);
+      final generation = header.generation + 1;
+      final newDir = 'records-g$generation';
+      final snapshot = store.all();
+      final up = await _freshDir('rekey');
+      for (final r in snapshot) {
+        await File(
+          p.join(up.path, '${r.id}.bin'),
+        ).writeAsBytes(await _sealer.seal(newKey, r), flush: true);
+      }
+      final newPath = '${cfg.base}/$newDir';
+      await remote.purge(newPath); // leftovers of an interrupted attempt
+      if (snapshot.isNotEmpty) {
+        await remote.copy(up.path, newPath, ignoreTimes: true);
+      }
+      final newHeader = header.copyWith(
+        kdf: _crypto.kdf,
+        salt: salt,
+        check: await _sealCheck(newKey),
+        recordsDir: newDir,
+        generation: generation,
+        updatedAt: _clock(),
+        retired: [
+          ...header.retired,
+          RetiredDir(
+            header.recordsDir,
+            _clock() + retiredRetention.inMilliseconds,
+          ),
+        ],
+      );
+      await _writeHeader(cfg, newHeader); // the switch
+      _key = newKey;
+      await stateStore.writeKey(newKey);
+      _local
+        ..saltB64 = base64Encode(salt)
+        ..generation = generation
+        ..needsPassphrase = false
+        ..headerJson = newHeader.encode()
+        ..resetCursor();
+      for (final r in snapshot) {
+        _local.pushed[r.id] = recordStamp(r);
+      }
+      await _refreshSigs(cfg, newHeader, snapshot.map((r) => r.id));
+      await stateStore.save(_local);
+      _emit();
+    },
+  );
 
   /// Removes this device's sync state and key. Local records, the rclone
   /// config and everything on the remote stay as they are.
@@ -444,10 +446,9 @@ class VaultSyncEngine implements SyncEngine {
     if (pending.isNotEmpty) {
       final up = await _freshDir('up');
       for (final r in pending) {
-        await File(p.join(up.path, '${r.id}.bin')).writeAsBytes(
-          await _sealer.seal(key, r),
-          flush: true,
-        );
+        await File(
+          p.join(up.path, '${r.id}.bin'),
+        ).writeAsBytes(await _sealer.seal(key, r), flush: true);
       }
       await remote.copy(up.path, dir, ignoreTimes: true);
       for (final r in pending) {

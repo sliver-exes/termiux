@@ -93,7 +93,11 @@ class BackupCodec {
     final sealed = await crypto.seal(
       key.key,
       Uint8List.fromList(
-        utf8.encode(jsonEncode({'records': [for (final r in list) r.toJson()]})),
+        utf8.encode(
+          jsonEncode({
+            'records': [for (final r in list) r.toJson()],
+          }),
+        ),
       ),
       aad: _aad,
     );

@@ -65,10 +65,9 @@ class SyncScheduler with WidgetsBindingObserver {
         ? engine.syncNow().then<void>((_) {}, onError: (Object _) {})
         : Future<void>.value();
     if (checkBackup && backup != null) {
-      sync.then<void>((_) => backup!.runIfDue()).then<void>(
-        (_) {},
-        onError: (Object _) {},
-      );
+      sync
+          .then<void>((_) => backup!.runIfDue())
+          .then<void>((_) {}, onError: (Object _) {});
     }
   }
 }

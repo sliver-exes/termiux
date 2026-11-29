@@ -133,11 +133,10 @@ class TransfersController extends ChangeNotifier {
       final raw = prefs.getString(_key);
       if (raw == null) return;
       for (final j in jsonDecode(raw) as List<Object?>) {
-        records.add(
-          TransferRecord.fromJson(
-            Map<String, Object?>.from(j! as Map<Object?, Object?>),
-          ),
+        final r = TransferRecord.fromJson(
+          Map<String, Object?>.from(j! as Map<Object?, Object?>),
         );
+        if (!records.any((x) => x.id == r.id)) records.add(r);
       }
       notifyListeners();
     } on Object {
@@ -163,6 +162,7 @@ class TransfersController extends ChangeNotifier {
     required SshRemoteOps source,
     SshConnection? destination,
   }) async {
+    await load();
     records.insert(0, r);
     await _save();
     watch(r, source, destination: destination);

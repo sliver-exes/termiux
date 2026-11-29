@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
@@ -58,6 +60,21 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
 
   Future<void> _reconnect(AppSession s) async {
     await connectSession(context, s.host, SessionKind.terminal, existing: s);
+  }
+
+  /// "+" in the tab strip: pick a saved host or type a quick-connect target,
+  /// then open a NEW session to it.
+  Future<void> _newTab() async {
+    final hosts = Services.instance.hosts.list();
+    final picked = await showModalBottomSheet<Host>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _HostPicker(hosts: hosts),
+    );
+    if (picked != null && mounted) {
+      await startConnect(context, picked);
+    }
   }
 
   void _pastePassword(AppSession s) {
@@ -156,7 +173,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
                   selected: current,
                   onSelect: _manager.selectTerminal,
                   onClose: _closeTab,
-                  onAdd: () => unawaited(startConnect(context, current.host)),
+                  onAdd: () => unawaited(_newTab()),
                   color: theme.colorScheme.surfaceContainerHigh,
                 ),
                 Expanded(
@@ -257,9 +274,99 @@ class _TabStrip extends StatelessWidget {
             ),
             IconButton(
               key: const Key('tabAdd'),
-              tooltip: 'New tab on this host',
+              tooltip: 'New session',
               icon: const Icon(Icons.add),
               onPressed: onAdd,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet for the "+" button: quick-connect field plus saved hosts.
+class _HostPicker extends StatefulWidget {
+  const _HostPicker({required this.hosts});
+  final List<Host> hosts;
+
+  @override
+  State<_HostPicker> createState() => _HostPickerState();
+}
+
+class _HostPickerState extends State<_HostPicker> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _quick() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    final t = parseQuickConnect(text);
+    Navigator.pop(
+      context,
+      t == null
+          ? Host(label: text, address: text)
+          : Host(
+              label: t.host,
+              address: t.host,
+              port: t.port,
+              username: t.username,
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                key: const Key('tabQuickField'),
+                controller: _controller,
+                textInputAction: TextInputAction.go,
+                onSubmitted: (_) => _quick(),
+                decoration: InputDecoration(
+                  labelText: 'Type IP address or hostname',
+                  suffixIcon: IconButton(
+                    key: const Key('tabQuickGo'),
+                    icon: const Icon(Icons.arrow_forward),
+                    onPressed: _quick,
+                  ),
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final h in widget.hosts)
+                    ListTile(
+                      key: Key('tabHost_${h.id}'),
+                      leading: const Icon(Icons.dns_rounded),
+                      title: Text(h.label),
+                      subtitle: Text(
+                        '${h.username.isEmpty ? '' : '${h.username}@'}'
+                        '${h.address}',
+                      ),
+                      onTap: () => Navigator.pop(context, h),
+                    ),
+                ],
+              ),
             ),
           ],
         ),

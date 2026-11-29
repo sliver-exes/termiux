@@ -255,3 +255,7 @@ cache volume.) Never build APKs on the Mac; CI does it:
 with repo secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Release keystore:
 `~/secrets/termiux-release.jks` (alias `termiux`), never committed.
+
+## Keyboard-interactive auth
+
+`ssh_connect` takes a Dart callback `(name, instructions, prompts{text, echo}) -> Option<Vec<String>>` next to the host-key verifier. After key and password auth fail, each `InfoRequest` round goes to the callback (`RustSshConnector` -> `keyboardInteractive` -> `ConnectController.askKeyboardInteractive`, or a dialog in the legacy `open_host_terminal.dart`); `None` cancels auth. Zero-prompt rounds get an empty reply; a single non-echo prompt matching /password/i is answered once with the stored password (`plan_kbd_round`, unit tested); a repeat means a wrong password (`AuthFailed`). The stored password is never sent to other prompts. Jump hosts use the same callback. Responses are never logged.

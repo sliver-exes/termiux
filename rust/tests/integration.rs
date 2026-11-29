@@ -45,21 +45,25 @@ fn key_auth(path_var: &str, pass: Option<String>) -> SshAuth {
     }
 }
 
+fn no_kbd() -> KbdHandler {
+    Arc::new(|_, _, _| Box::pin(async { None }))
+}
+
 fn accept_all() -> Verifier {
     Arc::new(|_| Box::pin(async { true }))
 }
 
 async fn conn_a_pw() -> SshSession {
-    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], accept_all()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], accept_all(), no_kbd()).await.unwrap()
 }
 async fn conn_a_key() -> SshSession {
-    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd()).await.unwrap()
 }
 async fn conn_b_key() -> SshSession {
-    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd()).await.unwrap()
 }
 async fn conn_b_pw() -> SshSession {
-    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], accept_all()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], accept_all(), no_kbd()).await.unwrap()
 }
 
 async fn sh(s: &SshSession, cmd: &str) -> String {
@@ -74,7 +78,7 @@ async fn password_auth_and_failure() {
     assert_eq!(sh(&s, "whoami").await.trim(), "tx");
     let mut bad = pw_auth("TX_PASS_A");
     bad.password = Some("nope".into());
-    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), bad, vec![], accept_all()).await;
+    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), bad, vec![], accept_all(), no_kbd()).await;
     assert!(matches!(r, Err(TxError::AuthFailed)), "got {:?}", r.err());
 }
 
@@ -92,16 +96,16 @@ async fn key_auth_plain_and_encrypted_import() {
     assert!(imported.public_openssh.starts_with("ssh-ed25519 "));
     // Connect with the encrypted key + passphrase.
     let a = key_auth("TX_KEY_ENC", Some(env("TX_KEY_PASS").unwrap()));
-    let s2 = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all()).await.unwrap();
+    let s2 = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all(), no_kbd()).await.unwrap();
     assert_eq!(sh(&s2, "echo enc-ok").await.trim(), "enc-ok");
     // Connect with the wrong passphrase -> typed error before any network auth.
     let a = key_auth("TX_KEY_ENC", Some("wrong".into()));
-    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all()).await;
+    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all(), no_kbd()).await;
     assert!(matches!(r, Err(TxError::WrongPassphrase)));
     // A freshly generated key is not authorized.
     let k = generate_key_sync(KeyKind::Ed25519, "fresh", None).unwrap();
     let a = SshAuth { username: "tx".into(), password: None, private_key_pem: Some(k.private_openssh), passphrase: None };
-    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all()).await;
+    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all(), no_kbd()).await;
     assert!(matches!(r, Err(TxError::AuthFailed)));
 }
 
@@ -114,7 +118,7 @@ async fn tofu_and_mismatch_callbacks() {
         s2.lock().unwrap().push(i);
         Box::pin(async { true })
     });
-    let s = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], v).await.unwrap();
+    let s = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], v, no_kbd()).await.unwrap();
     let info = seen.lock().unwrap()[0].clone();
     assert_eq!(info.key_type, "ssh-ed25519");
     assert_eq!(info.fingerprint, env("TX_A_FP").unwrap(), "SHA256 fingerprint must match ssh-keygen");
@@ -133,13 +137,13 @@ async fn tofu_and_mismatch_callbacks() {
         sb.lock().unwrap().push(i);
         Box::pin(async { true })
     });
-    let _b = ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], vb).await.unwrap();
+    let _b = ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], vb, no_kbd()).await.unwrap();
     let fp_b = seen_b.lock().unwrap()[0].fingerprint.clone();
     assert!(matches!(evaluate_known_host(Some(info.fingerprint.clone()), fp_b), HostTrust::Mismatch));
 
     // Rejecting the key aborts with a typed error carrying the fingerprint.
     let rej: Verifier = Arc::new(|_| Box::pin(async { false }));
-    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], rej).await;
+    let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], rej, no_kbd()).await;
     match r {
         Err(TxError::HostKeyRejected { fingerprint, .. }) => assert_eq!(fingerprint, info.fingerprint),
         other => panic!("expected HostKeyRejected, got {:?}", other.err()),
@@ -338,7 +342,7 @@ async fn jump_host() {
         s2.lock().unwrap().push(format!("{}:{}", i.host, i.port));
         Box::pin(async { true })
     });
-    let s = ssh_connect_core(target, key_auth("TX_KEY", None), hops, v).await.unwrap();
+    let s = ssh_connect_core(target, key_auth("TX_KEY", None), hops, v, no_kbd()).await.unwrap();
     assert_eq!(sh(&s, "hostname").await.trim(), "tx-b");
     assert_eq!(*seen.lock().unwrap(), vec!["127.0.0.1:".to_string() + &env("TX_A_PORT").unwrap(), "tx-b:22".to_string()]);
 }

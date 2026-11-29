@@ -93,7 +93,19 @@ class FakeSshConnector implements SshConnector {
     this.validUser,
     this.validPassword = 'secret',
     this.hostKeyFingerprint = 'SHA256:fakefingerprint',
+    this.kbdRounds,
+    this.kbdExpected = const [],
   });
+
+  /// When set, the server uses keyboard-interactive instead of a password:
+  /// each entry is one round of questions, sent to the connect's handler.
+  final List<List<KbdQuestion>>? kbdRounds;
+
+  /// Expected answers, flattened over all rounds.
+  final List<String> kbdExpected;
+
+  /// What the handler answered, per round (test inspection only).
+  final List<List<String>> kbdAnswers = <List<String>>[];
 
   final String? validUser;
   final String validPassword;
@@ -106,6 +118,7 @@ class FakeSshConnector implements SshConnector {
     SshTarget target,
     SshCredentials credentials, {
     HostKeyVerifier? verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
   }) async {
     connects.add(target);
     final info = HostKeyInfo(
@@ -118,6 +131,28 @@ class FakeSshConnector implements SshConnector {
       throw SshHostKeyRejected(info);
     }
     final userOk = validUser == null || credentials.username == validUser;
+    final rounds = kbdRounds;
+    if (rounds != null) {
+      final got = <String>[];
+      for (final round in rounds) {
+        final answers = await keyboardInteractive?.call(
+          'Fake server',
+          'Two-factor login',
+          round,
+        );
+        if (answers == null) {
+          throw const SshException(
+            'Keyboard-interactive authentication cancelled',
+          );
+        }
+        kbdAnswers.add(answers);
+        got.addAll(answers);
+      }
+      if (!userOk || got.join('\u0000') != kbdExpected.join('\u0000')) {
+        throw const SshAuthFailed();
+      }
+      return lastConnection = FakeSshConnection(InMemorySftpClient());
+    }
     if (!userOk || credentials.password != validPassword) {
       throw const SshAuthFailed();
     }

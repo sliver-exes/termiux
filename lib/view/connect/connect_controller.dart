@@ -39,13 +39,6 @@ class SecretPrompt extends ConnectPrompt {
   final Completer<String?> result = Completer<String?>();
 }
 
-/// One question of a keyboard-interactive round.
-class KbdQuestion {
-  const KbdQuestion(this.text, {this.echo = false});
-  final String text;
-  final bool echo;
-}
-
 class KbdIntPrompt extends ConnectPrompt {
   KbdIntPrompt(this.name, this.instructions, this.questions);
   final String name;
@@ -226,6 +219,7 @@ class ConnectController extends ChangeNotifier {
             target,
             creds,
             verifyHostKey: verifier.call,
+            keyboardInteractive: askKeyboardInteractive,
           );
           break;
         } on SshKeyPassphraseException catch (e) {

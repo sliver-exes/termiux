@@ -302,6 +302,8 @@ abstract class RustLibApi extends BaseApi {
     required SshAuth auth,
     required List<SshHop> jumps,
     required FutureOr<bool> Function(HostKeyInfo) verifyHostKey,
+    required FutureOr<List<String>?> Function(String, String, List<KbdPrompt>)
+    keyboardInteractive,
   });
 
   Stream<TransferEvent> crateApiTransferTransferServerToServer({
@@ -2160,6 +2162,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required SshAuth auth,
     required List<SshHop> jumps,
     required FutureOr<bool> Function(HostKeyInfo) verifyHostKey,
+    required FutureOr<List<String>?> Function(String, String, List<KbdPrompt>)
+    keyboardInteractive,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -2170,6 +2174,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_ssh_hop(jumps, serializer);
           sse_encode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
             verifyHostKey,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+            keyboardInteractive,
             serializer,
           );
           pdeCallFfi(
@@ -2185,7 +2193,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_tx_error,
         ),
         constMeta: kCrateApiSshSshConnectConstMeta,
-        argValues: [endpoint, auth, jumps, verifyHostKey],
+        argValues: [endpoint, auth, jumps, verifyHostKey, keyboardInteractive],
         apiImpl: this,
       ),
     );
@@ -2193,7 +2201,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiSshSshConnectConstMeta => const TaskConstMeta(
     debugName: "ssh_connect",
-    argNames: ["endpoint", "auth", "jumps", "verifyHostKey"],
+    argNames: [
+      "endpoint",
+      "auth",
+      "jumps",
+      "verifyHostKey",
+      "keyboardInteractive",
+    ],
   );
 
   @override
@@ -2541,6 +2555,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["key", "check"],
       );
 
+  Future<void> Function(int, dynamic, dynamic, dynamic)
+  encode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+    FutureOr<List<String>?> Function(String, String, List<KbdPrompt>) raw,
+  ) {
+    return (callId, rawArg0, rawArg1, rawArg2) async {
+      final arg0 = dco_decode_String(rawArg0);
+      final arg1 = dco_decode_String(rawArg1);
+      final arg2 = dco_decode_list_kbd_prompt(rawArg2);
+
+      Box<List<String>?>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1, arg2));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_opt_list_String(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
   Future<void> Function(int, dynamic)
   encode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
     FutureOr<bool> Function(HostKeyInfo) raw,
@@ -2736,6 +2787,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return SshSessionImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  FutureOr<List<String>?> Function(String, String, List<KbdPrompt>)
+  dco_decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
   }
 
   @protected
@@ -2977,6 +3037,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  KbdPrompt dco_decode_kbd_prompt(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return KbdPrompt(
+      text: dco_decode_String(arr[0]),
+      echo: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
   KdfParams dco_decode_kdf_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -3010,6 +3082,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       comment: dco_decode_String(arr[4]),
       encrypted: dco_decode_bool(arr[5]),
     );
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<KbdPrompt> dco_decode_list_kbd_prompt(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_kbd_prompt).toList();
   }
 
   @protected
@@ -3077,6 +3161,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_String(raw);
   }
 
   @protected
@@ -3730,6 +3820,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  KbdPrompt sse_decode_kbd_prompt(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_text = sse_decode_String(deserializer);
+    var var_echo = sse_decode_bool(deserializer);
+    return KbdPrompt(text: var_text, echo: var_echo);
+  }
+
+  @protected
   KdfParams sse_decode_kdf_params(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_mKib = sse_decode_u_32(deserializer);
@@ -3763,6 +3861,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       comment: var_comment,
       encrypted: var_encrypted,
     );
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<KbdPrompt> sse_decode_list_kbd_prompt(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <KbdPrompt>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_kbd_prompt(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -3875,6 +3997,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_String(deserializer));
     } else {
       return null;
     }
@@ -4306,6 +4439,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void
+  sse_encode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+    FutureOr<List<String>?> Function(String, String, List<KbdPrompt>) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
     FutureOr<bool> Function(HostKeyInfo) self,
     SseSerializer serializer,
@@ -4608,6 +4756,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_kbd_prompt(KbdPrompt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.text, serializer);
+    sse_encode_bool(self.echo, serializer);
+  }
+
+  @protected
   void sse_encode_kdf_params(KdfParams self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.mKib, serializer);
@@ -4631,6 +4786,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.keyType, serializer);
     sse_encode_String(self.comment, serializer);
     sse_encode_bool(self.encrypted, serializer);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_kbd_prompt(
+    List<KbdPrompt> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_kbd_prompt(item, serializer);
+    }
   }
 
   @protected
@@ -4749,6 +4925,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_String(
+    List<String>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_String(self, serializer);
     }
   }
 

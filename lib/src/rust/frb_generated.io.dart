@@ -125,6 +125,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<List<String>?> Function(String, String, List<KbdPrompt>)
+  dco_decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<bool> Function(HostKeyInfo)
   dco_decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
     dynamic raw,
@@ -242,6 +248,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_isize(dynamic raw);
 
   @protected
+  KbdPrompt dco_decode_kbd_prompt(dynamic raw);
+
+  @protected
   KdfParams dco_decode_kdf_params(dynamic raw);
 
   @protected
@@ -249,6 +258,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   KeyPairInfo dco_decode_key_pair_info(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<KbdPrompt> dco_decode_list_kbd_prompt(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -282,6 +297,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
@@ -528,6 +546,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
 
   @protected
+  KbdPrompt sse_decode_kbd_prompt(SseDeserializer deserializer);
+
+  @protected
   KdfParams sse_decode_kdf_params(SseDeserializer deserializer);
 
   @protected
@@ -535,6 +556,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   KeyPairInfo sse_decode_key_pair_info(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<KbdPrompt> sse_decode_list_kbd_prompt(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -574,6 +601,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -720,6 +750,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void
+  sse_encode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+    FutureOr<List<String>?> Function(String, String, List<KbdPrompt>) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
     FutureOr<bool> Function(HostKeyInfo) self,
     SseSerializer serializer,
@@ -862,6 +899,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_kbd_prompt(KbdPrompt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_kdf_params(KdfParams self, SseSerializer serializer);
 
   @protected
@@ -869,6 +909,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_key_pair_info(KeyPairInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_kbd_prompt(
+    List<KbdPrompt> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
@@ -918,6 +967,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_list_prim_u_8_strict(

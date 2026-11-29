@@ -16,3 +16,7 @@
 - `~/termiux-ux/UX-SPEC.md` (and screenshots) not on this VM; worked from code + ARCHITECTURE.md.
 - THIRD_PARTY_RUST.txt: 55 Android/Windows/wasm-only crates listed without licence (offline cargo metadata only resolved x86_64 Linux).
 - Rust v0.1.0 kbd-int answered every prompt with the stored password (fixed in v0.1.1).
+
+## feat/kbd-interactive (v0.1.1)
+- Done: real keyboard-interactive auth (Rust callback loop + pure plan_kbd_round, FRB 2.13.0 regenerated, Dart connector/controller/legacy dialog wired, fakes + tests). Branch pushed, not merged.
+- Next: review and merge. No sshd kbd-int integration case (docker harness has no kbd-int setup). Problems: none.

@@ -142,7 +142,14 @@ class Ui2Connector implements SshConnector {
     this.password = 'secret',
     this.fingerprint = 'SHA256:abc123',
     this.transferError,
+    this.kbdRounds,
+    this.kbdExpected = const [],
   });
+
+  /// Keyboard-interactive server: one list of questions per round.
+  final List<List<KbdQuestion>>? kbdRounds;
+  final List<String> kbdExpected;
+  final List<List<String>> kbdAnswers = [];
   final String password;
   final String fingerprint;
   final Object? transferError;
@@ -159,6 +166,7 @@ class Ui2Connector implements SshConnector {
     SshTarget target,
     SshCredentials credentials, {
     HostKeyVerifier? verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
   }) async {
     attempts++;
     await Future<void>.delayed(Duration.zero);
@@ -171,7 +179,19 @@ class Ui2Connector implements SshConnector {
     if (verifyHostKey == null || !await verifyHostKey(info)) {
       throw SshHostKeyRejected(info);
     }
-    if (credentials.password != password) throw const SshAuthFailed();
+    final rounds = kbdRounds;
+    if (rounds != null) {
+      final got = <String>[];
+      for (final round in rounds) {
+        final a = await keyboardInteractive?.call('Fake', 'Enter codes', round);
+        if (a == null) throw const SshException('Authentication cancelled');
+        kbdAnswers.add(a);
+        got.addAll(a);
+      }
+      if (got.join('|') != kbdExpected.join('|')) throw const SshAuthFailed();
+    } else if (credentials.password != password) {
+      throw const SshAuthFailed();
+    }
     final c = Ui2Connection(
       ChmodSftp(files: Map.of(files)),
       transferError: transferError,

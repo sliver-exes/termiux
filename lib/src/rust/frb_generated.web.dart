@@ -205,6 +205,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DetachedRequest dco_decode_box_autoadd_detached_request(dynamic raw);
+
+  @protected
   HostKeyInfo dco_decode_box_autoadd_host_key_info(dynamic raw);
 
   @protected
@@ -230,6 +233,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DestSpec dco_decode_dest_spec(dynamic raw);
+
+  @protected
+  DetachedPoll dco_decode_detached_poll(dynamic raw);
+
+  @protected
+  DetachedRequest dco_decode_detached_request(dynamic raw);
+
+  @protected
+  DetachedState dco_decode_detached_state(dynamic raw);
+
+  @protected
+  DetachedTransfer dco_decode_detached_transfer(dynamic raw);
 
   @protected
   ExecResult dco_decode_exec_result(dynamic raw);
@@ -499,6 +514,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DetachedRequest sse_decode_box_autoadd_detached_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   HostKeyInfo sse_decode_box_autoadd_host_key_info(
     SseDeserializer deserializer,
   );
@@ -528,6 +548,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DestSpec sse_decode_dest_spec(SseDeserializer deserializer);
+
+  @protected
+  DetachedPoll sse_decode_detached_poll(SseDeserializer deserializer);
+
+  @protected
+  DetachedRequest sse_decode_detached_request(SseDeserializer deserializer);
+
+  @protected
+  DetachedState sse_decode_detached_state(SseDeserializer deserializer);
+
+  @protected
+  DetachedTransfer sse_decode_detached_transfer(SseDeserializer deserializer);
 
   @protected
   ExecResult sse_decode_exec_result(SseDeserializer deserializer);
@@ -841,6 +873,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_detached_request(
+    DetachedRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_host_key_info(
     HostKeyInfo self,
     SseSerializer serializer,
@@ -881,6 +919,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_dest_spec(DestSpec self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_detached_poll(DetachedPoll self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_detached_request(
+    DetachedRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_detached_state(DetachedState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_detached_transfer(
+    DetachedTransfer self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_exec_result(ExecResult self, SseSerializer serializer);

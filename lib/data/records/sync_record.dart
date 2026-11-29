@@ -59,6 +59,11 @@ class SyncRecord {
     if (updatedAt != other.updatedAt) {
       return updatedAt > other.updatedAt;
     }
+    // Equal time: a tombstone wins (a delete is never silently undone), then
+    // the higher deviceId.
+    if (deleted != other.deleted) {
+      return deleted;
+    }
     return deviceId.compareTo(other.deviceId) > 0;
   }
 

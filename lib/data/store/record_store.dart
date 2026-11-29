@@ -165,6 +165,23 @@ class RecordStore {
     return applied;
   }
 
+  /// Permanently removes tombstones [ids] (garbage collection after the
+  /// remote copy is gone). Live records are never touched. Emits no change.
+  Future<int> purgeTombstones(Iterable<String> ids) async {
+    _checkOpen();
+    var removed = 0;
+    for (final id in ids) {
+      if (_records[id]?.deleted ?? false) {
+        _records.remove(id);
+        removed++;
+      }
+    }
+    if (removed > 0) {
+      await _persist();
+    }
+    return removed;
+  }
+
   Future<void> close() => _changes.close();
 
   // Strictly increasing per record, even with a coarse or skewed clock.

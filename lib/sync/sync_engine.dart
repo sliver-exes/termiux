@@ -3,10 +3,22 @@ import 'package:termiux/data/records/sync_record.dart';
 enum SyncPhase { disabled, idle, syncing, error }
 
 class SyncState {
-  const SyncState(this.phase, {this.lastSyncAt, this.error});
+  const SyncState(
+    this.phase, {
+    this.lastSyncAt,
+    this.error,
+    this.pending = 0,
+    this.needsPassphrase = false,
+  });
   final SyncPhase phase;
   final DateTime? lastSyncAt;
   final String? error;
+
+  /// Local records not yet on the remote.
+  final int pending;
+
+  /// The vault passphrase was changed on another device; join again.
+  final bool needsPassphrase;
 }
 
 class SyncResult {
@@ -14,12 +26,20 @@ class SyncResult {
     this.pushed = 0,
     this.pulled = 0,
     this.conflictsResolved = 0,
+    this.unreadable = 0,
+    this.purged = 0,
   });
   final int pushed;
   final int pulled;
 
   /// Records where both sides changed and last-writer-wins picked one.
   final int conflictsResolved;
+
+  /// Remote files that could not be fetched or opened (retried next sync).
+  final int unreadable;
+
+  /// Old tombstones garbage-collected.
+  final int purged;
 }
 
 /// Syncs the [RecordStore] with a remote. Interface only in P0; the rclone

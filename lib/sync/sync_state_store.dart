@@ -28,6 +28,9 @@ class SyncLocalState {
   String? lastError;
   bool needsPassphrase = false;
 
+  /// Last seen `vault.json` text, so backups can name the key offline.
+  String? headerJson;
+
   /// Forget everything tied to a particular vault generation/remote.
   void resetCursor() {
     remoteSigs = {};
@@ -45,6 +48,7 @@ class SyncLocalState {
     'lastSyncAt': lastSyncAt,
     'lastError': lastError,
     'needsPassphrase': needsPassphrase,
+    'header': headerJson,
   };
 
   static SyncLocalState fromJson(Map<String, Object?> j) {
@@ -61,6 +65,7 @@ class SyncLocalState {
     s.lastSyncAt = (j['lastSyncAt'] as num?)?.toInt();
     s.lastError = j['lastError'] as String?;
     s.needsPassphrase = j['needsPassphrase'] as bool? ?? false;
+    s.headerJson = j['header'] as String?;
     return s;
   }
 }

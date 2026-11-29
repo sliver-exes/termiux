@@ -9,6 +9,8 @@ class SyncState {
     this.error,
     this.pending = 0,
     this.needsPassphrase = false,
+    this.heldDeletes = 0,
+    this.heldBy = const <String>[],
   });
   final SyncPhase phase;
   final DateTime? lastSyncAt;
@@ -19,6 +21,12 @@ class SyncState {
 
   /// The vault passphrase was changed on another device; join again.
   final bool needsPassphrase;
+
+  /// Incoming deletions paused by the mass-delete guard (not applied yet).
+  final int heldDeletes;
+
+  /// Device ids that made the held deletions.
+  final List<String> heldBy;
 }
 
 class SyncResult {

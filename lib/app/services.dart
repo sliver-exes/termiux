@@ -12,6 +12,7 @@ import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_scheduler.dart';
 import 'package:termiux/sync/sync_state_store.dart';
 import 'package:termiux/sync/vault_sync_engine.dart';
@@ -26,6 +27,7 @@ class Services {
     required this.rclone,
     this.ssh = const UnavailableSshConnector(),
     this.sync,
+    this.backup,
     this.syncScheduler,
   }) : hosts = RecordRepository<Host>(store, RecordType.host, Host.fromRecord),
        groups = RecordRepository<HostGroup>(
@@ -89,11 +91,23 @@ class Services {
       stagingDir: Directory(p.join(dir.path, 'sync-staging')),
     );
     await sync.init();
-    final scheduler = SyncScheduler(engine: sync, store: store)..start();
+    final backup = BackupService(
+      store: store,
+      engine: sync,
+      settingsStore: BackupSettingsStore(
+        File(p.join(dir.path, 'backup_settings.json')),
+      ),
+      secrets: SecureStorageSecretStore(),
+      tempDir: Directory(p.join(dir.path, 'backup-staging')),
+    );
+    await backup.init();
+    final scheduler = SyncScheduler(engine: sync, store: store, backup: backup)
+      ..start();
     return _instance = Services(
       store: store,
       rclone: rclone,
       sync: sync,
+      backup: backup,
       syncScheduler: scheduler,
       // ssh: replaced by the Rust core's connector when it lands.
     );
@@ -108,6 +122,7 @@ class Services {
 
   /// Multi-device sync; null in tests that do not need it.
   final VaultSyncEngine? sync;
+  final BackupService? backup;
   final SyncScheduler? syncScheduler;
 
   final RecordRepository<Host> hosts;

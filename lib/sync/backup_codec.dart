@@ -5,13 +5,37 @@ import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/sync/sync_models.dart';
 
+/// The key a backup is sealed with, plus the public data that lets a restore
+/// re-derive it from a passphrase. [kind] is `vault` (the sync vault key) or
+/// `password` (a separate backup password, for local-only use).
+class BackupKeyInfo {
+  const BackupKeyInfo({
+    required this.key,
+    required this.kdf,
+    required this.salt,
+    required this.check,
+    required this.keyId,
+    required this.kind,
+  });
+  final Uint8List key;
+  final String kdf;
+  final Uint8List salt;
+  final Uint8List check;
+
+  /// `vaultId` for a vault key, a random id for a backup password.
+  final String keyId;
+  final String kind;
+}
+
 /// `.tvault` file: three text lines.
 ///
 /// 1. `TERMIUX-TVAULT-1`
-/// 2. JSON header: `format, kdf, salt, check, vaultId, createdAt, count`
-///    (the same public KDF data as `vault.json`, no secrets)
+/// 2. JSON header, readable without any key: `format, kdf, salt, check,
+///    vaultId, keyKind, createdAt, device, count, counts{type: n}, deleted`
+///    (KDF data is public by design; counts let a restore preview show what
+///    is inside)
 /// 3. base64 of `VaultCrypto.seal(key, json {"records":[...]})`,
-///    AAD `termiux-backup`; tombstones included.
+///    AAD `termiux-backup`; tombstones (with their data) included.
 class BackupHeader {
   const BackupHeader({
     required this.kdf,
@@ -20,13 +44,27 @@ class BackupHeader {
     required this.vaultId,
     required this.createdAt,
     required this.count,
+    this.keyKind = 'vault',
+    this.device = '',
+    this.counts = const <String, int>{},
+    this.deleted = 0,
   });
   final String kdf;
   final Uint8List salt;
   final Uint8List check;
   final String vaultId;
   final int createdAt;
+
+  /// All records in the file, deleted ones included.
   final int count;
+  final String keyKind;
+  final String device;
+
+  /// Live records by type name.
+  final Map<String, int> counts;
+
+  /// Tombstones in the file.
+  final int deleted;
 }
 
 class BackupCodec {
@@ -37,14 +75,23 @@ class BackupCodec {
   static final _aad = Uint8List.fromList(utf8.encode('termiux-backup'));
 
   Future<Uint8List> encode({
-    required Uint8List key,
-    required VaultHeader vault,
+    required BackupKeyInfo key,
     required Iterable<SyncRecord> records,
     required int now,
+    required String device,
   }) async {
     final list = records.toList();
+    final counts = <String, int>{};
+    var deleted = 0;
+    for (final r in list) {
+      if (r.deleted) {
+        deleted++;
+      } else {
+        counts[r.type.name] = (counts[r.type.name] ?? 0) + 1;
+      }
+    }
     final sealed = await crypto.seal(
-      key,
+      key.key,
       Uint8List.fromList(
         utf8.encode(jsonEncode({'records': [for (final r in list) r.toJson()]})),
       ),
@@ -52,12 +99,16 @@ class BackupCodec {
     );
     final header = jsonEncode({
       'format': 1,
-      'kdf': vault.kdf,
-      'salt': base64Encode(vault.salt),
-      'check': base64Encode(vault.check),
-      'vaultId': vault.vaultId,
+      'kdf': key.kdf,
+      'salt': base64Encode(key.salt),
+      'check': base64Encode(key.check),
+      'vaultId': key.keyId,
+      'keyKind': key.kind,
       'createdAt': now,
+      'device': device,
       'count': list.length,
+      'counts': counts,
+      'deleted': deleted,
     });
     return Uint8List.fromList(
       utf8.encode('$magic\n$header\n${base64Encode(sealed)}\n'),
@@ -83,6 +134,13 @@ class BackupCodec {
           vaultId: j['vaultId']! as String,
           createdAt: (j['createdAt']! as num).toInt(),
           count: (j['count']! as num).toInt(),
+          keyKind: j['keyKind'] as String? ?? 'vault',
+          device: j['device'] as String? ?? '',
+          counts: {
+            for (final e in (j['counts'] as Map? ?? const {}).entries)
+              e.key as String: (e.value as num).toInt(),
+          },
+          deleted: (j['deleted'] as num?)?.toInt() ?? 0,
         ),
         base64Decode(lines[2].trim()),
       );

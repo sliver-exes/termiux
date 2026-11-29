@@ -113,12 +113,14 @@ void main() async {
     expect(b.label('h1'), 'prod');
   }, skip: skip);
 
-  test('backup export to the remote and import', () async {
+  test('backup to the remote and restore on another device', () async {
     await a.host('h1', 'prod');
-    final path = await a.engine.exportBackupToRemote();
-    expect(path, contains('termiux-backup-'));
-    final names = await b.engine.listRemoteBackups();
-    expect(await b.engine.importRemoteBackup(names.single), 1);
+    final r = await a.backup.runNow(manual: true);
+    expect(r.cloudPath, contains('termiux-backup-'));
+    final list = await b.backup.list();
+    expect(list.where((i) => i.source.name == 'cloud'), hasLength(1));
+    final bytes = await b.backup.read(list.first);
+    expect((await b.backup.importBackup(bytes)).applied, 1);
     expect(b.label('h1'), 'prod');
   }, skip: skip);
 }

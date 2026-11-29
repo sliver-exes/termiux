@@ -1,0 +1,628 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'package:termiux/crypto/vault_crypto.dart';
+import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/data/store/record_store.dart';
+import 'package:termiux/data/store/secret_store.dart';
+import 'package:termiux/sync/backup_codec.dart';
+import 'package:termiux/sync/rclone_remote.dart';
+import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/sync/vault_sync_engine.dart';
+
+enum BackupSchedule {
+  off(null),
+  daily(Duration(days: 1)),
+  weekly(Duration(days: 7));
+
+  const BackupSchedule(this.every);
+  final Duration? every;
+}
+
+/// Where backups go and when. Device-local, never synced.
+class BackupSettings {
+  BackupSchedule schedule = BackupSchedule.daily;
+
+  /// Automatic backups kept per destination.
+  int keep = 30;
+  bool localEnabled = true;
+
+  /// Chosen folder; null means [BackupService.defaultLocalDir].
+  String? localDir;
+  bool cloudEnabled = true;
+  int? lastBackupAt;
+  String? lastError;
+  String deviceName = '';
+
+  /// Public data of the backup password (the key itself is in the
+  /// [SecretStore]); null until one is set.
+  String? pwKdf;
+  String? pwSalt;
+  String? pwCheck;
+  String? pwId;
+
+  Map<String, Object?> toJson() => {
+    'schedule': schedule.name,
+    'keep': keep,
+    'localEnabled': localEnabled,
+    'localDir': localDir,
+    'cloudEnabled': cloudEnabled,
+    'lastBackupAt': lastBackupAt,
+    'lastError': lastError,
+    'deviceName': deviceName,
+    'pwKdf': pwKdf,
+    'pwSalt': pwSalt,
+    'pwCheck': pwCheck,
+    'pwId': pwId,
+  };
+
+  static BackupSettings fromJson(Map<String, Object?> j) {
+    final s = BackupSettings();
+    s.schedule = BackupSchedule.values.firstWhere(
+      (e) => e.name == j['schedule'],
+      orElse: () => BackupSchedule.daily,
+    );
+    s.keep = (j['keep'] as num?)?.toInt() ?? 30;
+    s.localEnabled = j['localEnabled'] as bool? ?? true;
+    s.localDir = j['localDir'] as String?;
+    s.cloudEnabled = j['cloudEnabled'] as bool? ?? true;
+    s.lastBackupAt = (j['lastBackupAt'] as num?)?.toInt();
+    s.lastError = j['lastError'] as String?;
+    s.deviceName = j['deviceName'] as String? ?? '';
+    s.pwKdf = j['pwKdf'] as String?;
+    s.pwSalt = j['pwSalt'] as String?;
+    s.pwCheck = j['pwCheck'] as String?;
+    s.pwId = j['pwId'] as String?;
+    return s;
+  }
+}
+
+class BackupSettingsStore {
+  BackupSettingsStore(this.file);
+  final File file;
+
+  Future<BackupSettings> load() async {
+    try {
+      if (file.existsSync()) {
+        return BackupSettings.fromJson(
+          Map<String, Object?>.from(jsonDecode(await file.readAsString()) as Map),
+        );
+      }
+    } on Object {
+      // Defaults.
+    }
+    return BackupSettings();
+  }
+
+  Future<void> save(BackupSettings s) async {
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode(s.toJson()), flush: true);
+    await tmp.rename(file.path);
+  }
+}
+
+enum BackupSource { local, cloud }
+
+/// A backup file found in a destination, with its public header.
+class BackupInfo {
+  const BackupInfo({
+    required this.source,
+    required this.name,
+    required this.header,
+    this.path,
+  });
+  final BackupSource source;
+  final String name;
+  final BackupHeader header;
+
+  /// Local file path (local source only).
+  final String? path;
+  DateTime get created =>
+      DateTime.fromMillisecondsSinceEpoch(header.createdAt);
+}
+
+class BackupRunResult {
+  const BackupRunResult({this.localPath, this.cloudPath, this.errors = const []});
+  final String? localPath;
+  final String? cloudPath;
+  final List<String> errors;
+}
+
+class ImportResult {
+  const ImportResult({this.applied = 0, this.deleted = 0});
+  final int applied;
+  final int deleted;
+}
+
+/// Encrypted `.tvault` backups: scheduled and manual, local folder and/or the
+/// rclone remote, rotation, listing, and restore (merge or replace).
+///
+/// Always encrypted: with the sync vault key when this device has a vault,
+/// otherwise with a separate backup password (same KDF + seal API). With
+/// neither, nothing is written. Backups are separate files named with a
+/// timestamp, so a sync never overwrites them, and only `termiux-auto-*`
+/// files are ever rotated away.
+class BackupService {
+  BackupService({
+    required this.store,
+    required this.engine,
+    required this.settingsStore,
+    required SecretStore secrets,
+    required this.tempDir,
+    Future<String> Function()? defaultLocalDir,
+    VaultCrypto? crypto,
+    int Function()? clock,
+  }) : _secrets = secrets,
+       _crypto = crypto ?? DartVaultCrypto(),
+       _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
+       defaultLocalDir = defaultLocalDir ?? defaultLocalBackupDir {
+    _codec = BackupCodec(_crypto);
+  }
+
+  static const passwordSecretName = 'termiux.backup_key';
+  static const _checkPlain = 'termiux-backup-ok';
+  static const _checkAad = 'termiux-backup-check';
+
+  final RecordStore store;
+  final VaultSyncEngine engine;
+  final BackupSettingsStore settingsStore;
+  final Directory tempDir;
+  final Future<String> Function() defaultLocalDir;
+  final SecretStore _secrets;
+  final VaultCrypto _crypto;
+  final int Function() _clock;
+  late final BackupCodec _codec;
+
+  BackupSettings settings = BackupSettings();
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  Future<BackupRunResult?>? _running;
+
+  /// Fires after settings or the last-backup status change.
+  Stream<void> get changes => _changes.stream;
+
+  Future<void> init() async {
+    settings = await settingsStore.load();
+    // A passphrase change makes a backup first, so it can never be lost.
+    engine.beforePassphraseChange = () => runNow(forceLocal: true);
+    _changes.add(null);
+  }
+
+  Future<void> update(void Function(BackupSettings s) change) async {
+    change(settings);
+    await settingsStore.save(settings);
+    _changes.add(null);
+  }
+
+  String get deviceName => settings.deviceName.isNotEmpty
+      ? settings.deviceName
+      : (Platform.isAndroid ? 'Android' : Platform.localHostname);
+
+  Future<String> localDirPath() async =>
+      settings.localDir ?? await defaultLocalDir();
+
+  bool get cloudAvailable => engine.hasRemote;
+
+  // ---- keys ---------------------------------------------------------------
+
+  bool get hasBackupPassword => settings.pwSalt != null;
+
+  /// Sets or replaces the local-only backup password. Existing backups keep
+  /// the old password (their header names their own salt).
+  Future<void> setBackupPassword(String password) async {
+    final salt = _crypto.randomBytes(16);
+    final key = await _crypto.deriveKey(password, salt);
+    final check = await _crypto.seal(
+      key,
+      Uint8List.fromList(utf8.encode(_checkPlain)),
+      aad: Uint8List.fromList(utf8.encode(_checkAad)),
+    );
+    await _secrets.write(passwordSecretName, base64Encode(key));
+    await update((s) {
+      s.pwKdf = _crypto.kdf;
+      s.pwSalt = base64Encode(salt);
+      s.pwCheck = base64Encode(check);
+      s.pwId = _hex(_crypto.randomBytes(8));
+    });
+  }
+
+  Future<BackupKeyInfo?> _passwordKey() async {
+    final text = await _secrets.read(passwordSecretName);
+    if (text == null || text.isEmpty || settings.pwSalt == null) {
+      return null;
+    }
+    return BackupKeyInfo(
+      key: base64Decode(text),
+      kdf: settings.pwKdf!,
+      salt: base64Decode(settings.pwSalt!),
+      check: base64Decode(settings.pwCheck!),
+      keyId: settings.pwId!,
+      kind: 'password',
+    );
+  }
+
+  /// The vault key when there is a vault, else the backup password, else null.
+  Future<BackupKeyInfo?> activeKey() async =>
+      engine.vaultBackupKey ?? await _passwordKey();
+
+  // ---- writing ------------------------------------------------------------
+
+  Future<Uint8List> build() async {
+    final key =
+        await activeKey() ??
+        (throw const SyncException(
+          'Set a backup password first (backups are always encrypted).',
+        ));
+    return _codec.encode(
+      key: key,
+      records: store.all(),
+      now: _clock(),
+      device: deviceName,
+    );
+  }
+
+  /// Runs a backup when the schedule says one is due. Never throws.
+  Future<BackupRunResult?> runIfDue() async {
+    final every = settings.schedule.every;
+    if (every == null) {
+      return null;
+    }
+    final last = settings.lastBackupAt;
+    if (last != null && _clock() - last < every.inMilliseconds) {
+      return null;
+    }
+    try {
+      return await runNow();
+    } on SyncException {
+      return null; // recorded in settings.lastError
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Writes a backup to every enabled destination ([manual] ones are named
+  /// `termiux-backup-*` and never rotated). With [forceLocal] and no
+  /// destination enabled, the local folder is used anyway. Throws when
+  /// nothing could be written.
+  Future<BackupRunResult> runNow({
+    bool manual = false,
+    bool forceLocal = false,
+  }) async {
+    final running = _running;
+    if (running != null) {
+      await running;
+    }
+    final run = _runNow(manual: manual, forceLocal: forceLocal);
+    _running = run;
+    try {
+      return (await run)!;
+    } finally {
+      _running = null;
+    }
+  }
+
+  Future<BackupRunResult?> _runNow({
+    required bool manual,
+    required bool forceLocal,
+  }) async {
+    var toLocal = settings.localEnabled;
+    final toCloud = settings.cloudEnabled && cloudAvailable;
+    if (!toLocal && !toCloud) {
+      if (!forceLocal) {
+        await _fail('No backup destination is enabled.');
+      }
+      toLocal = true;
+    }
+    final Uint8List bytes;
+    try {
+      bytes = await build();
+    } on SyncException catch (e) {
+      await _fail(e.message);
+    }
+    final stamp = _stamp(_clock());
+    final dev = engine.store.deviceId.replaceAll('-', '');
+    final base = manual
+        ? 'termiux-backup-$stamp'
+        : 'termiux-auto-$stamp-${dev.substring(0, dev.length < 8 ? dev.length : 8)}';
+    final errors = <String>[];
+    String? localPath;
+    String? cloudPath;
+
+    if (toLocal) {
+      try {
+        final dir = Directory(await localDirPath());
+        await dir.create(recursive: true);
+        final name = _unique(
+          base,
+          dir.listSync().map((e) => p.basename(e.path)).toSet(),
+        );
+        final tmp = File(p.join(dir.path, '$name.part'));
+        await tmp.writeAsBytes(bytes, flush: true);
+        await tmp.rename(p.join(dir.path, name));
+        localPath = p.join(dir.path, name);
+        if (!manual) {
+          await _rotateLocal(dir);
+        }
+      } on Object catch (e) {
+        errors.add('Local: $e');
+      }
+    }
+    if (toCloud) {
+      try {
+        final cfg = engine.config!;
+        final existing = <String>{
+          for (final e in await engine.remote.lsjson('${cfg.base}/backups') ??
+              const <RemoteEntry>[])
+            e.name,
+        };
+        final name = _unique(base, existing);
+        await tempDir.create(recursive: true);
+        final tmp = File(p.join(tempDir.path, name));
+        await tmp.writeAsBytes(bytes, flush: true);
+        try {
+          cloudPath = '${cfg.base}/backups/$name';
+          await engine.remote.copyTo(tmp.path, cloudPath);
+        } finally {
+          if (tmp.existsSync()) {
+            await tmp.delete();
+          }
+        }
+        if (!manual) {
+          await _rotateCloud(cfg.base);
+        }
+      } on Object catch (e) {
+        cloudPath = null;
+        errors.add('Cloud: ${e is SyncException ? e.message : e}');
+      }
+    }
+    if (localPath == null && cloudPath == null) {
+      await _fail(errors.join('; '));
+    }
+    await update((s) {
+      s.lastBackupAt = _clock();
+      s.lastError = errors.isEmpty ? null : errors.join('; ');
+    });
+    return BackupRunResult(
+      localPath: localPath,
+      cloudPath: cloudPath,
+      errors: errors,
+    );
+  }
+
+  Future<Never> _fail(String message) async {
+    await update((s) => s.lastError = message);
+    throw SyncException(message);
+  }
+
+  static bool _isAuto(String name) =>
+      name.startsWith('termiux-auto-') && name.endsWith('.tvault');
+
+  Future<void> _rotateLocal(Directory dir) async {
+    final names = [
+      for (final e in dir.listSync())
+        if (e is File && _isAuto(p.basename(e.path))) p.basename(e.path),
+    ]..sort();
+    for (final n in _oldest(names)) {
+      await File(p.join(dir.path, n)).delete();
+    }
+  }
+
+  Future<void> _rotateCloud(String base) async {
+    final names = [
+      for (final e
+          in await engine.remote.lsjson('$base/backups') ??
+              const <RemoteEntry>[])
+        if (_isAuto(e.name)) e.name,
+    ]..sort();
+    for (final n in _oldest(names)) {
+      await engine.remote.deleteFile('$base/backups/$n');
+    }
+  }
+
+  List<String> _oldest(List<String> sortedNames) => sortedNames.length <= settings.keep
+      ? const []
+      : sortedNames.sublist(0, sortedNames.length - settings.keep);
+
+  String _unique(String base, Set<String> existing) {
+    var name = '$base.tvault';
+    for (var i = 2; existing.contains(name); i++) {
+      name = '$base-$i.tvault';
+    }
+    return name;
+  }
+
+  static String _stamp(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}-'
+        '${two(d.hour)}${two(d.minute)}${two(d.second)}';
+  }
+
+  static String _hex(Uint8List b) =>
+      b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+  // ---- listing and restore --------------------------------------------------
+
+  /// Backups in the local folder and on the remote, newest first. Headers are
+  /// read without decrypting anything.
+  Future<List<BackupInfo>> list() async {
+    final out = <BackupInfo>[];
+    final dir = Directory(await localDirPath());
+    if (dir.existsSync()) {
+      for (final e in dir.listSync()) {
+        if (e is File && e.path.endsWith('.tvault')) {
+          try {
+            out.add(
+              BackupInfo(
+                source: BackupSource.local,
+                name: p.basename(e.path),
+                path: e.path,
+                header: _codec.parse(await e.readAsBytes()).$1,
+              ),
+            );
+          } on Object {
+            continue; // not a readable backup
+          }
+        }
+      }
+    }
+    if (cloudAvailable) {
+      try {
+        final cfg = engine.config!;
+        for (final e
+            in await engine.remote.lsjson('${cfg.base}/backups') ??
+                const <RemoteEntry>[]) {
+          if (!e.name.endsWith('.tvault')) continue;
+          try {
+            final text = await engine.remote.cat('${cfg.base}/backups/${e.name}');
+            if (text == null) continue;
+            out.add(
+              BackupInfo(
+                source: BackupSource.cloud,
+                name: e.name,
+                header: _codec.parse(Uint8List.fromList(utf8.encode(text))).$1,
+              ),
+            );
+          } on Object {
+            continue;
+          }
+        }
+      } on SyncException {
+        // Cloud unreachable: local ones are still listed.
+      }
+    }
+    out.sort((a, b) => b.header.createdAt.compareTo(a.header.createdAt));
+    return out;
+  }
+
+  Future<Uint8List> read(BackupInfo info) async {
+    if (info.source == BackupSource.local) {
+      return File(info.path!).readAsBytes();
+    }
+    final text = await engine.remote.cat(
+      '${engine.config!.base}/backups/${info.name}',
+    );
+    if (text == null) {
+      throw const SyncException('That backup is no longer on the remote.');
+    }
+    return Uint8List.fromList(utf8.encode(text));
+  }
+
+  BackupHeader preview(Uint8List bytes) => _codec.parse(bytes).$1;
+
+  Future<Uint8List> _keyFor(BackupHeader h, String? passphrase) async {
+    final known = [engine.vaultBackupKey, await _passwordKey()];
+    for (final k in known) {
+      if (k != null &&
+          k.kdf == h.kdf &&
+          base64Encode(k.salt) == base64Encode(h.salt)) {
+        return k.key;
+      }
+    }
+    if (passphrase == null) {
+      throw const BackupPassphraseRequired();
+    }
+    if (h.kdf != _crypto.kdf) {
+      throw SyncException(
+        'The backup uses KDF "${h.kdf}"; this build uses "${_crypto.kdf}".',
+      );
+    }
+    final key = await _crypto.deriveKey(passphrase, h.salt);
+    try {
+      await _crypto.open(key, h.check, aad: _checkAadFor(h));
+    } on VaultCryptoException {
+      throw const WrongPassphraseException();
+    }
+    return key;
+  }
+
+  Uint8List _checkAadFor(BackupHeader h) => Uint8List.fromList(
+    utf8.encode(h.keyKind == 'password' ? _checkAad : 'termiux-vault-check'),
+  );
+
+  /// Restores [bytes].
+  ///
+  /// Merge (default): adds missing and deleted items, newest wins, like a
+  /// sync. Replace: makes this device match the backup, writing new versions
+  /// (so it syncs); items not in the backup go to Recently Deleted. A replace
+  /// that would delete many items throws [MassDeleteException] unless
+  /// [confirmedMassDelete]. A backup from another key needs [passphrase]
+  /// ([BackupPassphraseRequired] otherwise).
+  Future<ImportResult> importBackup(
+    Uint8List bytes, {
+    String? passphrase,
+    bool replace = false,
+    bool confirmedMassDelete = false,
+  }) async {
+    final (header, sealed) = _codec.parse(bytes);
+    final key = await _keyFor(header, passphrase);
+    final records = await _codec.decrypt(key, sealed);
+    final result = await engine.exclusive(() async {
+      if (!replace) {
+        return ImportResult(applied: (await store.merge(records)).length);
+      }
+      return _replace(records, confirmedMassDelete);
+    });
+    if (engine.isConfigured) {
+      try {
+        await engine.syncNow();
+      } on Object {
+        // The restore is safe locally; the error shows in the sync state.
+      }
+    }
+    return result;
+  }
+
+  Future<ImportResult> _replace(
+    List<SyncRecord> backup,
+    bool confirmed,
+  ) async {
+    final byId = {for (final r in backup) r.id: r};
+    final writes = <SyncRecord>[];
+    final deletes = <String>[];
+    for (final r in backup) {
+      final local = store.get(r.id);
+      if (r.deleted) {
+        if (local != null && !local.deleted) deletes.add(r.id);
+      } else if (local == null ||
+          local.deleted ||
+          jsonEncode(local.data) != jsonEncode(r.data)) {
+        writes.add(r);
+      }
+    }
+    for (final l in store.all()) {
+      if (!l.deleted && !byId.containsKey(l.id)) deletes.add(l.id);
+    }
+    final live = store.all().where((r) => !r.deleted).length;
+    if (!confirmed && isMassDelete(deletes.length, live)) {
+      throw MassDeleteException(deletes.length);
+    }
+    for (final r in writes) {
+      await store.upsert(r.type, r.data, id: r.id);
+    }
+    for (final id in deletes) {
+      await store.delete(id);
+    }
+    return ImportResult(applied: writes.length, deleted: deletes.length);
+  }
+
+  Future<void> dispose() => _changes.close();
+}
+
+/// Where local backups go when no folder was chosen: Android app external
+/// files `/backups`, Linux `~/Documents/Termiux/backups`.
+Future<String> defaultLocalBackupDir() async {
+  if (Platform.isAndroid) {
+    final dir =
+        await getExternalStorageDirectory() ??
+        await getApplicationDocumentsDirectory();
+    return p.join(dir.path, 'backups');
+  }
+  final home = Platform.environment['HOME'] ?? '.';
+  return p.join(home, 'Documents', 'Termiux', 'backups');
+}

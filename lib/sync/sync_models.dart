@@ -33,6 +33,18 @@ class SyncConfig {
   );
 }
 
+/// A superseded records directory kept for a while after a passphrase change.
+class RetiredDir {
+  const RetiredDir(this.dir, this.deleteAfter);
+  final String dir;
+
+  /// Epoch ms after which a sync may delete it.
+  final int deleteAfter;
+}
+
+/// How long the old generation stays after a passphrase change.
+const retiredRetention = Duration(days: 30);
+
 /// `vault.json`: everything a new device needs except the passphrase. No
 /// secrets in clear: the salt and KDF parameters are public by design, the
 /// check blob is a constant sealed under the derived key.
@@ -46,6 +58,7 @@ class VaultHeader {
     required this.generation,
     required this.createdAt,
     required this.updatedAt,
+    this.retired = const <RetiredDir>[],
     this.format = currentFormat,
   });
 
@@ -66,6 +79,9 @@ class VaultHeader {
   final int createdAt;
   final int updatedAt;
 
+  /// Old `records-g<n>` directories and when they may be deleted.
+  final List<RetiredDir> retired;
+
   VaultHeader copyWith({
     String? kdf,
     Uint8List? salt,
@@ -73,6 +89,7 @@ class VaultHeader {
     String? recordsDir,
     int? generation,
     int? updatedAt,
+    List<RetiredDir>? retired,
   }) => VaultHeader(
     format: format,
     kdf: kdf ?? this.kdf,
@@ -83,6 +100,7 @@ class VaultHeader {
     generation: generation ?? this.generation,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    retired: retired ?? this.retired,
   );
 
   String encode() => const JsonEncoder.withIndent('  ').convert({
@@ -95,6 +113,9 @@ class VaultHeader {
     'generation': generation,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
+    'retired': [
+      for (final r in retired) {'dir': r.dir, 'deleteAfter': r.deleteAfter},
+    ],
   });
 
   factory VaultHeader.decode(String text) {
@@ -125,6 +146,13 @@ class VaultHeader {
         generation: (raw['generation'] as num?)?.toInt() ?? 1,
         createdAt: (raw['createdAt']! as num).toInt(),
         updatedAt: (raw['updatedAt']! as num).toInt(),
+        retired: [
+          for (final r in (raw['retired'] as List? ?? const []))
+            RetiredDir(
+              (r as Map)['dir'] as String,
+              (r['deleteAfter'] as num).toInt(),
+            ),
+        ],
       );
     } on TypeError {
       throw const SyncException('vault.json is incomplete');
@@ -172,4 +200,11 @@ class NoVaultException extends SyncException {
 class BackupPassphraseRequired extends SyncException {
   const BackupPassphraseRequired()
     : super('This backup is from another vault. Enter its passphrase.');
+}
+
+/// An import in replace mode would delete more than the guard allows.
+class MassDeleteException extends SyncException {
+  const MassDeleteException(this.count)
+    : super('This would delete several items at once.');
+  final int count;
 }

@@ -361,7 +361,14 @@ void main() {
         'correct horse battery',
         'new passphrase 123',
       );
-      expect(recordsDir().existsSync(), isFalse); // old generation removed
+      // The old generation stays (retired, listed in vault.json) for 30 days.
+      expect(recordsDir().existsSync(), isTrue);
+      final header =
+          jsonDecode(vaultFile().readAsStringSync()) as Map<String, Object?>;
+      expect(
+        (header['retired']! as List).single,
+        {'dir': 'records', 'deleteAfter': now + 30 * _day},
+      );
       expect(recordsDir('records-g2').listSync(), hasLength(2));
       expect(a.engine.pendingCount, 0);
       await a.host('h3', 'after');
@@ -421,74 +428,6 @@ void main() {
         'new passphrase 123',
       );
       expect(recordsDir('records-g2').listSync(), hasLength(4));
-    });
-  });
-
-  group('backup', () {
-    test('export then import merges into another device', () async {
-      final (a, b) = await pair();
-      await a.host('h1', 'prod');
-      await a.store.delete('h1');
-      await a.host('h2', 'stage');
-      final file = await a.engine.buildBackup();
-      expect(utf8.decode(file), startsWith('TERMIUX-TVAULT-1\n'));
-      expect(utf8.decode(file), isNot(contains('stage')));
-
-      final n = await b.engine.importBackup(file);
-      expect(n, 2);
-      expect(b.label('h2'), 'stage');
-      expect(b.store.get('h1')!.deleted, isTrue);
-      // Import pushed to the remote.
-      expect(File(p.join(recordsDir().path, 'h2.bin')).existsSync(), isTrue);
-    });
-
-    test('remote export lists and re-imports', () async {
-      final (a, b) = await pair();
-      await a.host('h2', 'stage');
-      final path = await a.engine.exportBackupToRemote();
-      expect(path, endsWith('.tvault'));
-      final names = await b.engine.listRemoteBackups();
-      expect(names, hasLength(1));
-      expect(await b.engine.importRemoteBackup(names.single), 1);
-    });
-
-    test('a backup from another vault needs its passphrase', () async {
-      final (a, _) = await pair();
-      await a.host('h2', 'stage');
-      final file = await a.engine.buildBackup();
-
-      // A second, unrelated vault elsewhere.
-      final other = Directory(p.join(tmp.path, 'remote2'))..createSync();
-      final rc2 = FakeRclone(other);
-      final c = await SyncDevice.create(
-        'c',
-        rc2,
-        tmp,
-        clock: () => now,
-        config: _cfg,
-      );
-      await c.engine.createVault('different vault phrase');
-      await expectLater(
-        c.engine.importBackup(file),
-        throwsA(isA<BackupPassphraseRequired>()),
-      );
-      await expectLater(
-        c.engine.importBackup(file, passphrase: 'wrong wrong wrong'),
-        throwsA(isA<WrongPassphraseException>()),
-      );
-      expect(
-        await c.engine.importBackup(file, passphrase: 'correct horse battery'),
-        1,
-      );
-      expect(c.label('h2'), 'stage');
-    });
-
-    test('garbage is rejected', () async {
-      final (a, _) = await pair();
-      await expectLater(
-        a.engine.importBackup(utf8.encode('hello') as dynamic),
-        throwsA(isA<SyncException>()),
-      );
     });
   });
 }

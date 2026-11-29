@@ -11,6 +11,9 @@ abstract interface class SyncFilePicker {
   /// Pick a `.tvault` backup.
   Future<String?> pickBackup();
 
+  /// Pick a folder for local backups (on Android through the system picker).
+  Future<String?> pickBackupFolder();
+
   /// Offer [bytes] for saving as [fileName]; false when cancelled.
   Future<bool> saveBackup(String fileName, Uint8List bytes);
 }
@@ -28,6 +31,13 @@ class DefaultSyncFilePicker implements SyncFilePicker {
 
   @override
   Future<String?> pickBackup() => _pick('Choose a Termiux backup');
+
+  @override
+  // Deprecated because on Android it often returns a path the app cannot
+  // write; the default (app external files) is the reliable choice there.
+  // ignore: deprecated_member_use
+  Future<String?> pickBackupFolder() =>
+      FilePicker.getDirectoryPath(dialogTitle: 'Choose backup folder');
 
   @override
   Future<bool> saveBackup(String fileName, Uint8List bytes) async {

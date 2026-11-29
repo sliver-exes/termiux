@@ -241,7 +241,7 @@ class _PromptView extends StatelessWidget {
   Widget build(BuildContext context) => switch (prompt) {
     HostKeyPrompt p => _HostKeyView(c: c, p: p),
     SecretPrompt p => _SecretView(c: c, p: p),
-    KbdIntPrompt p => _KbdView(c: c, p: p),
+    KbdIntPrompt p => _KbdView(key: ObjectKey(p), c: c, p: p),
   };
 }
 
@@ -450,7 +450,7 @@ class _SecretViewState extends State<_SecretView> {
 }
 
 class _KbdView extends StatefulWidget {
-  const _KbdView({required this.c, required this.p});
+  const _KbdView({super.key, required this.c, required this.p});
   final ConnectController c;
   final KbdIntPrompt p;
 

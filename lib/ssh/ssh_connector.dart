@@ -29,6 +29,25 @@ class HostKeyInfo {
 /// connect, so it is the place for trust-on-first-use logic.
 typedef HostKeyVerifier = FutureOr<bool> Function(HostKeyInfo info);
 
+/// One question of a keyboard-interactive round.
+class KbdQuestion {
+  const KbdQuestion(this.text, {this.echo = false});
+  final String text;
+
+  /// True when the answer may be shown while typing; false means obscure it.
+  final bool echo;
+}
+
+/// Answers one keyboard-interactive round (server name, instructions,
+/// questions). Return one answer per question, or null when the user cancels,
+/// which aborts authentication. The answers are secrets: never log them.
+typedef KeyboardInteractiveHandler =
+    FutureOr<List<String>?> Function(
+      String name,
+      String instructions,
+      List<KbdQuestion> questions,
+    );
+
 /// What to log in with. Give a password, a key, or both (key is tried first).
 class SshCredentials {
   const SshCredentials({
@@ -95,8 +114,7 @@ class SshKeyPassphraseException extends SshException {
 
 /// SSH is not linked in this build.
 class SshUnavailable extends SshException {
-  const SshUnavailable()
-    : super('The SSH core is not part of this build yet.');
+  const SshUnavailable() : super('The SSH core is not part of this build yet.');
 }
 
 /// An authenticated SSH connection.
@@ -117,11 +135,15 @@ abstract interface class SshConnection {
 abstract interface class SshConnector {
   /// Connects, verifies the host key through [verifyHostKey] (rejects when it
   /// returns false; a null verifier rejects every key) and authenticates.
+  /// Server prompts of keyboard-interactive auth go to [keyboardInteractive]
+  /// (null: they are cancelled, the stored password is only sent to a single
+  /// plain password prompt). Jump hosts use the same handler.
   /// Throws [SshHostKeyRejected], [SshAuthFailed] or another [SshException].
   Future<SshConnection> connect(
     SshTarget target,
     SshCredentials credentials, {
     HostKeyVerifier? verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
   });
 }
 
@@ -134,6 +156,7 @@ class UnavailableSshConnector implements SshConnector {
     SshTarget target,
     SshCredentials credentials, {
     HostKeyVerifier? verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
   }) => Future<SshConnection>.error(const SshUnavailable());
 }
 

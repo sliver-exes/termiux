@@ -31,6 +31,8 @@ void openHostTerminal(BuildContext context, Host host) {
       SshTarget(host: host.address, port: host.port, keepAlive: host.keepAlive),
       creds,
       verifyHostKey: verifier.call,
+      keyboardInteractive: (name, instructions, questions) =>
+          askKeyboardInteractiveDialog(context, name, instructions, questions),
     );
     return connection.openShell(cols: cols, rows: rows);
   }
@@ -150,4 +152,62 @@ Future<bool> askHostKeyDialog(
     ),
   );
   return ok ?? false;
+}
+
+/// Legacy-path dialog for one keyboard-interactive round. Non-echo questions
+/// are obscured. Returns the answers, or null when cancelled.
+@visibleForTesting
+Future<List<String>?> askKeyboardInteractiveDialog(
+  BuildContext context,
+  String name,
+  String instructions,
+  List<KbdQuestion> questions,
+) async {
+  final fields = [for (final _ in questions) TextEditingController()];
+  try {
+    return await showDialog<List<String>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(name.isEmpty ? 'Authentication' : name),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (instructions.isNotEmpty) Text(instructions),
+              for (var i = 0; i < questions.length; i++)
+                TextField(
+                  key: Key('kbdDialogField_$i'),
+                  controller: fields[i],
+                  obscureText: !questions[i].echo,
+                  autofocus: i == 0,
+                  decoration: InputDecoration(labelText: questions[i].text),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('kbdDialogCancel'),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('kbdDialogSubmit'),
+            onPressed: () =>
+                Navigator.pop(context, [for (final f in fields) f.text]),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    // Disposed after the dialog's exit animation to avoid use-after-dispose.
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      for (final f in fields) {
+        f.dispose();
+      }
+    });
+  }
 }

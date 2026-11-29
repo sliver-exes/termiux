@@ -19,3 +19,7 @@
 ## Pre-release audit fixes (latest)
 - Done: TOFU verifier treats any key mismatch (incl. different key type) as mismatch; null verifier rejects; legacy host-key dialog blocked by default + double confirm; evaluate_known_host documented as unused (FRB API); licence files, in-app About & licences page, THIRD_PARTY_RUST.txt, README credits refreshed; de-flaked two UI test waits.
 - Next: release dry run; tag v0.1.0. Problems: PVE Manager fork SHA not recorded anywhere; Android-only crates' licences not resolvable offline (listed by name in THIRD_PARTY_RUST.txt).
+
+## feat/kbd-interactive (v0.1.1)
+- Done: real keyboard-interactive auth (Rust callback loop + pure plan_kbd_round, FRB 2.13.0 regenerated, Dart connector/controller/legacy dialog wired, fakes + tests). Branch pushed, not merged.
+- Next: review and merge. No sshd kbd-int integration case (docker harness has no kbd-int setup). Problems: none.

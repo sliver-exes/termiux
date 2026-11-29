@@ -90,6 +90,51 @@ pub fn evaluate_known_host(known_fingerprint: Option<String>, presented_fingerpr
     }
 }
 
+/// One question of a keyboard-interactive round.
+#[derive(Clone, Debug)]
+pub struct KbdPrompt {
+    pub text: String,
+    /// True when the answer may be shown while typing.
+    pub echo: bool,
+}
+
+/// Asks the user one keyboard-interactive round (name, instructions, prompts);
+/// `None` means the user cancelled.
+#[frb(ignore)]
+pub type KbdHandler =
+    Arc<dyn Fn(String, String, Vec<KbdPrompt>) -> Pin<Box<dyn Future<Output = Option<Vec<String>>> + Send>> + Send + Sync>;
+
+/// How one keyboard-interactive round is answered.
+#[frb(ignore)]
+#[derive(Debug, PartialEq, Eq)]
+pub enum KbdPlan {
+    /// No prompts: reply with an empty response, no UI.
+    Empty,
+    /// The stored password answers the single password prompt.
+    Auto(Vec<String>),
+    /// The server asked for the password again after the stored one was sent:
+    /// it is wrong, so fail auth (Dart then asks for a new password).
+    WrongPassword,
+    /// Show the round to the user.
+    Ask,
+}
+
+/// Pure decision for one round. The stored password is only used when the round
+/// has exactly one non-echo prompt that mentions "password"; a repeat of that
+/// prompt (`allow_auto` cleared) means the stored password was wrong.
+#[frb(ignore)]
+pub fn plan_kbd_round(password: Option<&str>, prompts: &[KbdPrompt], allow_auto: bool) -> KbdPlan {
+    if prompts.is_empty() {
+        return KbdPlan::Empty;
+    }
+    if let (Some(pw), [p]) = (password, prompts) {
+        if !p.echo && p.text.to_ascii_lowercase().contains("password") {
+            return if allow_auto { KbdPlan::Auto(vec![pw.to_string()]) } else { KbdPlan::WrongPassword };
+        }
+    }
+    KbdPlan::Ask
+}
+
 #[frb(ignore)]
 pub type Verifier = Arc<dyn Fn(HostKeyInfo) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
 
@@ -195,6 +240,7 @@ async fn connect_one(
     ep: &SshEndpoint,
     auth: &SshAuth,
     verifier: Verifier,
+    kbd: KbdHandler,
     parent: Option<SshSession>,
     parents: Vec<SshSession>,
 ) -> TxResult<SshSession> {
@@ -249,7 +295,7 @@ async fn connect_one(
             return Err(TxError::Connect(e.to_string()));
         }
     };
-    tokio::time::timeout(limit, authenticate(&mut handle, auth))
+    tokio::time::timeout(limit, authenticate(&mut handle, auth, &kbd))
         .await
         .map_err(|_| TxError::Connect("authentication timed out".into()))??;
     let host_key = hk.seen.lock().unwrap().clone();
@@ -258,7 +304,7 @@ async fn connect_one(
     })
 }
 
-async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth) -> TxResult<()> {
+async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth, kbd: &KbdHandler) -> TxResult<()> {
     if let Some(pem) = a.private_key_pem.as_deref().filter(|s| !s.trim().is_empty()) {
         let key = decode_key(pem, a.passphrase.as_deref())?;
         let hash = handle.best_supported_rsa_hash().await?.flatten();
@@ -273,16 +319,31 @@ async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth) -> TxResult<()> 
         if handle.authenticate_password(a.username.clone(), pw.to_string()).await?.success() {
             return Ok(());
         }
-        // Keyboard-interactive: answer every prompt with the password.
-        let mut resp = handle.authenticate_keyboard_interactive_start(a.username.clone(), None::<String>).await?;
-        for _ in 0..8 {
-            match resp {
-                KeyboardInteractiveAuthResponse::Success => return Ok(()),
-                KeyboardInteractiveAuthResponse::Failure { .. } => break,
-                KeyboardInteractiveAuthResponse::InfoRequest { prompts, .. } => {
-                    let answers = prompts.iter().map(|_| pw.to_string()).collect();
-                    resp = handle.authenticate_keyboard_interactive_respond(answers).await?;
-                }
+    }
+    // Keyboard-interactive: each round goes to the UI, except zero-prompt rounds
+    // and one plain password prompt (answered once with the stored password).
+    let mut resp = handle.authenticate_keyboard_interactive_start(a.username.clone(), None::<String>).await?;
+    let mut allow_auto = true;
+    for _ in 0..8 {
+        match resp {
+            KeyboardInteractiveAuthResponse::Success => return Ok(()),
+            KeyboardInteractiveAuthResponse::Failure { .. } => break,
+            KeyboardInteractiveAuthResponse::InfoRequest { name, instructions, prompts } => {
+                let prompts: Vec<KbdPrompt> =
+                    prompts.into_iter().map(|p| KbdPrompt { text: p.prompt, echo: p.echo }).collect();
+                let answers = match plan_kbd_round(a.password.as_deref(), &prompts, allow_auto) {
+                    KbdPlan::Empty => Vec::new(),
+                    KbdPlan::Auto(v) => {
+                        allow_auto = false;
+                        v
+                    }
+                    KbdPlan::WrongPassword => return Err(TxError::AuthFailed),
+                    KbdPlan::Ask => match kbd(name, instructions, prompts).await {
+                        Some(v) => v,
+                        None => return Err(TxError::Ssh("Keyboard-interactive authentication cancelled".into())),
+                    },
+                };
+                resp = handle.authenticate_keyboard_interactive_respond(answers).await?;
             }
         }
     }
@@ -296,9 +357,11 @@ pub async fn ssh_connect(
     auth: SshAuth,
     jumps: Vec<SshHop>,
     verify_host_key: impl Fn(HostKeyInfo) -> DartFnFuture<bool> + Send + Sync + 'static,
+    keyboard_interactive: impl Fn(String, String, Vec<KbdPrompt>) -> DartFnFuture<Option<Vec<String>>> + Send + Sync + 'static,
 ) -> TxResult<SshSession> {
     let v: Verifier = Arc::new(verify_host_key);
-    ssh_connect_core(endpoint, auth, jumps, v).await
+    let k: KbdHandler = Arc::new(keyboard_interactive);
+    ssh_connect_core(endpoint, auth, jumps, v, k).await
 }
 
 #[frb(ignore)]
@@ -307,15 +370,16 @@ pub async fn ssh_connect_core(
     auth: SshAuth,
     jumps: Vec<SshHop>,
     verifier: Verifier,
+    kbd: KbdHandler,
 ) -> TxResult<SshSession> {
     let mut chain: Vec<SshSession> = Vec::new();
     for hop in &jumps {
         let parent = chain.last().cloned();
-        let s = connect_one(&hop.endpoint, &hop.auth, verifier.clone(), parent, chain.clone()).await?;
+        let s = connect_one(&hop.endpoint, &hop.auth, verifier.clone(), kbd.clone(), parent, chain.clone()).await?;
         chain.push(s);
     }
     let parent = chain.last().cloned();
-    connect_one(&endpoint, &auth, verifier, parent, chain).await
+    connect_one(&endpoint, &auth, verifier, kbd, parent, chain).await
 }
 
 pub struct ShellHandle {
@@ -661,5 +725,39 @@ async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
             s.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
             Err(Error::new(ErrorKind::ConnectionRefused, "open failed"))
         }
+    }
+}
+
+#[cfg(test)]
+mod kbd_tests {
+    use super::*;
+
+    fn p(text: &str, echo: bool) -> KbdPrompt {
+        KbdPrompt { text: text.into(), echo }
+    }
+
+    #[test]
+    fn zero_prompts_is_empty() {
+        assert_eq!(plan_kbd_round(Some("pw"), &[], true), KbdPlan::Empty);
+        assert_eq!(plan_kbd_round(None, &[], true), KbdPlan::Empty);
+    }
+
+    #[test]
+    fn single_password_prompt_is_auto_answered_once() {
+        let r = [p("Password: ", false)];
+        assert_eq!(plan_kbd_round(Some("pw"), &r, true), KbdPlan::Auto(vec!["pw".into()]));
+        assert_eq!(plan_kbd_round(Some("pw"), &[p("user's PASSWORD:", false)], true), KbdPlan::Auto(vec!["pw".into()]));
+        assert_eq!(plan_kbd_round(Some("pw"), &r, false), KbdPlan::WrongPassword);
+        assert_eq!(plan_kbd_round(None, &r, true), KbdPlan::Ask);
+    }
+
+    #[test]
+    fn other_prompts_never_get_the_password() {
+        assert_eq!(plan_kbd_round(Some("pw"), &[p("Verification code: ", false)], true), KbdPlan::Ask);
+        assert_eq!(plan_kbd_round(Some("pw"), &[p("Password: ", true)], true), KbdPlan::Ask);
+        assert_eq!(
+            plan_kbd_round(Some("pw"), &[p("Password: ", false), p("OTP: ", false)], true),
+            KbdPlan::Ask
+        );
     }
 }

@@ -82,6 +82,7 @@ class RustSshConnector implements SshConnector {
     SshTarget target,
     SshCredentials credentials, {
     HostKeyVerifier? verifyHostKey,
+    KeyboardInteractiveHandler? keyboardInteractive,
   }) async {
     try {
       final session = await rs.sshConnect(
@@ -89,7 +90,10 @@ class RustSshConnector implements SshConnector {
         auth: _auth(credentials),
         jumps: [
           for (final j in target.jumps)
-            rs.SshHop(endpoint: _endpoint(j.target), auth: _auth(j.credentials)),
+            rs.SshHop(
+              endpoint: _endpoint(j.target),
+              auth: _auth(j.credentials),
+            ),
         ],
         verifyHostKey: (i) async {
           if (verifyHostKey == null) return false; // no verifier: reject
@@ -101,6 +105,12 @@ class RustSshConnector implements SshConnector {
               fingerprint: i.fingerprint,
             ),
           );
+        },
+        keyboardInteractive: (name, instructions, prompts) async {
+          if (keyboardInteractive == null) return null; // no UI: cancel
+          return await keyboardInteractive(name, instructions, [
+            for (final p in prompts) KbdQuestion(p.text, echo: p.echo),
+          ]);
         },
       );
       return RustSshConnection(session);

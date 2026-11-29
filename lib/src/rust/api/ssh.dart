@@ -9,11 +9,15 @@ import 'os_detect.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `authenticate`, `connect_one`, `socks5`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Client`, `HkState`, `Inner`, `ShellCmd`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `check_server_key`, `clone`, `clone`, `clone`, `clone`, `clone`, `disconnected`, `fmt`, `server_channel_open_forwarded_tcpip`
-// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `exec_stream`, `open_direct`, `open_session_channel`, `open_shell_cb`, `ssh_connect_core`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Client`, `HkState`, `Inner`, `KbdPlan`, `ShellCmd`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `check_server_key`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `disconnected`, `eq`, `fmt`, `fmt`, `fmt`, `server_channel_open_forwarded_tcpip`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `exec_stream`, `open_direct`, `open_session_channel`, `open_shell_cb`, `plan_kbd_round`, `ssh_connect_core`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
+/// NOTE: unused by the app. Host-key trust is decided in Dart
+/// (`TofuHostKeyVerifier`), which also treats a different key type for a known
+/// host as a mismatch. Kept only because it is part of the generated FRB API
+/// and used by the integration tests; do not rely on it for security decisions.
 HostTrust evaluateKnownHost({
   String? knownFingerprint,
   required String presentedFingerprint,
@@ -29,11 +33,14 @@ Future<SshSession> sshConnect({
   required SshAuth auth,
   required List<SshHop> jumps,
   required FutureOr<bool> Function(HostKeyInfo) verifyHostKey,
+  required FutureOr<List<String>?> Function(String, String, List<KbdPrompt>)
+  keyboardInteractive,
 }) => RustLib.instance.api.crateApiSshSshConnect(
   endpoint: endpoint,
   auth: auth,
   jumps: jumps,
   verifyHostKey: verifyHostKey,
+  keyboardInteractive: keyboardInteractive,
 );
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>
@@ -176,6 +183,27 @@ enum HostTrust {
 
   /// A different key than the stored fingerprint: warn loudly.
   mismatch,
+}
+
+/// One question of a keyboard-interactive round.
+class KbdPrompt {
+  final String text;
+
+  /// True when the answer may be shown while typing.
+  final bool echo;
+
+  const KbdPrompt({required this.text, required this.echo});
+
+  @override
+  int get hashCode => text.hashCode ^ echo.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KbdPrompt &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          echo == other.echo;
 }
 
 class SshAuth {

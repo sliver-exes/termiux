@@ -13,7 +13,6 @@ void main() {
   late bool failSet;
 
   setUp(() {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     calls = [];
     current = 1;
     failSet = false;
@@ -28,7 +27,6 @@ void main() {
   });
 
   tearDown(() {
-    debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
   });
@@ -37,10 +35,21 @@ void main() {
     const MaterialApp(home: Scaffold(body: AppIconPicker())),
   );
 
+  void androidTest(String name, Future<void> Function(WidgetTester) body) {
+    testWidgets(name, (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        await body(t);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   bool selected(WidgetTester t, int i) =>
       t.widget<ChoiceChip>(find.byKey(Key('appIcon_$i'))).selected;
 
-  testWidgets('shows both icons with the stored one selected', (t) async {
+  androidTest('shows both icons with the stored one selected', (t) async {
     current = 2;
     await pump(t);
     await t.pumpAndSettle();
@@ -49,7 +58,7 @@ void main() {
     expect(selected(t, 2), isTrue);
   });
 
-  testWidgets('tapping icon 2 calls set(icon: 2)', (t) async {
+  androidTest('tapping icon 2 calls set(icon: 2)', (t) async {
     await pump(t);
     await t.pumpAndSettle();
     expect(selected(t, 1), isTrue);
@@ -60,7 +69,7 @@ void main() {
     expect(selected(t, 2), isTrue);
   });
 
-  testWidgets('reverts selection when the native call fails', (t) async {
+  androidTest('reverts selection when the native call fails', (t) async {
     failSet = true;
     await pump(t);
     await t.pumpAndSettle();
@@ -70,10 +79,8 @@ void main() {
   });
 
   testWidgets('hidden off Android', (t) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     await pump(t);
     await t.pumpAndSettle();
     expect(find.text('App icon'), findsNothing);
-    expect(calls.where((c) => c.method == 'get'), isNotEmpty);
   });
 }

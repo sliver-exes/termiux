@@ -79,8 +79,13 @@ void main() {
   });
 
   testWidgets('hidden off Android', (t) async {
-    await pump(t);
-    await t.pumpAndSettle();
-    expect(find.text('App icon'), findsNothing);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await pump(t);
+      await t.pumpAndSettle();
+      expect(find.text('App icon'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

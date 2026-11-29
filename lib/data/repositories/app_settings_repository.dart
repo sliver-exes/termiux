@@ -1,0 +1,146 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:termiux/core/security/app_lock_policy.dart';
+import 'package:termiux/core/settings/terminal_font.dart';
+import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:termiux/view/terminal_visuals.dart'
+    show TerminalThemeChoice;
+
+class AppSettingsRepository {
+  AppSettingsRepository._();
+
+  static final AppSettingsRepository instance = AppSettingsRepository._();
+
+  // App lock and privacy.
+  static const _lockEnabledKey = 'app_lock_enabled';
+  static const _lockTimeoutKey = 'app_lock_timeout';
+  static const _hideRecentsKey = 'hide_in_recents';
+
+  Future<bool> getAppLockEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(_lockEnabledKey) ?? false;
+
+  Future<void> setAppLockEnabled(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_lockEnabledKey, value);
+
+  Future<AppLockTimeout> getAppLockTimeout() async => AppLockTimeout.fromName(
+    (await SharedPreferences.getInstance()).getString(_lockTimeoutKey),
+  );
+
+  Future<void> setAppLockTimeout(AppLockTimeout value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _lockTimeoutKey,
+        value.name,
+      );
+
+  Future<bool> getHideInRecents() async =>
+      (await SharedPreferences.getInstance()).getBool(_hideRecentsKey) ?? false;
+
+  Future<void> setHideInRecents(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_hideRecentsKey, value);
+
+  // Terminal.
+  static const _terminalThemeKey = 'terminal_theme';
+
+  static const _brightBoldKey = 'terminal_bright_bold';
+  static const _themeMigratedKey = 'terminal_theme_black_default';
+
+  /// The old default was "ubuntu" (aubergine); users who still have it never
+  /// chose it, so the first read moves them to the black default. A later
+  /// explicit pick of Ubuntu is kept.
+  Future<TerminalThemeChoice> getTerminalTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_terminalThemeKey);
+    if (prefs.getBool(_themeMigratedKey) != true) {
+      await prefs.setBool(_themeMigratedKey, true);
+      if (stored == TerminalThemeChoice.ubuntu.name) {
+        await prefs.setString(
+          _terminalThemeKey,
+          TerminalThemeChoice.terminalBlack.name,
+        );
+        return TerminalThemeChoice.terminalBlack;
+      }
+    }
+    return TerminalThemeChoice.fromName(stored);
+  }
+
+  Future<bool> getBrightBold() async =>
+      (await SharedPreferences.getInstance()).getBool(_brightBoldKey) ?? true;
+
+  Future<void> setBrightBold(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
+
+  Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _terminalThemeKey,
+        value.name,
+      );
+
+  // Terminal font, size and scrollback.
+  static const _fontKey = 'terminal_font';
+  static const _fontSizeKey = 'terminal_font_size';
+  static const _scrollbackKey = 'terminal_scrollback';
+
+  Future<TerminalFont> getTerminalFont() async => TerminalFont.fromName(
+    (await SharedPreferences.getInstance()).getString(_fontKey),
+  );
+
+  Future<void> setTerminalFont(TerminalFont value) async =>
+      (await SharedPreferences.getInstance()).setString(_fontKey, value.name);
+
+  Future<double> getTerminalFontSize() async {
+    final v = (await SharedPreferences.getInstance()).getDouble(_fontSizeKey);
+    return v == null ? terminalFontSizeDefault : clampTerminalFontSize(v);
+  }
+
+  Future<void> setTerminalFontSize(double value) async =>
+      (await SharedPreferences.getInstance()).setDouble(
+        _fontSizeKey,
+        clampTerminalFontSize(value),
+      );
+
+  Future<int> getTerminalScrollback() async => sanitizeScrollback(
+    (await SharedPreferences.getInstance()).getInt(_scrollbackKey),
+  );
+
+  Future<void> setTerminalScrollback(int value) async =>
+      (await SharedPreferences.getInstance()).setInt(
+        _scrollbackKey,
+        sanitizeScrollback(value),
+      );
+
+  // Appearance.
+  static const _accentKey = 'accent_colour';
+  static const _reduceTransparencyKey = 'reduce_transparency';
+
+  Future<AccentChoice> getAccent() async => AccentChoice.fromName(
+    (await SharedPreferences.getInstance()).getString(_accentKey),
+  );
+
+  Future<void> setAccent(AccentChoice value) async =>
+      (await SharedPreferences.getInstance()).setString(_accentKey, value.name);
+
+  Future<bool> getReduceTransparency() async =>
+      (await SharedPreferences.getInstance()).getBool(_reduceTransparencyKey) ??
+      false;
+
+  Future<void> setReduceTransparency(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(
+        _reduceTransparencyKey,
+        value,
+      );
+
+  static const _displayScaleKey = 'display_scale';
+
+  Future<double> getDisplayScale() async {
+    final v = (await SharedPreferences.getInstance()).getDouble(
+      _displayScaleKey,
+    );
+    return v == null ? 1.0 : clampDisplayScale(v);
+  }
+
+  Future<void> setDisplayScale(double value) async =>
+      (await SharedPreferences.getInstance()).setDouble(
+        _displayScaleKey,
+        clampDisplayScale(value),
+      );
+}

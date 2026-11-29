@@ -24,10 +24,10 @@ void main() {
   late Directory dir;
   late Services services;
   setUp(() => dir = Directory.systemTemp.createTempSync('termiux_ui_'));
-  tearDown(() async {
-    await services.store.flush();
-    await dir.delete(recursive: true);
-  });
+  // Tests that start writes from widget code finish them with drainWrites
+  // before returning; awaiting the store here would starve on fake-async
+  // continuations.
+  tearDown(() => dir.delete(recursive: true));
 
   Future<void> boot(WidgetTester tester) async {
     await tester.runAsync(() async => services = await bootServices(dir));
@@ -142,10 +142,20 @@ void main() {
 
     await tester.tap(find.byKey(const Key('selectionDelete')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('confirmDelete')));
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-    });
+    await tester.tap(find.byKey(const Key('confirmDelete')));
+    await tester.pump(); // resumes _deleteSelected after the dialog closes
+    // Deletes run sequentially through encrypted writes whose continuations
+    // live in the fake-async zone, so alternate real waiting with pumping.
+    // The snackbar appears only after every delete (and its write) finished.
+    final done = find.textContaining('to Recently deleted');
+    for (var i = 0; i < 200 && done.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await settle(tester);
+    await drainWrites(tester, services.store);
     await settle(tester);
 
     expect(services.hosts.list().map((h) => h.label), ['gamma']);

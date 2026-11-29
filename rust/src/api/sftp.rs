@@ -1,0 +1,366 @@
+//! SFTP (russh-sftp) over an SSH session.
+
+use std::{sync::Arc, time::{Duration, Instant}};
+
+use flutter_rust_bridge::frb;
+use russh_sftp::{client::SftpSession, protocol::OpenFlags};
+use tokio::{
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
+    sync::Mutex,
+};
+
+use super::common::CancelToken;
+use super::error::{TxError, TxResult};
+use super::ssh::SshSession;
+use crate::frb_generated::StreamSink;
+
+const CHUNK: usize = 128 * 1024;
+const S_IFMT: u32 = 0o170000;
+const S_IFDIR: u32 = 0o040000;
+const S_IFLNK: u32 = 0o120000;
+
+pub struct SftpEntryInfo {
+    pub name: String,
+    pub is_dir: bool,
+    pub is_symlink: bool,
+    pub size: u64,
+    /// Unix seconds.
+    pub modified_secs: Option<i64>,
+    /// Unix mode bits including the file type.
+    pub permissions: Option<u32>,
+    pub uid: Option<u32>,
+    pub gid: Option<u32>,
+    /// Link target when [is_symlink].
+    pub symlink_target: Option<String>,
+}
+
+pub struct TransferProgress {
+    pub transferred: u64,
+    /// 0 when unknown.
+    pub total: u64,
+    pub done: bool,
+}
+
+#[frb(opaque)]
+pub struct SftpHandle {
+    s: Arc<SftpSession>,
+}
+
+/// Open handle for streaming writes.
+#[frb(opaque)]
+pub struct SftpWriter {
+    f: Mutex<russh_sftp::client::fs::File>,
+    written: Mutex<u64>,
+}
+
+pub async fn sftp_open(session: &SshSession) -> TxResult<SftpHandle> {
+    let ch = session.open_session_channel().await?;
+    ch.request_subsystem(true, "sftp").await?;
+    let s = SftpSession::new(ch.into_stream()).await?;
+    Ok(SftpHandle { s: Arc::new(s) })
+}
+
+fn lossy(s: impl AsRef<[u8]>) -> String {
+    String::from_utf8_lossy(s.as_ref()).to_string()
+}
+
+fn entry(name: String, a: &russh_sftp::protocol::FileAttributes, lstat_mode: Option<u32>, target: Option<String>) -> SftpEntryInfo {
+    let mode = a.permissions;
+    let l_is_link = lstat_mode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false);
+    SftpEntryInfo {
+        name,
+        is_dir: mode.map(|m| m & S_IFMT == S_IFDIR).unwrap_or(false),
+        is_symlink: l_is_link,
+        size: a.size.unwrap_or(0),
+        modified_secs: a.mtime.map(|t| t as i64),
+        permissions: mode,
+        uid: a.uid,
+        gid: a.gid,
+        symlink_target: target,
+    }
+}
+
+impl SftpHandle {
+    pub async fn close(&self) {
+        let _ = self.s.close().await;
+    }
+
+    pub async fn canonicalize(&self, path: String) -> TxResult<String> {
+        Ok(lossy(self.s.canonicalize(path).await?))
+    }
+
+    /// Lists a directory with stat info. Symlinks are resolved (a link to a
+    /// directory reports `is_dir` and `is_symlink`).
+    pub async fn list(&self, path: String) -> TxResult<Vec<SftpEntryInfo>> {
+        let rd = self.s.read_dir(path.clone()).await?;
+        let mut out = Vec::new();
+        for e in rd {
+            let name = lossy(e.file_name());
+            if name == "." || name == ".." {
+                continue;
+            }
+            let lmeta = e.metadata();
+            let lmode = lmeta.permissions;
+            if lmode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false) {
+                let full = join(&path, &name);
+                let target = self.s.read_link(full.clone()).await.ok().map(lossy);
+                let resolved = self.s.metadata(full).await.ok();
+                let attrs = resolved.as_ref().unwrap_or(&lmeta);
+                out.push(entry(name, attrs, lmode, target));
+            } else {
+                out.push(entry(name, &lmeta, lmode, None));
+            }
+        }
+        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        Ok(out)
+    }
+
+    pub async fn stat(&self, path: String) -> TxResult<SftpEntryInfo> {
+        let name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or("/").to_string();
+        let l = self.s.symlink_metadata(path.clone()).await?;
+        if l.permissions.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false) {
+            let target = self.s.read_link(path.clone()).await.ok().map(lossy);
+            let r = self.s.metadata(path).await.ok();
+            return Ok(entry(name, r.as_ref().unwrap_or(&l), l.permissions, target));
+        }
+        Ok(entry(name, &l, l.permissions, None))
+    }
+
+    pub async fn exists(&self, path: String) -> TxResult<bool> {
+        Ok(self.s.try_exists(path).await?)
+    }
+
+    pub async fn mkdir(&self, path: String) -> TxResult<()> {
+        Ok(self.s.create_dir(path).await?)
+    }
+
+    pub async fn rename(&self, from: String, to: String) -> TxResult<()> {
+        Ok(self.s.rename(from, to).await?)
+    }
+
+    pub async fn remove_file(&self, path: String) -> TxResult<()> {
+        Ok(self.s.remove_file(path).await?)
+    }
+
+    pub async fn remove_dir(&self, path: String) -> TxResult<()> {
+        Ok(self.s.remove_dir(path).await?)
+    }
+
+    /// Deletes a file, a symlink or a directory tree. Symlinks are removed,
+    /// never followed.
+    pub async fn delete_recursive(&self, path: String) -> TxResult<()> {
+        let mut stack = vec![(path, false)];
+        while let Some((p, visited)) = stack.pop() {
+            let m = self.s.symlink_metadata(p.clone()).await?;
+            let is_dir = m.permissions.map(|x| x & S_IFMT == S_IFDIR).unwrap_or(false);
+            if !is_dir {
+                self.s.remove_file(p).await?;
+            } else if visited {
+                self.s.remove_dir(p).await?;
+            } else {
+                stack.push((p.clone(), true));
+                for e in self.s.read_dir(p.clone()).await? {
+                    let n = lossy(e.file_name());
+                    if n != "." && n != ".." {
+                        stack.push((join(&p, &n), false));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// chmod: [mode] is the permission bits, for example 0o755.
+    pub async fn chmod(&self, path: String, mode: u32) -> TxResult<()> {
+        let mut a = russh_sftp::protocol::FileAttributes::empty();
+        a.permissions = Some(mode & 0o7777);
+        Ok(self.s.set_metadata(path, a).await?)
+    }
+
+    /// Creates a symlink at [link_path] pointing to [target].
+    pub async fn symlink(&self, target: String, link_path: String) -> TxResult<()> {
+        // OpenSSH's sftp-server reads the first field as the link content
+        // (target), the opposite of the draft spec, so pass target first.
+        Ok(self.s.symlink(target, link_path).await?)
+    }
+
+    pub async fn read_link(&self, path: String) -> TxResult<String> {
+        Ok(lossy(self.s.read_link(path).await?))
+    }
+
+    /// Small text file (UTF-8, lossy). Refuses files above [max_bytes].
+    pub async fn read_text(&self, path: String, max_bytes: u64) -> TxResult<String> {
+        let size = self.s.metadata(path.clone()).await?.size.unwrap_or(0);
+        if size > max_bytes {
+            return Err(TxError::Sftp(format!("file is {size} bytes, limit {max_bytes}")));
+        }
+        Ok(lossy(self.s.read(path).await?))
+    }
+
+    pub async fn write_text(&self, path: String, text: String) -> TxResult<()> {
+        Ok(self.s.write(path, text.as_bytes()).await?)
+    }
+
+    /// Streams file bytes from [offset] into [sink].
+    pub async fn read_stream(&self, path: String, offset: u64, sink: StreamSink<Vec<u8>>) -> TxResult<()> {
+        self.read_cb(&path, offset, |b| sink.add(b).is_ok()).await
+    }
+
+    #[frb(ignore)]
+    pub async fn read_cb(&self, path: &str, offset: u64, on_chunk: impl Fn(Vec<u8>) -> bool) -> TxResult<()> {
+        let mut f = self.s.open(path.to_string()).await?;
+        if offset > 0 {
+            f.seek(std::io::SeekFrom::Start(offset)).await?;
+        }
+        let mut buf = vec![0u8; CHUNK];
+        loop {
+            let n = f.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            if !on_chunk(buf[..n].to_vec()) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Opens (create or truncate) a file for streaming writes.
+    pub async fn open_writer(&self, path: String) -> TxResult<SftpWriter> {
+        let f = self
+            .s
+            .open_with_flags(path, OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
+            .await?;
+        Ok(SftpWriter { f: Mutex::new(f), written: Mutex::new(0) })
+    }
+
+    /// Downloads to a local file. Progress is pushed to [sink]; [cancel]
+    /// removes the partial local file and returns `Cancelled`.
+    pub async fn download(
+        &self,
+        remote_path: String,
+        local_path: String,
+        sink: StreamSink<TransferProgress>,
+        cancel: CancelToken,
+    ) -> TxResult<()> {
+        self.download_cb(&remote_path, &local_path, &cancel, |p| {
+            let _ = sink.add(p);
+        })
+        .await
+    }
+
+    #[frb(ignore)]
+    pub async fn download_cb(
+        &self,
+        remote_path: &str,
+        local_path: &str,
+        cancel: &CancelToken,
+        on_progress: impl Fn(TransferProgress),
+    ) -> TxResult<()> {
+        let total = self.s.metadata(remote_path.to_string()).await?.size.unwrap_or(0);
+        let mut src = self.s.open(remote_path.to_string()).await?;
+        let mut dst = tokio::fs::File::create(local_path).await?;
+        let mut buf = vec![0u8; CHUNK];
+        let mut done = 0u64;
+        let mut last = Instant::now();
+        loop {
+            if cancel.is_cancelled() {
+                drop(dst);
+                let _ = tokio::fs::remove_file(local_path).await;
+                return Err(TxError::Cancelled);
+            }
+            let n = src.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            dst.write_all(&buf[..n]).await?;
+            done += n as u64;
+            if last.elapsed() >= Duration::from_millis(100) {
+                on_progress(TransferProgress { transferred: done, total, done: false });
+                last = Instant::now();
+            }
+        }
+        dst.flush().await?;
+        on_progress(TransferProgress { transferred: done, total, done: true });
+        Ok(())
+    }
+
+    /// Uploads a local file; [cancel] removes the partial remote file.
+    pub async fn upload(
+        &self,
+        local_path: String,
+        remote_path: String,
+        sink: StreamSink<TransferProgress>,
+        cancel: CancelToken,
+    ) -> TxResult<()> {
+        self.upload_cb(&local_path, &remote_path, &cancel, |p| {
+            let _ = sink.add(p);
+        })
+        .await
+    }
+
+    #[frb(ignore)]
+    pub async fn upload_cb(
+        &self,
+        local_path: &str,
+        remote_path: &str,
+        cancel: &CancelToken,
+        on_progress: impl Fn(TransferProgress),
+    ) -> TxResult<()> {
+        let mut src = tokio::fs::File::open(local_path).await?;
+        let total = src.metadata().await?.len();
+        let mut dst = self
+            .s
+            .open_with_flags(remote_path.to_string(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
+            .await?;
+        let mut buf = vec![0u8; CHUNK];
+        let mut done = 0u64;
+        let mut last = Instant::now();
+        loop {
+            if cancel.is_cancelled() {
+                drop(dst);
+                let _ = self.s.remove_file(remote_path.to_string()).await;
+                return Err(TxError::Cancelled);
+            }
+            let n = src.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            dst.write_all(&buf[..n]).await?;
+            done += n as u64;
+            if last.elapsed() >= Duration::from_millis(100) {
+                on_progress(TransferProgress { transferred: done, total, done: false });
+                last = Instant::now();
+            }
+        }
+        dst.flush().await?;
+        dst.shutdown().await?;
+        on_progress(TransferProgress { transferred: done, total, done: true });
+        Ok(())
+    }
+}
+
+impl SftpWriter {
+    /// Appends [data]; returns total bytes written so far.
+    pub async fn write(&self, data: Vec<u8>) -> TxResult<u64> {
+        self.f.lock().await.write_all(&data).await?;
+        let mut w = self.written.lock().await;
+        *w += data.len() as u64;
+        Ok(*w)
+    }
+
+    pub async fn finish(&self) -> TxResult<()> {
+        let mut f = self.f.lock().await;
+        f.flush().await?;
+        f.shutdown().await?;
+        Ok(())
+    }
+}
+
+fn join(dir: &str, name: &str) -> String {
+    if dir.ends_with('/') {
+        format!("{dir}{name}")
+    } else {
+        format!("{dir}/{name}")
+    }
+}

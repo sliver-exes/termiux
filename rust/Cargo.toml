@@ -1,0 +1,32 @@
+[package]
+name = "rust_lib_termiux"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+# SSH: ring backend (no aws-lc-rs, easy NDK builds). `rsa` is needed for RSA keys.
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh-sftp = "4.0.0"
+ssh-key = { version = "=0.7.0-rc.12", features = ["ed25519", "rsa", "encryption"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros", "fs"] }
+rand = "0.10"
+thiserror = "2"
+argon2 = "0.6.0"
+chacha20poly1305 = "0.11.0"
+uuid = { version = "1", features = ["v4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

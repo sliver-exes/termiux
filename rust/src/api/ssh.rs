@@ -1,0 +1,661 @@
+//! SSH client (russh): connect, auth, shell, exec, forwards, jump hosts.
+
+use std::{
+    collections::HashMap,
+    future::Future,
+    pin::Pin,
+    sync::{Arc, Mutex as StdMutex},
+    time::Duration,
+};
+
+use flutter_rust_bridge::{frb, DartFnFuture};
+use russh::{
+    client::{self, Handle, KeyboardInteractiveAuthResponse, Msg},
+    keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey},
+    Channel, ChannelMsg,
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::{mpsc, watch, Mutex},
+};
+
+use super::common::CancelToken;
+use super::error::{TxError, TxResult};
+use super::keys::decode_key;
+use super::os_detect::{parse_os_probe, OsInfo, OS_PROBE, OS_PROBE_WINDOWS};
+use crate::frb_generated::StreamSink;
+
+#[derive(Clone, Debug)]
+pub struct HostKeyInfo {
+    pub host: String,
+    pub port: u16,
+    /// `ssh-ed25519`, `ssh-rsa`, ...
+    pub key_type: String,
+    /// `SHA256:<base64>`.
+    pub fingerprint: String,
+    /// `ssh-ed25519 AAAA...` (no comment), for known_hosts files.
+    pub public_key_openssh: String,
+}
+
+#[derive(Clone)]
+pub struct SshEndpoint {
+    pub host: String,
+    pub port: u16,
+    /// 0 disables keep-alive.
+    pub keepalive_secs: u32,
+    pub timeout_secs: u32,
+}
+
+#[derive(Clone)]
+pub struct SshAuth {
+    pub username: String,
+    pub password: Option<String>,
+    pub private_key_pem: Option<String>,
+    pub passphrase: Option<String>,
+}
+
+/// One jump host hop; hops are connected in order, each through the previous.
+#[derive(Clone)]
+pub struct SshHop {
+    pub endpoint: SshEndpoint,
+    pub auth: SshAuth,
+}
+
+pub struct ExecResult {
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub exit_code: Option<u32>,
+}
+
+/// Decision helper for TOFU / known hosts (the persistent list lives in Dart).
+pub enum HostTrust {
+    /// Never seen: ask the user (TOFU).
+    Unknown,
+    Match,
+    /// A different key than the stored fingerprint: warn loudly.
+    Mismatch,
+}
+
+#[frb(sync)]
+pub fn evaluate_known_host(known_fingerprint: Option<String>, presented_fingerprint: String) -> HostTrust {
+    match known_fingerprint {
+        None => HostTrust::Unknown,
+        Some(k) if k == presented_fingerprint => HostTrust::Match,
+        Some(_) => HostTrust::Mismatch,
+    }
+}
+
+#[frb(ignore)]
+pub type Verifier = Arc<dyn Fn(HostKeyInfo) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
+
+#[frb(ignore)]
+#[derive(Default)]
+struct HkState {
+    seen: StdMutex<Option<HostKeyInfo>>,
+    rejected: StdMutex<Option<HostKeyInfo>>,
+}
+
+type ForwardMap = Arc<StdMutex<HashMap<u32, (String, u16)>>>;
+
+#[frb(ignore)]
+struct Client {
+    host: String,
+    port: u16,
+    verifier: Verifier,
+    hk: Arc<HkState>,
+    forwards: ForwardMap,
+    closed: Arc<watch::Sender<bool>>,
+}
+
+impl client::Handler for Client {
+    type Error = russh::Error;
+
+    async fn check_server_key(&mut self, key: &russh::keys::PublicKeyOrCertificate) -> Result<bool, Self::Error> {
+        let pk: PublicKey = match key {
+            russh::keys::PublicKeyOrCertificate::PublicKey { key, .. } => key.clone(),
+            russh::keys::PublicKeyOrCertificate::Certificate(c) => PublicKey::from(c.public_key().clone()),
+        };
+        let info = HostKeyInfo {
+            host: self.host.clone(),
+            port: self.port,
+            key_type: pk.algorithm().to_string(),
+            fingerprint: pk.fingerprint(HashAlg::Sha256).to_string(),
+            public_key_openssh: {
+                let mut k = pk.clone();
+                k.set_comment("");
+                k.to_openssh().unwrap_or_default()
+            },
+        };
+        *self.hk.seen.lock().unwrap() = Some(info.clone());
+        let ok = (self.verifier)(info.clone()).await;
+        if !ok {
+            *self.hk.rejected.lock().unwrap() = Some(info);
+        }
+        Ok(ok)
+    }
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        _connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        let dest = self.forwards.lock().unwrap().get(&connected_port).cloned();
+        match dest {
+            Some((h, p)) => {
+                reply.accept().await;
+                tokio::spawn(async move {
+                    if let Ok(mut tcp) = TcpStream::connect((h.as_str(), p)).await {
+                        let mut ch = channel.into_stream();
+                        let _ = tokio::io::copy_bidirectional(&mut tcp, &mut ch).await;
+                    }
+                });
+            }
+            None => reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited).await,
+        }
+        Ok(())
+    }
+
+    async fn disconnected(&mut self, reason: client::DisconnectReason<Self::Error>) -> Result<(), Self::Error> {
+        let _ = self.closed.send(true);
+        match reason {
+            client::DisconnectReason::ReceivedDisconnect(_) => Ok(()),
+            client::DisconnectReason::Error(e) => Err(e),
+        }
+    }
+}
+
+#[frb(ignore)]
+struct Inner {
+    handle: Mutex<Handle<Client>>,
+    host_key: Option<HostKeyInfo>,
+    forwards: ForwardMap,
+    closed: Arc<watch::Sender<bool>>,
+    /// Keeps jump host sessions alive as long as this one lives.
+    _parents: Vec<SshSession>,
+}
+
+/// An authenticated SSH connection.
+#[frb(opaque)]
+#[derive(Clone)]
+pub struct SshSession {
+    inner: Arc<Inner>,
+}
+
+async fn connect_one(
+    ep: &SshEndpoint,
+    auth: &SshAuth,
+    verifier: Verifier,
+    parent: Option<SshSession>,
+    parents: Vec<SshSession>,
+) -> TxResult<SshSession> {
+    let cfg = Arc::new(client::Config {
+        keepalive_interval: (ep.keepalive_secs > 0).then(|| Duration::from_secs(ep.keepalive_secs as u64)),
+        keepalive_max: 3,
+        inactivity_timeout: None,
+        ..Default::default()
+    });
+    let hk = Arc::new(HkState::default());
+    let forwards: ForwardMap = Arc::new(StdMutex::new(HashMap::new()));
+    let (ctx, _crx) = watch::channel(false);
+    let closed = Arc::new(ctx);
+    let handler = Client {
+        host: ep.host.clone(),
+        port: ep.port,
+        verifier,
+        hk: hk.clone(),
+        forwards: forwards.clone(),
+        closed: closed.clone(),
+    };
+    let limit = Duration::from_secs(ep.timeout_secs.max(1) as u64);
+    let fut = async {
+        match &parent {
+            None => client::connect(cfg, (ep.host.as_str(), ep.port), handler).await,
+            Some(p) => {
+                let ch = p
+                    .inner
+                    .handle
+                    .lock()
+                    .await
+                    .channel_open_direct_tcpip(ep.host.clone(), ep.port as u32, "127.0.0.1", 0)
+                    .await?;
+                client::connect_stream(cfg, ch.into_stream(), handler).await
+            }
+        }
+    };
+    let res = tokio::time::timeout(limit, fut)
+        .await
+        .map_err(|_| TxError::Connect(format!("timed out connecting to {}:{}", ep.host, ep.port)))?;
+    let mut handle = match res {
+        Ok(h) => h,
+        Err(e) => {
+            if let Some(i) = hk.rejected.lock().unwrap().clone() {
+                return Err(TxError::HostKeyRejected {
+                    host: i.host,
+                    port: i.port,
+                    key_type: i.key_type,
+                    fingerprint: i.fingerprint,
+                });
+            }
+            return Err(TxError::Connect(e.to_string()));
+        }
+    };
+    tokio::time::timeout(limit, authenticate(&mut handle, auth))
+        .await
+        .map_err(|_| TxError::Connect("authentication timed out".into()))??;
+    let host_key = hk.seen.lock().unwrap().clone();
+    Ok(SshSession {
+        inner: Arc::new(Inner { handle: Mutex::new(handle), host_key, forwards, closed, _parents: parents }),
+    })
+}
+
+async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth) -> TxResult<()> {
+    if let Some(pem) = a.private_key_pem.as_deref().filter(|s| !s.trim().is_empty()) {
+        let key = decode_key(pem, a.passphrase.as_deref())?;
+        let hash = handle.best_supported_rsa_hash().await?.flatten();
+        let r = handle
+            .authenticate_publickey(a.username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash))
+            .await?;
+        if r.success() {
+            return Ok(());
+        }
+    }
+    if let Some(pw) = a.password.as_deref() {
+        if handle.authenticate_password(a.username.clone(), pw.to_string()).await?.success() {
+            return Ok(());
+        }
+        // Keyboard-interactive: answer every prompt with the password.
+        let mut resp = handle.authenticate_keyboard_interactive_start(a.username.clone(), None::<String>).await?;
+        for _ in 0..8 {
+            match resp {
+                KeyboardInteractiveAuthResponse::Success => return Ok(()),
+                KeyboardInteractiveAuthResponse::Failure { .. } => break,
+                KeyboardInteractiveAuthResponse::InfoRequest { prompts, .. } => {
+                    let answers = prompts.iter().map(|_| pw.to_string()).collect();
+                    resp = handle.authenticate_keyboard_interactive_respond(answers).await?;
+                }
+            }
+        }
+    }
+    Err(TxError::AuthFailed)
+}
+
+/// Connects (through the jump hosts, in order), verifies the host key of every
+/// hop through [verify_host_key] and authenticates.
+pub async fn ssh_connect(
+    endpoint: SshEndpoint,
+    auth: SshAuth,
+    jumps: Vec<SshHop>,
+    verify_host_key: impl Fn(HostKeyInfo) -> DartFnFuture<bool> + Send + Sync + 'static,
+) -> TxResult<SshSession> {
+    let v: Verifier = Arc::new(verify_host_key);
+    ssh_connect_core(endpoint, auth, jumps, v).await
+}
+
+#[frb(ignore)]
+pub async fn ssh_connect_core(
+    endpoint: SshEndpoint,
+    auth: SshAuth,
+    jumps: Vec<SshHop>,
+    verifier: Verifier,
+) -> TxResult<SshSession> {
+    let mut chain: Vec<SshSession> = Vec::new();
+    for hop in &jumps {
+        let parent = chain.last().cloned();
+        let s = connect_one(&hop.endpoint, &hop.auth, verifier.clone(), parent, chain.clone()).await?;
+        chain.push(s);
+    }
+    let parent = chain.last().cloned();
+    connect_one(&endpoint, &auth, verifier, parent, chain).await
+}
+
+pub struct ShellHandle {
+    tx: mpsc::UnboundedSender<ShellCmd>,
+    out_rx: Mutex<Option<mpsc::UnboundedReceiver<Vec<u8>>>>,
+}
+
+#[frb(ignore)]
+enum ShellCmd {
+    Write(Vec<u8>),
+    Resize(u32, u32),
+    Close,
+}
+
+impl ShellHandle {
+    /// Output stream of the shell (stdout and stderr merged). Call once; it
+    /// ends when the shell ends.
+    pub async fn output(&self, sink: StreamSink<Vec<u8>>) {
+        let rx = self.out_rx.lock().await.take();
+        if let Some(mut rx) = rx {
+            while let Some(b) = rx.recv().await {
+                if sink.add(b).is_err() {
+                    break;
+                }
+            }
+        }
+    }
+
+    #[frb(sync)]
+    pub fn write(&self, data: Vec<u8>) {
+        let _ = self.tx.send(ShellCmd::Write(data));
+    }
+    #[frb(sync)]
+    pub fn resize(&self, cols: u32, rows: u32) {
+        let _ = self.tx.send(ShellCmd::Resize(cols, rows));
+    }
+    #[frb(sync)]
+    pub fn close(&self) {
+        let _ = self.tx.send(ShellCmd::Close);
+    }
+}
+
+/// Handle of a running port forward.
+#[frb(opaque)]
+pub struct ForwardHandle {
+    bound_port: u32,
+    abort: Option<tokio::task::AbortHandle>,
+    remote: Option<(SshSession, String, u32)>,
+}
+
+impl ForwardHandle {
+    /// Port actually bound (local port for local/dynamic, server port for remote).
+    #[frb(sync)]
+    pub fn port(&self) -> u32 {
+        self.bound_port
+    }
+    pub async fn stop(&self) {
+        if let Some(a) = &self.abort {
+            a.abort();
+        }
+        if let Some((s, addr, port)) = &self.remote {
+            s.inner.forwards.lock().unwrap().remove(port);
+            let _ = s.inner.handle.lock().await.cancel_tcpip_forward(addr.clone(), *port).await;
+        }
+    }
+}
+
+impl SshSession {
+    #[frb(sync)]
+    pub fn host_key(&self) -> Option<HostKeyInfo> {
+        self.inner.host_key.clone()
+    }
+
+    #[frb(sync)]
+    pub fn is_closed(&self) -> bool {
+        *self.inner.closed.borrow()
+    }
+
+    /// Completes when the connection ended.
+    pub async fn wait_closed(&self) {
+        let mut rx = self.inner.closed.subscribe();
+        loop {
+            if *rx.borrow() || self.inner.handle.lock().await.is_closed() {
+                return;
+            }
+            let _ = tokio::time::timeout(Duration::from_secs(2), rx.changed()).await;
+        }
+    }
+
+    pub async fn close(&self) {
+        let _ = self
+            .inner
+            .handle
+            .lock()
+            .await
+            .disconnect(russh::Disconnect::ByApplication, "bye", "en")
+            .await;
+        let _ = self.inner.closed.send(true);
+    }
+
+    #[frb(ignore)]
+    pub async fn open_session_channel(&self) -> TxResult<Channel<Msg>> {
+        Ok(self.inner.handle.lock().await.channel_open_session().await?)
+    }
+
+    #[frb(ignore)]
+    pub async fn open_direct(&self, host: &str, port: u32) -> TxResult<Channel<Msg>> {
+        Ok(self
+            .inner
+            .handle
+            .lock()
+            .await
+            .channel_open_direct_tcpip(host.to_string(), port, "127.0.0.1", 0)
+            .await?)
+    }
+
+    /// Runs [command], returns captured output. [stdin] is sent, then EOF.
+    pub async fn exec(&self, command: String, stdin: Option<Vec<u8>>, timeout_secs: u32) -> TxResult<ExecResult> {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let mut cb = |is_err: bool, d: &[u8]| {
+            if is_err { err.extend_from_slice(d) } else { out.extend_from_slice(d) }
+        };
+        let run = self.exec_stream(&command, stdin.as_deref(), None, &mut cb);
+        let code = if timeout_secs == 0 {
+            run.await?
+        } else {
+            tokio::time::timeout(Duration::from_secs(timeout_secs as u64), run)
+                .await
+                .map_err(|_| TxError::Ssh(format!("command timed out after {timeout_secs}s")))??
+        };
+        Ok(ExecResult { stdout: out, stderr: err, exit_code: code })
+    }
+
+    /// Streaming exec: [on_data] gets (is_stderr, bytes). Returns the exit code.
+    #[frb(ignore)]
+    pub async fn exec_stream(
+        &self,
+        command: &str,
+        stdin: Option<&[u8]>,
+        cancel: Option<&CancelToken>,
+        on_data: &mut (dyn FnMut(bool, &[u8]) + Send),
+    ) -> TxResult<Option<u32>> {
+        let mut ch = self.open_session_channel().await?;
+        ch.exec(true, command.as_bytes().to_vec()).await?;
+        if let Some(i) = stdin {
+            ch.data(i).await?;
+        }
+        if stdin.is_some() {
+            ch.eof().await?;
+        }
+        let mut code = None;
+        loop {
+            let msg = match cancel {
+                Some(c) => tokio::select! {
+                    m = ch.wait() => m,
+                    _ = c.cancelled() => {
+                        let _ = ch.close().await;
+                        return Err(TxError::Cancelled);
+                    }
+                },
+                None => ch.wait().await,
+            };
+            match msg {
+                Some(ChannelMsg::Data { data }) => on_data(false, &data[..]),
+                Some(ChannelMsg::ExtendedData { data, .. }) => on_data(true, &data[..]),
+                Some(ChannelMsg::ExitStatus { exit_status }) => code = Some(exit_status),
+                Some(_) => {}
+                None => break,
+            }
+        }
+        Ok(code)
+    }
+
+    /// Opens an interactive shell with an xterm-256color pty. Read its bytes
+    /// with `ShellHandle.output`.
+    pub async fn open_shell(&self, cols: u32, rows: u32) -> TxResult<ShellHandle> {
+        let (otx, orx) = mpsc::unbounded_channel::<Vec<u8>>();
+        let h = self.open_shell_cb(cols, rows, move |b| otx.send(b).is_ok()).await?;
+        *h.out_rx.lock().await = Some(orx);
+        Ok(h)
+    }
+
+    #[frb(ignore)]
+    pub async fn open_shell_cb<F>(&self, cols: u32, rows: u32, on_output: F) -> TxResult<ShellHandle>
+    where
+        F: Fn(Vec<u8>) -> bool + Send + 'static,
+    {
+        let mut ch = self.open_session_channel().await?;
+        ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[]).await?;
+        ch.request_shell(true).await?;
+        let (tx, mut rx) = mpsc::unbounded_channel::<ShellCmd>();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    m = ch.wait() => match m {
+                        Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            if !on_output(data[..].to_vec()) { break; }
+                        }
+                        Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
+                        Some(_) => {}
+                    },
+                    c = rx.recv() => match c {
+                        Some(ShellCmd::Write(d)) => { if ch.data(&d[..]).await.is_err() { break; } }
+                        Some(ShellCmd::Resize(c, r)) => { let _ = ch.window_change(c, r, 0, 0).await; }
+                        Some(ShellCmd::Close) | None => break,
+                    }
+                }
+            }
+            let _ = ch.close().await;
+        });
+        Ok(ShellHandle { tx, out_rx: Mutex::new(None) })
+    }
+
+    /// Detects the remote OS with one exec probe (falls back to `cmd /c ver`).
+    pub async fn detect_os(&self) -> TxResult<OsInfo> {
+        let r = self.exec(OS_PROBE.to_string(), None, 15).await?;
+        let text = String::from_utf8_lossy(&r.stdout).to_string();
+        if text.trim().is_empty() {
+            let w = self.exec(OS_PROBE_WINDOWS.to_string(), None, 15).await?;
+            let wt = String::from_utf8_lossy(&w.stdout).to_string();
+            if wt.contains("Windows") {
+                return Ok(parse_os_probe(&wt));
+            }
+        }
+        Ok(parse_os_probe(&text))
+    }
+
+    /// Local forward (`ssh -L`): listens on [bind_host]:[bind_port] (0 = any
+    /// free port) and tunnels to [dest_host]:[dest_port] through the server.
+    pub async fn forward_local(
+        &self,
+        bind_host: String,
+        bind_port: u32,
+        dest_host: String,
+        dest_port: u32,
+    ) -> TxResult<ForwardHandle> {
+        let l = TcpListener::bind((bind_host.as_str(), bind_port as u16)).await?;
+        let port = l.local_addr()?.port() as u32;
+        let s = self.clone();
+        let t = tokio::spawn(async move {
+            let mut set = tokio::task::JoinSet::new();
+            loop {
+                let Ok((mut tcp, peer)) = l.accept().await else { break };
+                let s = s.clone();
+                let (dh, dp) = (dest_host.clone(), dest_port);
+                set.spawn(async move {
+                    if let Ok(ch) = s.open_direct(&dh, dp).await {
+                        let _ = peer;
+                        let mut st = ch.into_stream();
+                        let _ = tokio::io::copy_bidirectional(&mut tcp, &mut st).await;
+                    }
+                });
+            }
+        });
+        Ok(ForwardHandle { bound_port: port, abort: Some(t.abort_handle()), remote: None })
+    }
+
+    /// Remote forward (`ssh -R`): the server listens on [remote_bind]:[remote_port]
+    /// and connections are proxied to [local_host]:[local_port] on this device.
+    pub async fn forward_remote(
+        &self,
+        remote_bind: String,
+        remote_port: u32,
+        local_host: String,
+        local_port: u32,
+    ) -> TxResult<ForwardHandle> {
+        let port = self.inner.handle.lock().await.tcpip_forward(remote_bind.clone(), remote_port).await?;
+        let port = if port == 0 { remote_port } else { port };
+        self.inner.forwards.lock().unwrap().insert(port, (local_host, local_port as u16));
+        Ok(ForwardHandle { bound_port: port, abort: None, remote: Some((self.clone(), remote_bind, port)) })
+    }
+
+    /// Dynamic forward (`ssh -D`): a SOCKS5 (CONNECT, no auth) proxy.
+    pub async fn forward_dynamic(&self, bind_host: String, bind_port: u32) -> TxResult<ForwardHandle> {
+        let l = TcpListener::bind((bind_host.as_str(), bind_port as u16)).await?;
+        let port = l.local_addr()?.port() as u32;
+        let s = self.clone();
+        let t = tokio::spawn(async move {
+            let mut set = tokio::task::JoinSet::new();
+            loop {
+                let Ok((tcp, _)) = l.accept().await else { break };
+                let s = s.clone();
+                set.spawn(async move {
+                    let _ = socks5(tcp, s).await;
+                });
+            }
+        });
+        Ok(ForwardHandle { bound_port: port, abort: Some(t.abort_handle()), remote: None })
+    }
+}
+
+async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let mut h = [0u8; 2];
+    s.read_exact(&mut h).await?;
+    if h[0] != 5 {
+        return Err(Error::new(ErrorKind::InvalidData, "not socks5"));
+    }
+    let mut methods = vec![0u8; h[1] as usize];
+    s.read_exact(&mut methods).await?;
+    s.write_all(&[5, 0]).await?;
+    let mut r = [0u8; 4];
+    s.read_exact(&mut r).await?;
+    if r[1] != 1 {
+        s.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+        return Err(Error::new(ErrorKind::Unsupported, "only CONNECT"));
+    }
+    let host = match r[3] {
+        1 => {
+            let mut a = [0u8; 4];
+            s.read_exact(&mut a).await?;
+            std::net::Ipv4Addr::from(a).to_string()
+        }
+        3 => {
+            let mut l = [0u8; 1];
+            s.read_exact(&mut l).await?;
+            let mut n = vec![0u8; l[0] as usize];
+            s.read_exact(&mut n).await?;
+            String::from_utf8_lossy(&n).to_string()
+        }
+        4 => {
+            let mut a = [0u8; 16];
+            s.read_exact(&mut a).await?;
+            std::net::Ipv6Addr::from(a).to_string()
+        }
+        _ => {
+            s.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            return Err(Error::new(ErrorKind::InvalidData, "bad atyp"));
+        }
+    };
+    let mut p = [0u8; 2];
+    s.read_exact(&mut p).await?;
+    let port = u16::from_be_bytes(p) as u32;
+    match session.open_direct(&host, port).await {
+        Ok(ch) => {
+            s.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            let mut st = ch.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut s, &mut st).await;
+            Ok(())
+        }
+        Err(_) => {
+            s.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            Err(Error::new(ErrorKind::ConnectionRefused, "open failed"))
+        }
+    }
+}

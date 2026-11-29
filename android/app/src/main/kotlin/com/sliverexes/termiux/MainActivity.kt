@@ -11,8 +11,50 @@ import io.flutter.plugin.common.MethodChannel
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
 //   termiux/session_service start(count) / stop()    foreground service
+//   termiux/downloads      publish(path, name)        temp file -> Downloads/Termiux
 // Privacy and dynamic_color are adapted from PVE Manager (MIT, Canary233).
 class MainActivity : FlutterFragmentActivity() {
+    private val publisher by lazy { DownloadsPublisher(applicationContext) }
+    private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LEGACY_WRITE) {
+            val cb = pendingLegacyWrite
+            pendingLegacyWrite = null
+            cb?.invoke(
+                grantResults.isNotEmpty() &&
+                    grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            )
+        }
+    }
+
+    private fun publishDownload(
+        path: String,
+        name: String,
+        result: MethodChannel.Result
+    ) {
+        publisher.publish(path, name) { ok, err ->
+            runOnUiThread {
+                if (ok != null) {
+                    result.success(
+                        mapOf("name" to ok.name, "uri" to ok.uri, "location" to ok.location)
+                    )
+                } else {
+                    result.error("publish_failed", err?.message ?: "Publish failed", null)
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val REQ_LEGACY_WRITE = 4711
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -57,6 +99,41 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(messenger, "termiux/downloads")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "publish") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val name = call.argument<String>("name")
+                if (path == null || name == null) {
+                    result.error("bad_args", "path and name required", null)
+                    return@setMethodCallHandler
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    publishDownload(path, name, result)
+                } else {
+                    // API 24-28 only: public Downloads needs the legacy permission.
+                    pendingLegacyWrite = { granted ->
+                        if (granted) {
+                            publishDownload(path, name, result)
+                        } else {
+                            result.error("permission_denied", "Storage permission denied", null)
+                        }
+                    }
+                    androidx.core.app.ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                        REQ_LEGACY_WRITE
+                    )
                 }
             }
 

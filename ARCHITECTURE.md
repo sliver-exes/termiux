@@ -233,7 +233,17 @@ being captured; restyle against it later. New screens use English literals;
 only the copied settings/lock screens use `lib/l10n/app_en.arb`.
 
 Native channels (Android `MainActivity.kt`): `termiux/privacy` (FLAG_SECURE),
-`termiux/dynamic_color`, `termiux/native` (`nativeLibraryDir`).
+`termiux/dynamic_color`, `termiux/native` (`nativeLibraryDir`),
+`termiux/downloads` (`publish(path, name)`).
+
+SFTP downloads (`lib/view/sftp/download_sink.dart`): the transfer writes to a
+`DownloadTarget.localPath`, then `commit()` publishes it. Android
+(`MediaStoreDownloadSink`) downloads into an app-private cache folder and
+`DownloadsPublisher.kt` copies it on a background thread into
+`Downloads/Termiux/` (MediaStore.Downloads with IS_PENDING on API 29+, no
+permission; API 24-28 plain copy with `WRITE_EXTERNAL_STORAGE`,
+`maxSdkVersion=28`), then the temp folder is deleted. Desktop
+(`FolderDownloadSink`) asks for a folder and writes there directly.
 
 ## Conventions
 

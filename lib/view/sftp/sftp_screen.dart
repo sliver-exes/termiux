@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/view/sftp/download_sink.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/transfer_queue.dart';
 
@@ -19,6 +20,7 @@ class SftpScreen extends StatefulWidget {
     required this.client,
     this.initialPath,
     this.localIo = const DefaultSftpLocalIo(),
+    this.downloadSink,
     this.onPick,
   });
 
@@ -26,6 +28,10 @@ class SftpScreen extends StatefulWidget {
   final SftpClient client;
   final String? initialPath;
   final SftpLocalIo localIo;
+
+  /// Where downloads end up; defaults to the platform sink (MediaStore
+  /// Downloads/Termiux on Android).
+  final DownloadSink? downloadSink;
 
   /// When set, the screen is a folder picker: shows a "Select this folder"
   /// bar that returns the path (used by the server-to-server form).
@@ -106,8 +112,12 @@ class _SftpScreenState extends State<SftpScreen> {
     return list;
   }
 
-  void _toast(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  void _toast(String msg) {
+    final m = ScaffoldMessenger.of(context);
+    // Replace, don't queue: "Saved to ..." must not wait behind "Downloading".
+    m.removeCurrentSnackBar();
+    m.showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Future<void> _guard(Future<void> Function() f) async {
     try {
@@ -263,18 +273,35 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   Future<void> _download(SftpEntry e) async {
-    final local = await widget.localIo.downloadPath(e.name);
-    if (local == null) return;
+    final sink = widget.downloadSink ?? platformDownloadSink();
+    final DownloadTarget? target;
+    try {
+      target = await sink.begin(e.name);
+    } on Object catch (err) {
+      if (mounted) _toast('$err');
+      return;
+    }
+    if (target == null) return;
     final remote = joinRemote(_path, e.name);
     _queue.add(
       TransferJob(
         name: e.name,
         upload: false,
-        run: (cancel) => _ops.download(remote, local, cancel),
+        run: (cancel) => publishWhenDone(
+          target!,
+          _ops.download(remote, target.localPath, cancel),
+          isCancelled: () => cancel.isCancelled,
+          onSaved: (loc) {
+            if (mounted) _toast('Saved to $loc');
+          },
+          onError: (err) {
+            if (mounted) _toast('Download failed: $err');
+          },
+        ),
       ),
     );
     setState(() => _queueOpen = true);
-    _toast('Downloading to $local');
+    _toast('Downloading ${e.name}');
   }
 
   void _actions(SftpEntry e) {

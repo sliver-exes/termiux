@@ -13,8 +13,6 @@ class _Io implements SftpLocalIo {
   final List<String> uploads;
   @override
   Future<List<String>> pickUploads() async => uploads;
-  @override
-  Future<String?> downloadPath(String fileName) async => null;
 }
 
 ChmodSftp _client() => ChmodSftp(

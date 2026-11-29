@@ -1,0 +1,37 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// Android foreground service that keeps the process (and so the SSH
+/// sessions) alive in the background. Native side: `SessionService.kt`,
+/// channel `termiux/session_service`. A no-op on other platforms and in tests.
+class SessionServiceBridge {
+  SessionServiceBridge({this.enabled});
+
+  /// Overrides the platform check (tests).
+  final bool? enabled;
+  static const _channel = MethodChannel('termiux/session_service');
+  int _last = 0;
+
+  bool get _on => enabled ?? Platform.isAndroid;
+
+  void update(int liveSessions) {
+    if (!_on || liveSessions == _last) {
+      return;
+    }
+    _last = liveSessions;
+    _invoke(liveSessions > 0 ? 'start' : 'stop', <String, Object?>{
+      'count': liveSessions,
+    });
+  }
+
+  Future<void> _invoke(String method, Map<String, Object?> args) async {
+    try {
+      await _channel.invokeMethod<void>(method, args);
+    } on MissingPluginException {
+      // Native side not present: sessions just live as long as the app does.
+    } on PlatformException {
+      // Notification permission refused: keep going without the service.
+    }
+  }
+}

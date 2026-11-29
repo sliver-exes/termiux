@@ -50,6 +50,7 @@ class Host extends RecordModel {
     this.tags = const <String>[],
     this.jumpHostId,
     this.osId,
+    this.prettyName,
     this.keepAlive = const Duration(seconds: 30),
   });
 
@@ -66,6 +67,9 @@ class Host extends RecordModel {
 
   /// Detected OS key (for example `ubuntu`), set after the first login.
   final String? osId;
+
+  /// Detected OS name for display, for example `Ubuntu 24.04 LTS`.
+  final String? prettyName;
 
   /// SSH keep-alive interval; [Duration.zero] turns it off.
   final Duration keepAlive;
@@ -85,6 +89,7 @@ class Host extends RecordModel {
     List<String>? tags,
     String? jumpHostId,
     String? osId,
+    String? prettyName,
     Duration? keepAlive,
   }) => Host(
     id: id ?? this.id,
@@ -97,6 +102,7 @@ class Host extends RecordModel {
     tags: tags ?? this.tags,
     jumpHostId: jumpHostId ?? this.jumpHostId,
     osId: osId ?? this.osId,
+    prettyName: prettyName ?? this.prettyName,
     keepAlive: keepAlive ?? this.keepAlive,
   );
 
@@ -111,6 +117,7 @@ class Host extends RecordModel {
     'tags': tags,
     if (jumpHostId != null) 'jumpHostId': jumpHostId,
     if (osId != null) 'osId': osId,
+    if (prettyName != null) 'prettyName': prettyName,
     'keepAliveSeconds': keepAlive.inSeconds,
   };
 
@@ -127,6 +134,7 @@ class Host extends RecordModel {
       tags: stringList(d['tags']),
       jumpHostId: d['jumpHostId'] as String?,
       osId: d['osId'] as String?,
+      prettyName: d['prettyName'] as String?,
       keepAlive: Duration(
         seconds: (d['keepAliveSeconds'] as num?)?.toInt() ?? 30,
       ),

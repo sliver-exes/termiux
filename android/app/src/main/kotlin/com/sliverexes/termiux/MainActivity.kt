@@ -10,6 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 //   termiux/privacy        setSecure(secure: bool)   FLAG_SECURE toggle
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
+//   termiux/session_service start(count) / stop()    foreground service
 // Privacy and dynamic_color are adapted from PVE Manager (MIT, Canary233).
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -40,6 +41,23 @@ class MainActivity : FlutterFragmentActivity() {
                     return@setMethodCallHandler
                 }
                 result.success(readSystemCorePalette())
+            }
+
+        MethodChannel(messenger, "termiux/session_service")
+            .setMethodCallHandler { call, result ->
+                val intent = android.content.Intent(this, SessionService::class.java)
+                when (call.method) {
+                    "start" -> {
+                        intent.putExtra("count", call.argument<Int>("count") ?: 1)
+                        androidx.core.content.ContextCompat.startForegroundService(this, intent)
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        stopService(intent)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
             }
 
         MethodChannel(messenger, "termiux/native")

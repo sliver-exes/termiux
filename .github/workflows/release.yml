@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Release tag, for example v0.1.0 (created if missing)
+        required: false
+        type: string
+      dry_run:
+        description: Build and sign only; skip release creation and upload
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: Cache pub packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: Cache incremental Flutter and Gradle state
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .dart_tool
+            build
+            android/.gradle
+            ~/.gradle/caches/build-cache-1
+          key: inc-${{ runner.os }}-flutter3.44.0-${{ hashFiles('pubspec.lock', 'android/**/*.gradle*') }}-${{ github.sha }}
+          restore-keys: |
+            inc-${{ runner.os }}-flutter3.44.0-${{ hashFiles('pubspec.lock', 'android/**/*.gradle*') }}-
+            inc-${{ runner.os }}-flutter3.44.0-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Resolve release tag
+        id: version
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
+        shell: bash
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "build_name=0.0.0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "tag must look like v1.2.3 or v1.2.3-r1" >&2
+            exit 1
+          fi
+          version="${RELEASE_TAG#v}"
+          version="${version%%-*}"
+          echo "build_name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Android signing secrets are not configured." >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<PROPS
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          PROPS
+
+      - name: Fetch librclone.so
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          dest=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$dest"
+          if gh release download rclone-v1.76.0 -p librclone.so --dir "$dest" --repo "$GITHUB_REPOSITORY" --clobber; then
+            ls -l "$dest/librclone.so"
+          else
+            echo "::warning::release rclone-v1.76.0 (librclone.so) not found; building without rclone"
+          fi
+
+      - name: Build signed release APK
+        env:
+        run: >-
+          flutter build apk --release
+          --target-platform android-arm64
+          --split-per-abi
+          --build-name ${{ steps.version.outputs.build_name }}
+          --build-number ${{ github.run_number }}
+
+      - name: Collect release APKs
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
+        run: |
+          mkdir -p release-assets
+          out=build/app/outputs/flutter-apk
+          cp "$out/app-arm64-v8a-release.apk" "release-assets/termiux-${RELEASE_TAG}-android-armv8.apk"
+          cd release-assets
+          sha256sum -- *.apk | sort -k2 > SHA256SUMS.txt
+          ls -l --block-size=K -- *.apk
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TAG" \
+              --generate-notes
+          fi

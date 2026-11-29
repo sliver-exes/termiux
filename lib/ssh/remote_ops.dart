@@ -55,6 +55,65 @@ class ServerTransferResult {
   final bool cleanupOk;
 }
 
+/// State of a detached transfer as seen by one poll.
+enum DetachedStatus { running, finished, died, gone }
+
+/// Handle of a transfer running detached on the source host. It is persisted
+/// so the app can re-attach after a restart.
+class DetachedJob {
+  const DetachedJob({
+    required this.tool,
+    required this.tmp,
+    required this.marker,
+    required this.pid,
+  });
+
+  factory DetachedJob.fromJson(Map<String, Object?> j) => DetachedJob(
+    tool: j['tool']! as String,
+    tmp: j['tmp']! as String,
+    marker: j['marker']! as String,
+    pid: j['pid']! as int,
+  );
+
+  final String tool;
+
+  /// Temp dir on the source host (log, pid, status).
+  final String tmp;
+
+  /// Marker of the ephemeral key line on the destination.
+  final String marker;
+  final int pid;
+
+  Map<String, Object?> toJson() => {
+    'tool': tool,
+    'tmp': tmp,
+    'marker': marker,
+    'pid': pid,
+  };
+}
+
+/// One poll of a detached transfer.
+class DetachedProgress {
+  const DetachedProgress({
+    required this.status,
+    this.exitCode = 0,
+    this.cleanupOk = false,
+    this.bytes = 0,
+    this.percent = 0,
+    this.rate = '',
+    this.eta = '',
+    this.tail = '',
+  });
+  final DetachedStatus status;
+  final int exitCode;
+  final bool cleanupOk;
+  final int bytes;
+  final int percent;
+  final String rate;
+  final String eta;
+  final String tail;
+}
+
 /// Where the source host should send data. [host] is the address as the
 /// SOURCE reaches it (it may differ from what the phone uses).
 class TransferDestination {
@@ -150,5 +209,29 @@ abstract interface class SshRemoteOps {
     required String sourcePath,
     required String destPath,
     bool preferScp = false,
+  });
+
+  /// Starts rsync (or scp) detached on this host (`setsid nohup`, log in its
+  /// temp dir) copying [sourcePaths] into [destPath] on [dest], and returns the
+  /// handle. The copy survives this app closing; the script removes the
+  /// temporary key and secrets by itself when it ends.
+  Future<DetachedJob> startDetachedTransfer({
+    required TransferDestination dest,
+    SshConnection? destination,
+    required List<String> sourcePaths,
+    required String destPath,
+    bool preferScp = false,
+  });
+
+  /// Reads the state and the log tail of a detached transfer.
+  Future<DetachedProgress> pollDetachedTransfer(DetachedJob job);
+
+  /// Kills exactly the remote PID of [job].
+  Future<void> cancelDetachedTransfer(DetachedJob job);
+
+  /// Removes the temp dir (and a leftover key on [destination], when given).
+  Future<bool> finalizeDetachedTransfer(
+    DetachedJob job, {
+    SshConnection? destination,
   });
 }

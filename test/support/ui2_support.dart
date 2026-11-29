@@ -106,6 +106,52 @@ class Ui2Connection implements SshConnection, SshRemoteOps, HostKeyOpenssh {
     return t;
   }
 
+  /// Detached transfers started on this fake source.
+  final List<List<String>> detachedStarts = [];
+  DetachedProgress detachedNext = const DetachedProgress(
+    status: DetachedStatus.running,
+    percent: 40,
+    rate: '10MB/s',
+    eta: '0:01:00',
+  );
+  final List<DetachedJob> detachedCancelled = [];
+  final List<DetachedJob> detachedFinalized = [];
+
+  @override
+  Future<DetachedJob> startDetachedTransfer({
+    required TransferDestination dest,
+    SshConnection? destination,
+    required List<String> sourcePaths,
+    required String destPath,
+    bool preferScp = false,
+  }) async {
+    if (transferError != null) throw transferError!;
+    detachedStarts.add([...sourcePaths, '->', dest.host, destPath]);
+    return DetachedJob(
+      tool: 'rsync',
+      tmp: '/tmp/termiux-fake${detachedStarts.length}',
+      marker: 'termiux-temp-fake',
+      pid: 100 + detachedStarts.length,
+    );
+  }
+
+  @override
+  Future<DetachedProgress> pollDetachedTransfer(DetachedJob job) async =>
+      detachedNext;
+
+  @override
+  Future<void> cancelDetachedTransfer(DetachedJob job) async =>
+      detachedCancelled.add(job);
+
+  @override
+  Future<bool> finalizeDetachedTransfer(
+    DetachedJob job, {
+    SshConnection? destination,
+  }) async {
+    detachedFinalized.add(job);
+    return true;
+  }
+
   @override
   Future<ExecOutput> exec(
     String command, {

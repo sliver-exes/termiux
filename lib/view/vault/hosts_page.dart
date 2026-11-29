@@ -7,8 +7,10 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
+import 'package:termiux/view/sftp/dual_sftp_screen.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
+import 'package:termiux/view/transfer/transfers_screen.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
@@ -97,6 +99,8 @@ class HostsPage extends StatelessWidget {
     return [
       MenuAction('Connect', (ctx, _) => startConnect(ctx, hosts.first)),
       MenuAction('Connect via SFTP', (ctx, _) => openSftp(ctx, hosts.first)),
+      MenuAction('Dual-pane SFTP', (ctx, _) => openDualSftp(ctx)),
+      MenuAction('Transfers', (ctx, _) => openTransfers(ctx)),
       MenuAction('Transfer...', (ctx, _) => openServerToServerTransfer(ctx)),
       MenuAction('Change group', (ctx, _) async {
         final picked = await chooseGroup(ctx, current: hosts.first.groupId);

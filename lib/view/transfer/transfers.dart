@@ -1,0 +1,283 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:termiux/ssh/remote_ops.dart';
+import 'package:termiux/ssh/ssh_connector.dart';
+
+enum TransferStatus { running, done, failed, cancelled, died }
+
+/// One server-to-server copy. The copy itself runs detached on the source
+/// host; this record is what the app persists to re-attach later.
+class TransferRecord {
+  TransferRecord({
+    required this.id,
+    required this.srcHostId,
+    required this.srcLabel,
+    required this.dstHostId,
+    required this.dstLabel,
+    required this.dstAddress,
+    required this.paths,
+    required this.destPath,
+    required this.job,
+    required this.startedAt,
+    this.status = TransferStatus.running,
+    this.percent = 0,
+    this.bytes = 0,
+    this.rate = '',
+    this.eta = '',
+    this.message = '',
+    this.cleanupOk = false,
+  });
+
+  factory TransferRecord.fromJson(Map<String, Object?> j) => TransferRecord(
+    id: j['id']! as String,
+    srcHostId: j['srcHostId']! as String,
+    srcLabel: j['srcLabel']! as String,
+    dstHostId: j['dstHostId']! as String,
+    dstLabel: j['dstLabel']! as String,
+    dstAddress: j['dstAddress']! as String,
+    paths: [for (final p in j['paths']! as List<Object?>) p! as String],
+    destPath: j['destPath']! as String,
+    job: DetachedJob.fromJson(
+      Map<String, Object?>.from(j['job']! as Map<Object?, Object?>),
+    ),
+    startedAt: DateTime.parse(j['startedAt']! as String),
+    status: TransferStatus.values.firstWhere(
+      (s) => s.name == j['status'],
+      orElse: () => TransferStatus.running,
+    ),
+    percent: (j['percent'] as int?) ?? 0,
+    bytes: (j['bytes'] as int?) ?? 0,
+    rate: (j['rate'] as String?) ?? '',
+    eta: (j['eta'] as String?) ?? '',
+    message: (j['message'] as String?) ?? '',
+    cleanupOk: (j['cleanupOk'] as bool?) ?? false,
+  );
+
+  final String id;
+  final String srcHostId;
+  final String srcLabel;
+  final String dstHostId;
+  final String dstLabel;
+
+  /// Address of the destination as the source host reaches it.
+  final String dstAddress;
+  final List<String> paths;
+  final String destPath;
+  final DetachedJob job;
+  final DateTime startedAt;
+  TransferStatus status;
+  int percent;
+  int bytes;
+  String rate;
+  String eta;
+  String message;
+  bool cleanupOk;
+
+  bool get isRunning => status == TransferStatus.running;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'srcHostId': srcHostId,
+    'srcLabel': srcLabel,
+    'dstHostId': dstHostId,
+    'dstLabel': dstLabel,
+    'dstAddress': dstAddress,
+    'paths': paths,
+    'destPath': destPath,
+    'job': job.toJson(),
+    'startedAt': startedAt.toIso8601String(),
+    'status': status.name,
+    'percent': percent,
+    'bytes': bytes,
+    'rate': rate,
+    'eta': eta,
+    'message': message,
+    'cleanupOk': cleanupOk,
+  };
+}
+
+class _Watch {
+  _Watch(this.source, this.destination);
+  final SshRemoteOps source;
+  final SshConnection? destination;
+}
+
+/// Transfers list: persisted records plus the polling of the ones whose source
+/// connection is open. Killing the app never stops a copy; on the next start
+/// the records come back as running and can be re-attached.
+class TransfersController extends ChangeNotifier {
+  TransfersController({this.pollInterval = const Duration(seconds: 3)});
+
+  static final TransfersController instance = TransfersController();
+  static const _key = 'termiux.transfers.v1';
+
+  final Duration pollInterval;
+  final List<TransferRecord> records = [];
+  final Map<String, _Watch> _watching = {};
+  Timer? _timer;
+  bool _loaded = false;
+
+  int get runningCount => records.where((r) => r.isRunning).length;
+
+  bool isWatched(TransferRecord r) => _watching.containsKey(r.id);
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == null) return;
+      for (final j in jsonDecode(raw) as List<Object?>) {
+        records.add(
+          TransferRecord.fromJson(
+            Map<String, Object?>.from(j! as Map<Object?, Object?>),
+          ),
+        );
+      }
+      notifyListeners();
+    } on Object {
+      // A damaged list is dropped; running copies are unaffected.
+    }
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _key,
+        jsonEncode([for (final r in records) r.toJson()]),
+      );
+    } on Object {
+      // Persistence is best effort.
+    }
+  }
+
+  /// Adds a started copy and starts polling it.
+  Future<TransferRecord> add(
+    TransferRecord r, {
+    required SshRemoteOps source,
+    SshConnection? destination,
+  }) async {
+    records.insert(0, r);
+    await _save();
+    watch(r, source, destination: destination);
+    return r;
+  }
+
+  /// Starts polling [r] over [source] (re-attach after a restart or a drop).
+  void watch(TransferRecord r, SshRemoteOps source, {SshConnection? destination}) {
+    _watching[r.id] = _Watch(source, destination);
+    _timer ??= Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
+    notifyListeners();
+    unawaited(_poll(r));
+  }
+
+  /// Polls every watched running transfer once.
+  Future<void> pollOnce() async {
+    for (final r in List.of(records)) {
+      if (r.isRunning && _watching.containsKey(r.id)) await _poll(r);
+    }
+    if (_watching.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  Future<void> _poll(TransferRecord r) async {
+    final w = _watching[r.id];
+    if (w == null || !r.isRunning) return;
+    final DetachedProgress p;
+    try {
+      p = await w.source.pollDetachedTransfer(r.job);
+    } on Object catch (e) {
+      // Connection dropped: the copy keeps running; wait for a re-attach.
+      _watching.remove(r.id);
+      r.message = 'Connection lost ($e). The copy keeps running; re-attach.';
+      notifyListeners();
+      return;
+    }
+    switch (p.status) {
+      case DetachedStatus.running:
+        r
+          ..percent = p.percent
+          ..bytes = p.bytes
+          ..rate = p.rate
+          ..eta = p.eta
+          ..message = '';
+      case DetachedStatus.finished:
+        r
+          ..percent = p.exitCode == 0 ? 100 : p.percent
+          ..cleanupOk = p.cleanupOk
+          ..status = p.exitCode == 0
+              ? TransferStatus.done
+              : p.exitCode == 143
+              ? TransferStatus.cancelled
+              : TransferStatus.failed
+          ..message = p.exitCode == 0 || p.exitCode == 143
+              ? ''
+              : (p.tail.isEmpty ? 'Exited with ${p.exitCode}' : p.tail);
+        await _finish(r, w);
+      case DetachedStatus.died:
+        r
+          ..status = TransferStatus.died
+          ..message = 'The copy stopped without finishing (host restarted?). '
+              'Retry resumes it.';
+        await _finish(r, w);
+      case DetachedStatus.gone:
+        r
+          ..status = TransferStatus.died
+          ..message = 'The transfer folder is gone from the source host.';
+        _watching.remove(r.id);
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> _finish(TransferRecord r, _Watch w) async {
+    _watching.remove(r.id);
+    try {
+      final ok = await w.source.finalizeDetachedTransfer(
+        r.job,
+        destination: r.cleanupOk ? null : w.destination,
+      );
+      r.cleanupOk = r.cleanupOk || ok;
+    } on Object {
+      // The sweeper on the source removes the folder after a week.
+    }
+  }
+
+  /// Kills the remote PID of [r]; the script cleans up and the next poll
+  /// reports it as cancelled.
+  Future<void> cancel(TransferRecord r) async {
+    final w = _watching[r.id];
+    if (w == null) return;
+    await w.source.cancelDetachedTransfer(r.job);
+    // The kill needs a moment before the script writes its status.
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    await _poll(r);
+  }
+
+  Future<void> remove(TransferRecord r) async {
+    _watching.remove(r.id);
+    records.remove(r);
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> clearFinished() async {
+    records.removeWhere((r) => !r.isRunning);
+    await _save();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}

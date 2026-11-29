@@ -93,6 +93,7 @@ class _HostEditorState extends State<HostEditor> {
         ],
         jumpHostId: _jumpHostId,
         osId: old?.osId ?? _seed?.osId,
+        prettyName: old?.prettyName ?? _seed?.prettyName,
         keepAlive: Duration(seconds: int.parse(_keepAlive.text.trim())),
         startupSnippetId: _snippetId,
       ),
@@ -264,7 +265,7 @@ class _HostEditorState extends State<HostEditor> {
                           child: Text(
                             osSlug(osId) == null
                                 ? 'OS is detected after the first connection'
-                                : 'Detected OS: ${osSlug(osId)}',
+                                : 'Detected OS: ${_seed?.prettyName ?? osSlug(osId)}',
                             style: Theme.of(
                               context,
                             ).textTheme.bodySmall?.copyWith(color: tx.muted),

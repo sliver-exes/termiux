@@ -30,7 +30,7 @@ class HostsPage extends StatelessWidget {
     if (h.username.isNotEmpty) {
       parts.add(h.username);
     }
-    final os = osSlug(h.osId);
+    final os = h.prettyName ?? osSlug(h.osId);
     if (os != null) {
       parts.add(os);
     }
@@ -125,6 +125,7 @@ class HostsPage extends StatelessWidget {
               tags: h.tags,
               jumpHostId: h.jumpHostId,
               osId: h.osId,
+              prettyName: h.prettyName,
               keepAlive: h.keepAlive,
               startupSnippetId: h.startupSnippetId,
             ),

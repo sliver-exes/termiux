@@ -1,0 +1,68 @@
+name: rclone-lib
+
+on:
+  workflow_dispatch:
+    inputs:
+      rclone_version:
+        description: rclone release tag to build
+        default: v1.76.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RCLONE_VERSION: ${{ inputs.rclone_version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Clone rclone
+        run: git clone --depth 1 --branch "$RCLONE_VERSION" https://github.com/rclone/rclone.git rclone-src
+
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: rclone-src/go.mod
+          cache: false
+
+      - name: Build librclone.so
+        run: |
+          set -euo pipefail
+          NDK="${ANDROID_NDK_LATEST_HOME:-$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)}"
+          echo "NDK_VERSION=$(basename "$NDK")" >> "$GITHUB_ENV"
+          echo "GO_VERSION=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          cd rclone-src
+          GOOS=android GOARCH=arm64 CGO_ENABLED=1 go build \
+            -tags 'android noselfupdate' -trimpath \
+            -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" \
+            -o ../librclone.so
+          cd ..
+          file librclone.so | tee file.txt
+          grep -q 'ELF 64-bit.*ARM aarch64' file.txt
+          grep -q '/system/bin/linker64' file.txt
+          cp rclone-src/COPYING LICENSE-rclone.txt
+          sha256sum librclone.so LICENSE-rclone.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          TAG="rclone-${RCLONE_VERSION}"
+          cat > notes.md <<NOTES
+          rclone ${RCLONE_VERSION} built for Android arm64, to be exec'd from nativeLibraryDir as librclone.so.
+
+          - Source tag: https://github.com/rclone/rclone/releases/tag/${RCLONE_VERSION} (MIT, see LICENSE-rclone.txt)
+          - Go: ${GO_VERSION}
+          - NDK: ${NDK_VERSION} (aarch64-linux-android26-clang)
+          - Flags: GOOS=android GOARCH=arm64 CGO_ENABLED=1 go build -tags 'android noselfupdate' -trimpath -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}"
+          NOTES
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" librclone.so SHA256SUMS.txt LICENSE-rclone.txt --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file notes.md --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" librclone.so SHA256SUMS.txt LICENSE-rclone.txt \
+              --title "rclone ${RCLONE_VERSION} (android arm64)" --notes-file notes.md \
+              --prerelease --latest=false --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          fi

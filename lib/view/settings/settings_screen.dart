@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 import 'package:termiux/view/settings/security_settings_section.dart';
+import 'package:termiux/view/settings/sync_settings_section.dart';
 import 'package:termiux/view/settings/terminal_settings_section.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -26,6 +27,7 @@ class SettingsScreen extends StatelessWidget {
                 TerminalSettingsSection(),
                 SizedBox(height: 16),
                 SecuritySettingsSection(),
+                SyncSettingsSection(),
               ],
             ),
           ),

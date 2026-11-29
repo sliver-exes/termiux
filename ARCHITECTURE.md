@@ -93,8 +93,8 @@ encrypted at rest by the store; never log record data.
 
 ## Interfaces to complete in P1
 
-- `SyncEngine` (`lib/sync/sync_engine.dart`): interface only. Contract is in
-  its doc comment. Remote copy must be encrypted client side.
+- `SyncEngine` (`lib/sync/sync_engine.dart`): implemented by
+  `VaultSyncEngine` (see Sync below).
 - `RcloneRunner`: Android runs `<nativeLibraryDir>/librclone.so` (CI downloads
   it from release `rclone-v1.76.0` into `jniLibs/arm64-v8a`;
   `useLegacyPackaging = true` in `build.gradle.kts` extracts it; the Dart side
@@ -104,6 +104,34 @@ encrypted at rest by the store; never log record data.
 - Linux caveats not yet handled: `local_auth` (app lock) and the Android-only
   channels have no Linux implementation (calls fail soft); flutter_secure_storage
   needs libsecret at build time. A Linux CI job comes later.
+
+## Sync (`lib/sync/`)
+
+`VaultSyncEngine` syncs the `RecordStore` through any rclone remote (crypt
+remotes work as-is). Remote layout under `<remote>:<folder>/termiux/`:
+`vault.json` (format, KDF name, salt, key-check blob, vaultId, recordsDir,
+generation; no secrets), `records/<id>.bin` (one sealed record each, AAD
+`"<id>|<type>"`), `backups/*.tvault`. The vault key is
+`VaultCrypto.deriveKey(passphrase, salt)`, kept in `SecretStore`
+(`termiux.sync_key`); local cursor/status in `sync_state.json`.
+
+Sync = `lsjson` the records dir, one `copy --files-from` for new/changed
+files (signature = modtime+size), open, `RecordStore.merge` (LWW, tombstone
+wins an equal time, then higher deviceId), one `copy` for pending local
+records (a record is pending when its stamp differs from what the remote is
+known to hold). Idempotent and interrupt-safe: the cursor moves only after a
+step succeeded. Tombstones older than 90 days are deleted remotely and
+purged locally; nothing else is ever deleted, except the superseded
+generation directory after a passphrase change. Passphrase change seals
+everything into `records-g<n>/`, uploads it, writes `vault.json` last, then
+removes the old directory; other devices see a changed salt and must join
+again. Triggers (`SyncScheduler`): start, resume, 5 s after a local change;
+the Settings "Sync now" does a full refetch. Backup `.tvault`: magic line,
+JSON header (KDF data), base64 sealed JSON of all records.
+
+`RcloneRunner` is faked by `lib/testing/fake_rclone.dart`; the integration
+test (`test/rclone_sync_integration_test.dart`) needs a real `rclone` on PATH
+(it skips otherwise).
 
 ## UI
 

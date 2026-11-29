@@ -18,6 +18,8 @@ class _NoPicker implements SyncFilePicker {
   @override
   Future<String?> pickRcloneConf() async => null;
   @override
+  Future<String?> pickBackupFolder() async => null;
+  @override
   Future<bool> saveBackup(String fileName, Uint8List bytes) async => false;
 }
 

@@ -129,6 +129,22 @@ again. Triggers (`SyncScheduler`): start, resume, 5 s after a local change;
 the Settings "Sync now" does a full refetch. Backup `.tvault`: magic line,
 JSON header (KDF data), base64 sealed JSON of all records.
 
+Data safety (lib/sync):
+- A delete keeps the record's data in its tombstone (Recently deleted:
+  `RecordStore.trash/restore/purgeForever`) until GC at 90 days.
+- Mass-delete guard: more than 5 incoming tombstones in one sync, or 3+ and
+  more than 20% of live records, are held (`engine.held`) until
+  `applyHeld()` or `keepMine()`; replace-imports use the same rule
+  (`MassDeleteException`).
+- `BackupService`: scheduled (off/daily/weekly, checked at start and resume)
+  and manual `.tvault` backups to a local folder and/or `<remote>/termiux/
+  backups/`; auto ones are `termiux-auto-<time>-<dev>.tvault` and rotated
+  (keep N), manual ones never. Sealed with the vault key, or with a separate
+  backup password when there is no vault; header (public) has counts, time,
+  device. Restore = merge (default) or replace.
+- A passphrase change runs a backup first and keeps the old `records-g<n>/`
+  for 30 days (`retired` in `vault.json`).
+
 `RcloneRunner` is faked by `lib/testing/fake_rclone.dart`; the integration
 test (`test/rclone_sync_integration_test.dart`) needs a real `rclone` on PATH
 (it skips otherwise).

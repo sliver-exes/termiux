@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+
+import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/sync/backup_service.dart';
+import 'package:termiux/view/records/record_display.dart';
+import 'package:termiux/view/settings/restore_flow.dart';
+
+/// Backups found locally and on the remote, newest first.
+class RestoreBackupsScreen extends StatefulWidget {
+  const RestoreBackupsScreen({super.key, required this.service});
+  final BackupService service;
+
+  @override
+  State<RestoreBackupsScreen> createState() => _RestoreBackupsScreenState();
+}
+
+class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
+  late Future<List<BackupInfo>> _backups = widget.service.list();
+
+  Future<void> _open(BackupInfo info) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await widget.service.read(info);
+      if (!mounted) return;
+      await restoreFromBytes(context, widget.service, bytes);
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: const GlassAppBar(title: Text('Restore from backup')),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: FutureBuilder<List<BackupInfo>>(
+              future: _backups,
+              builder: (context, snap) {
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final list = snap.data!;
+                if (list.isEmpty) {
+                  return const Center(
+                    key: Key('noBackups'),
+                    child: Text('No backups found'),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () async =>
+                      setState(() => _backups = widget.service.list()),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      for (final b in list)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: GlassCard(
+                            child: ListTile(
+                              key: Key('backup_${b.source.name}_${b.name}'),
+                              leading: Icon(
+                                b.source == BackupSource.cloud
+                                    ? Icons.cloud_rounded
+                                    : Icons.folder_rounded,
+                              ),
+                              title: Text(formatDateTime(b.created)),
+                              subtitle: Text(
+                                '${b.header.device.isEmpty ? 'unknown device' : b.header.device}'
+                                ' - ${describeCounts(b.header)}',
+                              ),
+                              onTap: () => _open(b),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,300 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/sync/backup_service.dart';
+import 'package:termiux/sync/sync_file_picker.dart';
+import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/view/records/record_display.dart';
+import 'package:termiux/view/settings/recently_deleted_screen.dart';
+import 'package:termiux/view/settings/restore_backups_screen.dart';
+import 'package:termiux/view/settings/restore_flow.dart';
+import 'package:termiux/view/settings/sync_dialogs.dart';
+
+String scheduleLabel(BackupSchedule s) => switch (s) {
+  BackupSchedule.off => 'Off',
+  BackupSchedule.daily => 'Daily',
+  BackupSchedule.weekly => 'Weekly',
+};
+
+/// Backups and Recently deleted. Backups are always encrypted; local-only
+/// users (no sync vault) set a backup password here.
+class BackupSettingsSection extends StatefulWidget {
+  const BackupSettingsSection({super.key, this.service, this.picker});
+  final BackupService? service;
+  final SyncFilePicker? picker;
+
+  @override
+  State<BackupSettingsSection> createState() => _BackupSettingsSectionState();
+}
+
+class _BackupSettingsSectionState extends State<BackupSettingsSection> {
+  late final BackupService? _svc = widget.service ?? Services.instance.backup;
+  late final SyncFilePicker _picker =
+      widget.picker ?? const DefaultSyncFilePicker();
+  StreamSubscription<void>? _sub;
+  String? _localPath;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = _svc?.changes.listen((_) {
+      _loadPath();
+      if (mounted) setState(() {});
+    });
+    _loadPath();
+  }
+
+  Future<void> _loadPath() async {
+    final path = await _svc?.localDirPath();
+    if (mounted && path != _localPath) setState(() => _localPath = path);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  void _toast(String t) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _run(Future<String?> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      final done = await action();
+      if (done != null && mounted) _toast(done);
+    } on SyncException catch (e) {
+      if (mounted) _toast(e.message);
+    } on Object catch (e) {
+      if (mounted) _toast('Failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setPassword() async {
+    final pass = await showNewPassphraseDialog(
+      context,
+      title: 'Backup password',
+      confirmLabel: 'Set',
+    );
+    if (pass == null) return;
+    await _run(() async {
+      await _svc!.setBackupPassword(pass.next);
+      return 'Backup password set. Keep it safe: backups cannot be opened without it.';
+    });
+  }
+
+  Future<void> _backupNow() => _run(() async {
+    final r = await _svc!.runNow(manual: true);
+    return [
+      if (r.localPath != null) 'Saved to the local folder',
+      if (r.cloudPath != null) 'Saved to the cloud',
+      ...r.errors,
+    ].join('. ');
+  });
+
+  Future<void> _exportFile() => _run(() async {
+    final bytes = await _svc!.build();
+    final stamp = DateTime.now().toIso8601String().substring(0, 10);
+    final ok = await _picker.saveBackup('termiux-backup-$stamp.tvault', bytes);
+    return ok ? 'Backup saved' : null;
+  });
+
+  Future<void> _importFile() async {
+    final path = await _picker.pickBackup();
+    if (path == null) return;
+    final bytes = await File(path).readAsBytes();
+    if (!mounted) return;
+    await restoreFromBytes(context, _svc!, bytes);
+  }
+
+  Future<void> _chooseFolder() async {
+    final dir = await _picker.pickBackupFolder();
+    if (dir != null) await _svc!.update((s) => s.localDir = dir);
+  }
+
+  Future<void> _pickSchedule() async {
+    final svc = _svc!;
+    final c = await showChoiceDialog(
+      context,
+      title: 'Automatic backups',
+      choices: [for (final s in BackupSchedule.values) scheduleLabel(s)],
+    );
+    if (c == null) return;
+    await svc.update(
+      (s) => s.schedule = BackupSchedule.values.firstWhere(
+        (e) => scheduleLabel(e) == c,
+      ),
+    );
+  }
+
+  Future<void> _pickKeep() async {
+    final svc = _svc!;
+    final c = await showChoiceDialog(
+      context,
+      title: 'Backups to keep',
+      choices: const ['7', '14', '30', '60', '100'],
+    );
+    if (c != null) await svc.update((s) => s.keep = int.parse(c));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final svc = _svc;
+    if (svc == null) return const SizedBox.shrink();
+    final s = svc.settings;
+    final theme = Theme.of(context);
+    final needsPassword = !svc.engine.isConfigured;
+    final last = s.lastBackupAt == null
+        ? 'No backup yet'
+        : 'Last backup ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(s.lastBackupAt!))}';
+    return Column(
+      key: const Key('backupSection'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+          child: Text('Backups', style: theme.textTheme.titleMedium),
+        ),
+        GlassCard(
+          color: s.lastError != null ? theme.colorScheme.error : null,
+          child: ListTile(
+            key: const Key('backupStatus'),
+            leading: Icon(
+              s.lastError != null
+                  ? Icons.error_outline_rounded
+                  : Icons.verified_rounded,
+            ),
+            title: Text(last),
+            subtitle: s.lastError == null ? null : Text(s.lastError!),
+            trailing: TextButton(
+              key: const Key('backupNow'),
+              onPressed: _busy ? null : _backupNow,
+              child: const Text('Back up now'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        GlassCard(
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('backupSchedule'),
+                leading: const Icon(Icons.schedule_rounded),
+                title: const Text('Automatic backups'),
+                subtitle: Text(
+                  '${scheduleLabel(s.schedule)}, checked at app start and resume',
+                ),
+                onTap: _pickSchedule,
+              ),
+              ListTile(
+                key: const Key('backupKeep'),
+                leading: const Icon(Icons.history_rounded),
+                title: const Text('Keep the last'),
+                subtitle: Text('${s.keep} automatic backups per destination'),
+                onTap: _pickKeep,
+              ),
+              SwitchListTile(
+                key: const Key('backupLocal'),
+                secondary: const Icon(Icons.folder_rounded),
+                title: const Text('Local folder'),
+                subtitle: Text(_localPath ?? ''),
+                value: s.localEnabled,
+                onChanged: (v) => svc.update((x) => x.localEnabled = v),
+              ),
+              if (s.localEnabled)
+                ListTile(
+                  key: const Key('backupFolder'),
+                  leading: const SizedBox(width: 24),
+                  title: const Text('Choose folder'),
+                  onTap: _chooseFolder,
+                ),
+              SwitchListTile(
+                key: const Key('backupCloud'),
+                secondary: const Icon(Icons.cloud_rounded),
+                title: const Text('Cloud'),
+                subtitle: Text(
+                  svc.cloudAvailable
+                      ? 'In the sync folder under termiux/backups'
+                      : 'Cloud sync off',
+                ),
+                value: s.cloudEnabled && svc.cloudAvailable,
+                onChanged: svc.cloudAvailable
+                    ? (v) => svc.update((x) => x.cloudEnabled = v)
+                    : null,
+              ),
+              if (needsPassword)
+                ListTile(
+                  key: const Key('backupPassword'),
+                  leading: const Icon(Icons.password_rounded),
+                  title: Text(
+                    svc.hasBackupPassword
+                        ? 'Change backup password'
+                        : 'Set backup password',
+                  ),
+                  subtitle: const Text(
+                    'Backups are always encrypted; without a sync vault they '
+                    'use this password.',
+                  ),
+                  onTap: _setPassword,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        GlassCard(
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('backupRestore'),
+                leading: const Icon(Icons.settings_backup_restore_rounded),
+                title: const Text('Restore from backup'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RestoreBackupsScreen(service: svc),
+                  ),
+                ),
+              ),
+              ListTile(
+                key: const Key('backupExportFile'),
+                leading: const Icon(Icons.save_alt_rounded),
+                title: const Text('Export now to a file'),
+                enabled: !_busy,
+                onTap: _exportFile,
+              ),
+              ListTile(
+                key: const Key('backupImportFile'),
+                leading: const Icon(Icons.file_open_rounded),
+                title: const Text('Import file'),
+                enabled: !_busy,
+                onTap: _importFile,
+              ),
+              ListTile(
+                key: const Key('recentlyDeleted'),
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: const Text('Recently deleted'),
+                subtitle: Text(
+                  '${svc.store.trash().length} item(s), kept '
+                  '${tombstoneRetention.inDays} days',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RecentlyDeletedScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

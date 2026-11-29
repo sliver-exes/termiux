@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -11,6 +9,7 @@ import 'package:termiux/sync/sync_engine.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/sync/vault_sync_engine.dart';
+import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
 String describeSyncAge(DateTime t, DateTime now) {
@@ -180,65 +179,15 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
     return 'Synced: ${r.pulled} pulled, ${r.pushed} pushed';
   });
 
-  Future<void> _exportRemote() => _run(() async {
-    final path = await _engine!.exportBackupToRemote();
-    return 'Backup written to $path';
+  Future<void> _applyHeld() => _run(() async {
+    final n = await _engine!.applyHeld();
+    return 'Applied $n deletion(s)';
   });
 
-  Future<void> _exportFile() => _run(() async {
-    final bytes = await _engine!.buildBackup();
-    final saved = await _picker.saveBackup(_engine.backupFileName(), bytes);
-    return saved ? 'Backup saved' : null;
+  Future<void> _keepMine() => _run(() async {
+    final n = await _engine!.keepMine();
+    return 'Kept $n item(s)';
   });
-
-  Future<void> _importFile() async {
-    final path = await _picker.pickBackup();
-    if (path == null) return;
-    final bytes = await File(path).readAsBytes();
-    await _importBytes(bytes);
-  }
-
-  Future<void> _importRemote() async {
-    final names = await _engine!.listRemoteBackups();
-    if (!mounted) return;
-    if (names.isEmpty) {
-      _toast('No backups on the remote');
-      return;
-    }
-    final name = await showChoiceDialog(
-      context,
-      title: 'Import backup',
-      choices: names.reversed.toList(),
-    );
-    if (name == null) return;
-    await _run(() async {
-      final n = await _engine.importRemoteBackup(name);
-      return 'Imported $n record(s)';
-    });
-  }
-
-  Future<void> _importBytes(Uint8List bytes) async {
-    String? passphrase;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      var needPassphrase = false;
-      await _run(() async {
-        try {
-          final n = await _engine!.importBackup(bytes, passphrase: passphrase);
-          return 'Imported $n record(s)';
-        } on BackupPassphraseRequired {
-          needPassphrase = true;
-          return null;
-        }
-      });
-      if (!needPassphrase || !mounted) return;
-      passphrase = await showPassphraseDialog(
-        context,
-        title: 'Backup passphrase',
-        confirmLabel: 'Import',
-      );
-      if (passphrase == null) return;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +201,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
     final configured = engine.isConfigured;
     final statusText = switch (s.phase) {
       SyncPhase.disabled =>
-        cfg == null ? 'Not set up' : 'Remote chosen, no vault joined',
+        cfg == null ? 'Cloud sync off' : 'Remote chosen, no vault joined',
       SyncPhase.syncing => 'Syncing...',
       SyncPhase.error => 'Last sync failed',
       SyncPhase.idle =>
@@ -363,40 +312,40 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
             ],
           ),
         ),
-        if (configured) ...[
+        if (s.heldDeletes > 0) ...[
           const SizedBox(height: 8),
           GlassCard(
-            child: Column(
-              children: [
-                ListTile(
-                  key: const Key('syncExportRemote'),
-                  leading: const Icon(Icons.backup_rounded),
-                  title: const Text('Export encrypted backup to remote'),
-                  enabled: !_busy,
-                  onTap: _exportRemote,
-                ),
-                ListTile(
-                  key: const Key('syncExportFile'),
-                  leading: const Icon(Icons.save_alt_rounded),
-                  title: const Text('Export encrypted backup to file'),
-                  enabled: !_busy,
-                  onTap: _exportFile,
-                ),
-                ListTile(
-                  key: const Key('syncImportFile'),
-                  leading: const Icon(Icons.file_open_rounded),
-                  title: const Text('Import backup from file'),
-                  enabled: !_busy,
-                  onTap: _importFile,
-                ),
-                ListTile(
-                  key: const Key('syncImportRemote'),
-                  leading: const Icon(Icons.cloud_download_rounded),
-                  title: const Text('Import backup from remote'),
-                  enabled: !_busy,
-                  onTap: _importRemote,
-                ),
-              ],
+            key: const Key('massDeleteGuard'),
+            color: theme.colorScheme.error,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Device ${s.heldBy.map(shortDevice).join(', ')} deleted '
+                    '${s.heldDeletes} items',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Not applied yet.'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        key: const Key('guardKeep'),
+                        onPressed: _busy ? null : _keepMine,
+                        child: const Text('Keep mine (restore them)'),
+                      ),
+                      FilledButton(
+                        key: const Key('guardApply'),
+                        onPressed: _busy ? null : _applyHeld,
+                        child: const Text('Apply'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

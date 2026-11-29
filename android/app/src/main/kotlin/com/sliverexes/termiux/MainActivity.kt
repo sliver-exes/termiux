@@ -1,5 +1,7 @@
 package com.sliverexes.termiux
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -11,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
 //   termiux/session_service start(count) / stop()    foreground service
+//   termiux/app_icon       get() / set(icon: 1|2)     launcher activity-alias switch
 //   termiux/downloads      publish(path, name)        temp file -> Downloads/Termiux
 // Privacy and dynamic_color are adapted from PVE Manager (MIT, Canary233).
 class MainActivity : FlutterFragmentActivity() {
@@ -134,6 +137,36 @@ class MainActivity : FlutterFragmentActivity() {
                         arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
                         REQ_LEGACY_WRITE
                     )
+                }
+            }
+
+        MethodChannel(messenger, "termiux/app_icon")
+            .setMethodCallHandler { call, result ->
+                val ns = "com.sliverexes.termiux.IconAlias"
+                val pm = packageManager
+                when (call.method) {
+                    "get" -> result.success(
+                        if (pm.getComponentEnabledSetting(ComponentName(packageName, ns + "2")) ==
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED) 2 else 1
+                    )
+                    "set" -> {
+                        val icon = call.argument<Int>("icon")
+                        if (icon != 1 && icon != 2) {
+                            result.error("bad_args", "icon must be 1 or 2", null)
+                            return@setMethodCallHandler
+                        }
+                        // Enable the new alias first so a launcher entry always exists.
+                        for (n in listOf(icon, 3 - icon!!)) {
+                            pm.setComponentEnabledSetting(
+                                ComponentName(packageName, ns + n),
+                                if (n == icon) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                PackageManager.DONT_KILL_APP
+                            )
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
 

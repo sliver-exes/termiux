@@ -6,6 +6,7 @@ import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/ui/glass_card.dart';
 import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/view/settings/app_icon_picker.dart';
 
 String accentLabel(AppLocalizations l10n, AccentChoice a) => switch (a) {
   AccentChoice.blue => 'Blue',
@@ -73,6 +74,8 @@ class AppearanceSettingsSection extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            const AppIconPicker(),
             const SizedBox(height: 8),
             GlassCard(
               child: SwitchListTile(

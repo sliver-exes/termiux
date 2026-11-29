@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Termiux
+Comment=SSH terminal and SFTP client
+Exec=termiux
+Icon=com.sliverexes.termiux
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupWMClass=com.sliverexes.termiux

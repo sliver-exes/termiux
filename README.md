@@ -20,6 +20,7 @@ repo next to the code, as noted.
 
 | Project | Author | Licence | Version | What we use / changed |
 |---|---|---|---|---|
+| Launcher icons | Termiux project | Project licence | 2026-11 | The two selectable app icons (`assets/app_icons`, `android/app/src/main/res`, `linux/icons`) are original artwork made for this project, not taken from another work. |
 | [PVE Manager](https://github.com/Canary233/PVE_Manager) | Canary233 | MIT (`LICENSE-PVE-Manager`) | git HEAD at fork time (2026-11) | Copied: glass design system (`lib/core/ui`), accent picker and Reduce transparency, app lock (`lib/core/security`, `lib/view/lock`), terminal themes (black default, Tango), font/size/pinch-zoom/display-size settings, key helpers (`lib/core/terminal/terminal_keys.dart`), the two-row `TerminalExtraKeysBar` (byte-identical), settings repository (trimmed). Changed: package name, privacy/dynamic-colour channel names, removed Proxmox and alert parts, trimmed l10n to the used strings. |
 | [xterm.dart](https://github.com/leynier/xterm.dart) (fork of TerminalStudio/xterm.dart by xuty) | xuty, leynier | MIT (`packages/xterm/LICENSE`) | 4.0.0 @ 9bfa02d | Vendored in `packages/xterm`. Patch carried over from PVE Manager: opt-in `boldAsBright` (`NOTICE.md` lists the files). Example app removed. |
 | [russh](https://github.com/warp-tech/russh) | Eugeny, warp-tech and contributors | Apache-2.0 | 0.65.4 (`rust/Cargo.lock`) | SSH engine of the Rust core, used via flutter_rust_bridge. |

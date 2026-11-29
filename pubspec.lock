@@ -897,6 +897,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.2"
+  termux_terminal_view:
+    dependency: "direct main"
+    description:
+      path: "packages/termux_terminal_view"
+      relative: true
+    source: path
+    version: "0.1.0"
   test_api:
     dependency: transitive
     description:

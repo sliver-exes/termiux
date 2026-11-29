@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
@@ -12,6 +13,7 @@ import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/terminal/extra_keys_bar.dart';
 import 'package:termiux/terminal/terminal_session.dart';
+import 'package:termiux/terminal/termux_glue.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 
 enum _Conn { connecting, connected, disconnected }
@@ -20,7 +22,8 @@ enum _Conn { connecting, connected, disconnected }
 typedef TerminalSessionOpener =
     Future<TerminalSession> Function(int cols, int rows);
 
-/// A terminal for any [TerminalSession]: xterm view, the extra-keys bar and
+/// A terminal for any [TerminalSession]: xterm view (Android: Termux's own
+/// TerminalView, see termux_glue.dart), the extra-keys bar and
 /// pty resize. The session comes from [open], so the screen knows nothing
 /// about SSH (the Rust core plugs in behind the opener). Key handling (sticky Ctrl/Alt, special keys) follows PVE Manager's
 /// local terminal screen (MIT, Canary233).
@@ -42,9 +45,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final _ctrl = StickyModifier();
   final _alt = StickyModifier();
   late final Terminal _terminal;
+  // Android only: Termux's TerminalView takes the place of the xterm view.
+  final bool _termux = useTermuxTerminalView;
+  final _termuxController = TermuxTerminalController();
+  final List<StreamSubscription<Object?>> _termuxSubs = [];
+  bool _prefsLoaded = false;
 
   TerminalSession? _session;
-  StreamSubscription<String>? _outSub;
+  StreamSubscription<Object?>? _outSub;
   _Conn _state = _Conn.connecting;
   String? _status;
   bool _disposed = false;
@@ -66,6 +74,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
       onOutput: _onTerminalOutput,
       onResize: (cols, rows, _, _) => _session?.resize(cols, rows),
     );
+    if (_termux) {
+      _termuxController
+        ..minFontSize = terminalFontSizeMin
+        ..maxFontSize = terminalFontSizeMax;
+      _termuxSubs.addAll([
+        _termuxController.onInput.listen(_onNativeInput),
+        _termuxController.onResize.listen(
+          (s) => _session?.resize(s.cols, s.rows),
+        ),
+        _termuxController.onFontSizeChanged.listen(_onNativeFontSize),
+        _termuxController.onModifierUsed.listen(_onNativeModifierUsed),
+      ]);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) {
         unawaited(_loadPrefsAndConnect());
@@ -78,6 +99,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _disposed = true;
     unawaited(_outSub?.cancel());
     unawaited(_session?.close());
+    for (final sub in _termuxSubs) {
+      unawaited(sub.cancel());
+    }
+    _termuxController.dispose();
     _focusNode.dispose();
     _controller.dispose();
     super.dispose();
@@ -100,6 +125,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
     } on Object {
       // Keep the defaults.
     }
+    if (mounted) {
+      setState(() => _prefsLoaded = true);
+    }
     await _connect();
   }
 
@@ -113,18 +141,20 @@ class _TerminalScreenState extends State<TerminalScreen> {
     });
     try {
       final session = await widget.open(
-        _terminal.viewWidth,
-        _terminal.viewHeight,
+        _termux ? _termuxController.cols : _terminal.viewWidth,
+        _termux ? _termuxController.rows : _terminal.viewHeight,
       );
       if (_disposed) {
         unawaited(session.close());
         return;
       }
       _session = session;
-      _outSub = session.output
-          .cast<List<int>>()
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .listen(_terminal.write);
+      _outSub = _termux
+          ? session.output.listen(_termuxController.write)
+          : session.output
+                .cast<List<int>>()
+                .transform(const Utf8Decoder(allowMalformed: true))
+                .listen(_terminal.write);
       unawaited(session.done.then((_) => _onClosed('Connection closed')));
       if (mounted) {
         setState(() => _state = _Conn.connected);
@@ -160,6 +190,52 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _sendInput(data);
   }
 
+  // Termux view: the native side already applied sticky Ctrl/Alt and encoded
+  // keys with the emulator's own handling, so the bytes go straight out.
+  void _onNativeInput(Uint8List bytes) {
+    if (_inputEnabled) {
+      _session?.write(bytes);
+    }
+  }
+
+  void _onNativeFontSize(double size) {
+    if (mounted) {
+      setState(() => _fontSize = size);
+    }
+    unawaited(_repo.setTerminalFontSize(size).catchError((Object _) {}));
+  }
+
+  void _onNativeModifierUsed(TermuxModifierKey key) {
+    if (key == TermuxModifierKey.ctrl) {
+      _ctrl.consume();
+    } else {
+      _alt.consume();
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _syncModifiers() {
+    if (_termux) {
+      unawaited(
+        _termuxController.setModifiers(
+          ctrl: termuxModifierFor(_ctrl.state),
+          alt: termuxModifierFor(_alt.state),
+        ),
+      );
+    }
+  }
+
+  TermuxTerminalConfig _termuxConfig(TerminalTheme theme) =>
+      TermuxTerminalConfig(
+        fontSize: _fontSize,
+        typefaceAsset: termuxTypefaceAsset(_font),
+        colors: termuxColorsFromTheme(theme),
+        boldAsBright: _brightBold,
+        scrollback: terminalScrollbackDefault,
+      );
+
   void _sendInput(String data) {
     if (_inputEnabled) {
       _session?.write(Uint8List.fromList(utf8.encode(data)));
@@ -173,14 +249,21 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
-    _sendInput(
-      specialKeySequence(
-        key,
-        ctrl: ctrl,
-        alt: alt,
-        applicationCursor: _terminal.cursorKeysMode,
-      ),
-    );
+    _syncModifiers();
+    if (_termux) {
+      unawaited(
+        _termuxController.sendKey(termuxKeyFor(key), ctrl: ctrl, alt: alt),
+      );
+    } else {
+      _sendInput(
+        specialKeySequence(
+          key,
+          ctrl: ctrl,
+          alt: alt,
+          applicationCursor: _terminal.cursorKeysMode,
+        ),
+      );
+    }
     _focusKeyboard(clearSelection: false);
   }
 
@@ -191,6 +274,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
+    _syncModifiers();
     _sendInput(applyModifiersToText(text, ctrl: ctrl, alt: alt));
     _focusKeyboard(clearSelection: false);
   }
@@ -198,6 +282,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _tapCtrl() {
     if (_inputEnabled) {
       setState(_ctrl.tap);
+      _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
   }
@@ -205,12 +290,20 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _tapAlt() {
     if (_inputEnabled) {
       setState(_alt.tap);
+      _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
   }
 
   void _focusKeyboard({bool clearSelection = true}) {
     if (!_inputEnabled) {
+      return;
+    }
+    if (_termux) {
+      if (clearSelection) {
+        unawaited(_termuxController.clearSelection());
+      }
+      unawaited(_termuxController.showKeyboard());
       return;
     }
     if (clearSelection) {
@@ -220,6 +313,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _hideKeyboard() {
+    if (_termux) {
+      unawaited(_termuxController.hideKeyboard());
+      return;
+    }
     _viewKey.currentState?.closeKeyboard();
     SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   }
@@ -249,6 +346,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final theme = buildTerminalThemeFor(_themeChoice, colorScheme);
+    if (_termux && _prefsLoaded) {
+      // Idempotent: only changed settings reach the native view.
+      unawaited(_termuxController.updateConfig(_termuxConfig(theme)));
+    }
     return Scaffold(
       backgroundColor: theme.background,
       appBar: GlassAppBar(
@@ -271,36 +372,45 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 children: [
                   IgnorePointer(
                     ignoring: _state == _Conn.connecting,
-                    child: RepaintBoundary(
-                      child: PinchZoomDetector(
-                        onStart: _zoomStart,
-                        onScale: _zoomUpdate,
-                        onEnd: _zoomEnd,
-                        child: TerminalView(
-                          _terminal,
-                          key: _viewKey,
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          autofocus: _inputEnabled,
-                          theme: theme,
-                          boldAsBright: _brightBold,
-                          textScaler: TextScaler.noScaling,
-                          textStyle: TerminalStyle(
-                            fontSize: _fontSize,
-                            height: 1.18,
-                            fontFamily: _font.family,
+                    child: _termux
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: _prefsLoaded
+                                ? TermuxTerminalView(
+                                    controller: _termuxController,
+                                  )
+                                : const SizedBox.shrink(),
+                          )
+                        : RepaintBoundary(
+                            child: PinchZoomDetector(
+                              onStart: _zoomStart,
+                              onScale: _zoomUpdate,
+                              onEnd: _zoomEnd,
+                              child: TerminalView(
+                                _terminal,
+                                key: _viewKey,
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                autofocus: _inputEnabled,
+                                theme: theme,
+                                boldAsBright: _brightBold,
+                                textScaler: TextScaler.noScaling,
+                                textStyle: TerminalStyle(
+                                  fontSize: _fontSize,
+                                  height: 1.18,
+                                  fontFamily: _font.family,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                keyboardType: TextInputType.visiblePassword,
+                                cursorType: TerminalCursorType.block,
+                                alwaysShowCursor: true,
+                                deleteDetection: true,
+                              ),
+                            ),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          keyboardType: TextInputType.visiblePassword,
-                          cursorType: TerminalCursorType.block,
-                          alwaysShowCursor: true,
-                          deleteDetection: true,
-                        ),
-                      ),
-                    ),
                   ),
                   if (_state == _Conn.connecting)
                     const Center(child: CircularProgressIndicator())

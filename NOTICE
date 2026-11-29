@@ -1,0 +1,15 @@
+Termiux third-party notices
+===========================
+
+Termiux is MIT licensed (LICENSE). Third-party code and its licences are listed
+in README.md ("Credits and licences"). The vendored Termux terminal code, which
+is Apache-2.0 and not MIT, is documented in
+packages/termux_terminal_view/NOTICE, with its licence text in
+packages/termux_terminal_view/third_party/termux/ and
+assets/licenses/LICENSE-Termux-Apache-2.0.txt.
+
+Termux terminal-emulator and terminal-view
+  Author:   Termux developers (https://github.com/termux/termux-app)
+  Version:  v0.118.3, commit 5b657c6adf4304e5198951ce815fe0205dcac29c
+  Licence:  Apache License 2.0 (these two modules only)
+  Changes:  see packages/termux_terminal_view/NOTICE

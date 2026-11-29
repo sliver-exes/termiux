@@ -156,6 +156,14 @@ jobs:
           ls -l --block-size=K -- *.apk
           cat SHA256SUMS.txt
 
+      - name: Keep the dry-run APK as a build artifact
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: termiux-dry-run-apk
+          path: release-assets/*.apk
+          retention-days: 3
+
       - name: Create or update GitHub Release
         if: ${{ !inputs.dry_run }}
         env:

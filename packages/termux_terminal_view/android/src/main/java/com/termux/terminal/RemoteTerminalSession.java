@@ -1,0 +1,109 @@
+package com.termux.terminal;
+
+import java.io.ByteArrayOutputStream;
+
+/**
+ * A {@link TerminalSession} with no pty and no subprocess (added by termux_terminal_view; not part of
+ * Termux). The emulator is fed bytes by {@link #appendOutput(byte[], int, int)} (remote output) and
+ * everything the emulator or the view wants to send (keystrokes, pastes, replies to queries like
+ * "device attributes") comes out through {@link Listener#onInput(byte[])}.
+ * <p>
+ * Threading: like the rest of Termux's terminal code, call everything on the main thread.
+ */
+public final class RemoteTerminalSession extends TerminalSession {
+
+    /** Receives what would have been written to the pty master. */
+    public interface Listener {
+        /** Bytes to send to the remote side (already UTF-8 encoded). */
+        void onInput(byte[] data);
+
+        /** The terminal size in cells changed (also called once when the emulator is created). */
+        void onResize(int columns, int rows);
+    }
+
+    private final Listener mListener;
+    private boolean mAlive = true;
+    /** Output that arrived before the view measured itself (the emulator needs a size first). */
+    private ByteArrayOutputStream mPending = new ByteArrayOutputStream();
+
+    public RemoteTerminalSession(Integer transcriptRows, TerminalSessionClient client, Listener listener) {
+        super(null, null, new String[0], new String[0], transcriptRows, client);
+        mListener = listener;
+    }
+
+    /** Remote output into the emulator; buffered until the emulator exists. */
+    public void appendOutput(byte[] data, int offset, int count) {
+        if (count <= 0) return;
+        if (mEmulator == null) {
+            mPending.write(data, offset, count);
+            return;
+        }
+        feed(data, offset, count);
+    }
+
+    private void feed(byte[] data, int offset, int count) {
+        // TerminalEmulator.append reads from the start of the array.
+        byte[] chunk = data;
+        if (offset != 0) {
+            chunk = new byte[count];
+            System.arraycopy(data, offset, chunk, 0, count);
+        }
+        mEmulator.append(chunk, count);
+        notifyScreenUpdate();
+    }
+
+    @Override
+    public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
+        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        mListener.onResize(columns, rows);
+        if (mPending != null) {
+            byte[] pending = mPending.toByteArray();
+            mPending = null;
+            if (pending.length > 0) feed(pending, 0, pending.length);
+        }
+    }
+
+    @Override
+    public void updateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
+        if (mEmulator == null) {
+            initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
+        } else {
+            mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
+            mListener.onResize(columns, rows);
+        }
+    }
+
+    /** What the emulator and the view write: goes to the remote side. */
+    @Override
+    public void write(byte[] data, int offset, int count) {
+        if (!mAlive || count <= 0) return;
+        byte[] copy = new byte[count];
+        System.arraycopy(data, offset, copy, 0, count);
+        mListener.onInput(copy);
+    }
+
+    /** Marks the session ended (remote closed); input is dropped afterwards. */
+    public void markFinished() {
+        mAlive = false;
+    }
+
+    @Override
+    public boolean isRunning() {
+        return mAlive;
+    }
+
+    @Override
+    public void finishIfRunning() {
+        mAlive = false;
+    }
+
+    @Override
+    public int getPid() {
+        return -1;
+    }
+
+    @Override
+    public String getCwd() {
+        return null;
+    }
+}

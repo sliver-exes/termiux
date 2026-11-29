@@ -47,6 +47,9 @@ dependencies:
   # plus a small bold-as-bright patch (from PVE Manager).
   xterm:
     path: packages/xterm
+  # Android terminal: Termux's own TerminalView (vendored, see its NOTICE).
+  termux_terminal_view:
+    path: packages/termux_terminal_view
   flutter_secure_storage: 10.0.0
   local_auth: ^3.0.2
   file_picker: ^13.4.1

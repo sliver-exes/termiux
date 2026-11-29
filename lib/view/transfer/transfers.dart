@@ -258,7 +258,7 @@ class TransfersController extends ChangeNotifier {
     if (w == null) return;
     await w.source.cancelDetachedTransfer(r.job);
     // The kill needs a moment before the script writes its status.
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     await _poll(r);
   }
 

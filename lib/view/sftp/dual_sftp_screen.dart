@@ -417,18 +417,23 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              Text('${a.selected.length} selected'),
+              Flexible(child: Text('${a.selected.length} selected')),
               TextButton(
                 key: const Key('clearSelection'),
                 onPressed: () => setState(a.selected.clear),
                 child: const Text('Clear'),
               ),
               const Spacer(),
-              FilledButton.icon(
-                key: const Key('transferToOther'),
-                onPressed: _canTransfer ? () => unawaited(_transfer()) : null,
-                icon: const Icon(Icons.send),
-                label: const Text('Transfer to other pane'),
+              Flexible(
+                child: FilledButton.icon(
+                  key: const Key('transferToOther'),
+                  onPressed: _canTransfer ? () => unawaited(_transfer()) : null,
+                  icon: const Icon(Icons.send),
+                  label: const Text(
+                    'Transfer to other pane',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),

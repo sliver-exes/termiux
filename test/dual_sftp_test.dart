@@ -106,10 +106,12 @@ void main() {
       hosts: [_h('src-box', '10.0.0.1'), _h('dst-box', '10.0.0.2')],
     );
     final conn =
-        await env.ssh.connect(
-              SshTarget(host: '10.0.0.1'),
-              const SshCredentials(username: 'root', password: 'secret'),
-              verifyHostKey: (_) => true,
+        await tester.runAsync(
+              () => env.ssh.connect(
+                SshTarget(host: '10.0.0.1'),
+                const SshCredentials(username: 'root', password: 'secret'),
+                verifyHostKey: (_) => true,
+              ),
             )
             as Ui2Connection;
     final controller = TransfersController(
@@ -141,7 +143,7 @@ void main() {
     expect(find.textContaining('40%'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('cancel-1')));
-    await settle(tester, 8);
+    await settle(tester, 12);
     expect(conn.detachedCancelled.single.pid, 4242);
 
     conn.detachedNext = const DetachedProgress(

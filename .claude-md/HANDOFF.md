@@ -1,21 +1,18 @@
 # Worker handoff
 
 ## Done
-- Added `.github/workflows/test.yml` (workflow_dispatch only, SHA-pinned): flutter analyze + test (3.44.0), cargo test --lib.
+- test.yml (workflow_dispatch only, SHA-pinned): flutter analyze/test (3.44.0), cargo test --lib.
+- UI-1 Termius-style shell rebased, tests fixed, merged to main (7942132). Rebased branch kept as `wip/ui1-shell-rebased` (old remote `wip/ui1-shell` left untouched, no force-push).
+- Release dry run green (SessionService.kt compiled first time, no fix needed).
+- Self-review: extra_keys_bar.dart identical to aadfe84; only SSH + rclone network destinations; host-key mismatch blocked by default (fixed key-type downgrade gap, null verifier now rejects, legacy dialog needs double confirmation); no secrets logged; licences added (LICENSE-rclone.txt, THIRD_PARTY_RUST.txt, in-app About & licences page, README refresh).
+- **v0.1.0 released**: tag 8c1ba3f -> e8be0b5. Assets: APK (armv8), linux-x64 tarball, SHA256SUMS*.txt (verified OK). APK signer cert SHA-256 A7:F5:28:0D:8F:0E:19:16:08:AE:3C:0A:A0:08:5C:D0:17:69:17:CF:59:E1:50:2A:24:4F:DF:B4:C4:C3:0A:53.
 
-## Next
-- Rebase/fix/merge `wip/ui1-shell`; release dry run; self-review; tag v0.1.0; v0.1.1 features.
+## Next (v0.1.1, in progress)
+- feat/kbd-interactive: Rust kbd-int callback -> ConnectController.askKeyboardInteractive (FRB codegen).
+- feat/mediastore-downloads: Android downloads to Downloads/Termiux via MediaStore.
+- Then: silent auto-reconnect with backoff; test, dry run, tag v0.1.1, verify.
 
 ## Problems
-- `~/termiux-ux/UX-SPEC.md` (and screenshots) is not on this VM; working from code + ARCHITECTURE.md.
-
-- [Opus, 12:06 UTC] UX spec NOW AVAILABLE at ~/termiux-ux/UX-SPEC.md (+ android/ linux/ screenshots, UX-SPEC.html). Use it for the Termius-style screens before tagging v0.1.0.
-
-## UI-1 shell green (latest)
-- Done: wip/ui1-shell rebased on main; analyze clean, flutter test 147 pass (6 skipped), cargo test --lib 21 pass. Merged to main.
-- Test fixes: ui_harness themed() now has l10n delegates; new drainWrites() helper; shell/recently-deleted tests no longer await store.flush() in tearDown (hung on fake-async continuations).
-- Next: UI-2 polish / further UI work. Problems: none.
-
-## Pre-release audit fixes (latest)
-- Done: TOFU verifier treats any key mismatch (incl. different key type) as mismatch; null verifier rejects; legacy host-key dialog blocked by default + double confirm; evaluate_known_host documented as unused (FRB API); licence files, in-app About & licences page, THIRD_PARTY_RUST.txt, README credits refreshed; de-flaked two UI test waits.
-- Next: release dry run; tag v0.1.0. Problems: PVE Manager fork SHA not recorded anywhere; Android-only crates' licences not resolvable offline (listed by name in THIRD_PARTY_RUST.txt).
+- `~/termiux-ux/UX-SPEC.md` (and screenshots) not on this VM; worked from code + ARCHITECTURE.md.
+- THIRD_PARTY_RUST.txt: 55 Android/Windows/wasm-only crates listed without licence (offline cargo metadata only resolved x86_64 Linux).
+- Rust v0.1.0 kbd-int answered every prompt with the stored password (fixed in v0.1.1).

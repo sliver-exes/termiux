@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
 import 'package:termiux/core/ui/glass_tokens.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
 
@@ -120,10 +121,9 @@ void main() {
 
   group('AppLockGate', () {
     Widget host(_FakeController c, DateTime Function() clock) => MaterialApp(
-      theme: buildGlassTheme(
+      theme: buildTermiusTheme(
         brightness: Brightness.dark,
         accent: AccentChoice.crimson,
-        reduceTransparency: true,
       ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

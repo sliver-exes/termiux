@@ -8,3 +8,10 @@
 
 ## Problems
 - `~/termiux-ux/UX-SPEC.md` (and screenshots) is not on this VM; working from code + ARCHITECTURE.md.
+
+- [Opus, 12:06 UTC] UX spec NOW AVAILABLE at ~/termiux-ux/UX-SPEC.md (+ android/ linux/ screenshots, UX-SPEC.html). Use it for the Termius-style screens before tagging v0.1.0.
+
+## UI-1 shell green (latest)
+- Done: wip/ui1-shell rebased on main; analyze clean, flutter test 147 pass (6 skipped), cargo test --lib 21 pass. Merged to main.
+- Test fixes: ui_harness themed() now has l10n delegates; new drainWrites() helper; shell/recently-deleted tests no longer await store.flush() in tearDown (hung on fake-async continuations).
+- Next: UI-2 polish / further UI work. Problems: none.

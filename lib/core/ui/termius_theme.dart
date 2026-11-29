@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+
+import 'package:termiux/core/ui/glass_tokens.dart';
+
+/// Design tokens: spacing, radii and sizes of the Termius-style shell (dp).
+class Tx {
+  const Tx._();
+
+  // Palette (UX-SPEC section 6).
+  static const darkGrey1 = Color(0xff141729);
+  static const darkGrey2 = Color(0xff1d2033);
+  static const darkGrey3 = Color(0xff282b3d);
+  static const darkGrey4 = Color(0xff32364a);
+  static const darkGrey6 = Color(0xff5a5e73);
+  static const darkGrey7 = Color(0xff8d91a5);
+  static const lightGrey1 = Color(0xff798c94);
+  static const lightGrey3 = Color(0xffa4b3ba);
+  static const lightGrey4 = Color(0xffd5dde0);
+  static const lightGrey5 = Color(0xffe6ebed);
+  static const lightGrey6 = Color(0xffedf1f2);
+  static const lightGrey7 = Color(0xfff7f9fa);
+  static const blue = Color(0xff2091f6);
+  static const blueLight = Color(0xff58adf8);
+  static const fabLight = Color(0xffc1dff9);
+  static const tileBlue = Color(0xff004878);
+  static const green = Color(0xff21b568);
+  static const red = Color(0xfff25e61);
+
+  // Radii.
+  static const radiusSmall = 8.0;
+  static const radiusMedium = 10.0;
+  static const radiusTile = 15.0;
+  static const radiusCard = 20.0;
+  static const radiusSheet = 28.0;
+  static const radiusPill = 1000.0;
+
+  // Spacing.
+  static const gutter = 16.0;
+  static const rowHeight = 60.0;
+  static const sidebarWidth = 220.0;
+
+  /// Width from which the shell switches from bottom navigation to a sidebar.
+  static const sidebarBreakpoint = 900.0;
+}
+
+/// Colours that Material's [ColorScheme] has no slot for. Read with
+/// `context.tx`.
+@immutable
+class TxColors extends ThemeExtension<TxColors> {
+  const TxColors({
+    required this.bg,
+    required this.card,
+    required this.chip,
+    required this.text,
+    required this.muted,
+    required this.hint,
+    required this.border,
+    required this.tile,
+    required this.tileFg,
+    required this.fab,
+    required this.fabFg,
+    required this.accent,
+    required this.success,
+    required this.danger,
+  });
+
+  final Color bg;
+  final Color card;
+  final Color chip;
+  final Color text;
+  final Color muted;
+  final Color hint;
+  final Color border;
+  final Color tile;
+  final Color tileFg;
+  final Color fab;
+  final Color fabFg;
+  final Color accent;
+  final Color success;
+  final Color danger;
+
+  static TxColors light(Color accent) => TxColors(
+    bg: Tx.lightGrey6,
+    card: Colors.white,
+    chip: Tx.lightGrey5,
+    text: Tx.darkGrey1,
+    muted: Tx.lightGrey1,
+    hint: Tx.lightGrey3,
+    border: Tx.lightGrey4,
+    tile: Tx.tileBlue,
+    tileFg: Colors.white,
+    fab: Tx.fabLight,
+    fabFg: Colors.black,
+    accent: accent,
+    success: Tx.green,
+    danger: Tx.red,
+  );
+
+  static TxColors dark(Color accent) => TxColors(
+    bg: Tx.darkGrey1,
+    card: Tx.darkGrey2,
+    chip: Tx.darkGrey3,
+    text: const Color(0xfff4f6fa),
+    muted: Tx.darkGrey7,
+    hint: Tx.darkGrey6,
+    border: Tx.darkGrey3,
+    tile: const Color(0xff0a5a94),
+    tileFg: Colors.white,
+    fab: const Color(0xff2a4e75),
+    fabFg: Colors.white,
+    accent: accent,
+    success: Tx.green,
+    danger: Tx.red,
+  );
+
+  @override
+  TxColors copyWith({Color? accent}) => TxColors(
+    bg: bg,
+    card: card,
+    chip: chip,
+    text: text,
+    muted: muted,
+    hint: hint,
+    border: border,
+    tile: tile,
+    tileFg: tileFg,
+    fab: fab,
+    fabFg: fabFg,
+    accent: accent ?? this.accent,
+    success: success,
+    danger: danger,
+  );
+
+  @override
+  TxColors lerp(ThemeExtension<TxColors>? other, double t) {
+    if (other is! TxColors) {
+      return this;
+    }
+    Color l(Color a, Color b) => Color.lerp(a, b, t) ?? a;
+    return TxColors(
+      bg: l(bg, other.bg),
+      card: l(card, other.card),
+      chip: l(chip, other.chip),
+      text: l(text, other.text),
+      muted: l(muted, other.muted),
+      hint: l(hint, other.hint),
+      border: l(border, other.border),
+      tile: l(tile, other.tile),
+      tileFg: l(tileFg, other.tileFg),
+      fab: l(fab, other.fab),
+      fabFg: l(fabFg, other.fabFg),
+      accent: l(accent, other.accent),
+      success: l(success, other.success),
+      danger: l(danger, other.danger),
+    );
+  }
+}
+
+extension TxContext on BuildContext {
+  /// Termius-style colours; plain `MaterialApp`s (tests) fall back to light.
+  TxColors get tx {
+    final theme = Theme.of(this);
+    return theme.extension<TxColors>() ??
+        (theme.brightness == Brightness.dark
+            ? TxColors.dark(Tx.blue)
+            : TxColors.light(Tx.blue));
+  }
+}
+
+/// The app theme: Material 3 with the Termius-like tokens, light and dark.
+ThemeData buildTermiusTheme({
+  required Brightness brightness,
+  AccentChoice accent = AccentChoice.blue,
+  ColorScheme? dynamicScheme,
+}) {
+  final dark = brightness == Brightness.dark;
+  final accentColor = accent == AccentChoice.dynamic && dynamicScheme != null
+      ? dynamicScheme.primary
+      : accent.color;
+  final c = dark ? TxColors.dark(accentColor) : TxColors.light(accentColor);
+  final scheme =
+      ColorScheme.fromSeed(seedColor: accentColor, brightness: brightness)
+          .copyWith(
+            primary: accentColor,
+            onPrimary: Colors.white,
+            primaryContainer: c.fab,
+            onPrimaryContainer: c.fabFg,
+            secondaryContainer: c.fab,
+            onSecondaryContainer: c.fabFg,
+            surface: c.bg,
+            onSurface: c.text,
+            onSurfaceVariant: c.muted,
+            surfaceContainerLowest: c.chip,
+            surfaceContainerLow: c.card,
+            surfaceContainer: c.card,
+            surfaceContainerHigh: c.card,
+            surfaceContainerHighest: c.chip,
+            outline: c.hint,
+            outlineVariant: c.border,
+            error: c.danger,
+          );
+  const font = 'Inter';
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    fontFamily: font,
+  );
+  final text = base.textTheme.apply(
+    bodyColor: c.text,
+    displayColor: c.text,
+    fontFamily: font,
+  );
+  return base.copyWith(
+    scaffoldBackgroundColor: c.bg,
+    canvasColor: c.bg,
+    extensions: [c, GlassTokens(
+      brightness: brightness,
+      accent: accentColor,
+      reduceTransparency: true,
+    )],
+    textTheme: text,
+    appBarTheme: AppBarTheme(
+      backgroundColor: c.bg,
+      foregroundColor: c.text,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      toolbarHeight: 56,
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: c.text,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: c.card,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tx.radiusCard),
+      ),
+    ),
+    dividerTheme: DividerThemeData(color: c.border, space: 1, thickness: 1),
+    listTileTheme: ListTileThemeData(
+      iconColor: c.muted,
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        color: c.text,
+      ),
+      subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 14, color: c.muted),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: false,
+      labelStyle: TextStyle(color: c.muted),
+      floatingLabelStyle: TextStyle(color: accentColor),
+      hintStyle: TextStyle(color: c.hint),
+      enabledBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: c.border, width: 1.5),
+      ),
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: accentColor, width: 2),
+      ),
+      errorBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: c.danger, width: 1.5),
+      ),
+      focusedErrorBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: c.danger, width: 2),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accentColor,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(64, 48),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(
+          fontFamily: font,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: c.text,
+        minimumSize: const Size(64, 48),
+        side: BorderSide(color: c.border),
+        shape: const StadiumBorder(),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: accentColor,
+        textStyle: const TextStyle(
+          fontFamily: font,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: c.fab,
+      foregroundColor: c.fabFg,
+      elevation: 3,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tx.radiusTile),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 80,
+      backgroundColor: c.card,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: c.fab,
+      indicatorShape: const StadiumBorder(),
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(fontFamily: font, fontSize: 12, fontWeight: FontWeight.w600, color: c.text),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? c.fabFg : c.muted,
+        ),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: c.card,
+      indicatorColor: c.fab,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: c.card,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: c.hint,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Tx.radiusSheet),
+        ),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tx.radiusSheet),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: c.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tx.radiusCard),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Tx.darkGrey3,
+      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: font),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: c.chip,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(color: c.text, fontFamily: font),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? accentColor : c.hint,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? accentColor : null,
+      ),
+      checkColor: const WidgetStatePropertyAll(Colors.white),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: c.fab,
+        selectedForegroundColor: c.fabFg,
+      ),
+    ),
+  );
+}

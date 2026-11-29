@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+
+import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/view/vault/choosers.dart';
+import 'package:termiux/view/vault/page_frame.dart';
+
+/// Create or edit a group (alias and parent group).
+class GroupEditor extends StatefulWidget {
+  const GroupEditor({super.key, this.group, this.parentId});
+
+  final HostGroup? group;
+  final String? parentId;
+
+  @override
+  State<GroupEditor> createState() => _GroupEditorState();
+}
+
+class _GroupEditorState extends State<GroupEditor> {
+  final _services = Services.instance;
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.group?.name);
+  late String? _parentId = widget.group?.parentId ?? widget.parentId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) {
+      return;
+    }
+    await _services.groups.save(
+      HostGroup(
+        id: widget.group?.id ?? '',
+        name: _name.text.trim(),
+        parentId: _parentId,
+      ),
+    );
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parent = _parentId == null
+        ? null
+        : _services.groups.get(_parentId!)?.name;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.group == null ? 'New group' : 'Edit group'),
+        actions: [
+          IconButton(
+            key: const Key('saveGroup'),
+            tooltip: 'Save',
+            icon: const Icon(Icons.check_rounded),
+            onPressed: _save,
+          ),
+        ],
+      ),
+      body: PageFrame(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              TxFormCard(
+                children: [
+                  TextFormField(
+                    key: const Key('groupName'),
+                    controller: _name,
+                    autofocus: widget.group == null,
+                    decoration: const InputDecoration(labelText: 'Alias'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+                  TxChooserRow(
+                    icon: Icons.folder_outlined,
+                    label: 'Parent group',
+                    value: parent,
+                    onTap: () async {
+                      final c = await chooseGroup(
+                        context,
+                        current: _parentId,
+                        exclude: widget.group?.id,
+                      );
+                      if (c != null) {
+                        setState(() => _parentId = c.clear ? null : c.id);
+                      }
+                    },
+                    onClear: () => setState(() => _parentId = null),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

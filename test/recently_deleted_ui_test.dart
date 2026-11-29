@@ -8,11 +8,12 @@ import 'package:termiux/view/settings/backup_settings_section.dart';
 import 'package:termiux/view/settings/recently_deleted_screen.dart';
 
 import 'support/sync_device.dart';
+import 'support/ui_harness.dart';
 
 void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('termiux_trash_ui_'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => tmp.delete(recursive: true));
 
   Future<SyncDevice> boot(WidgetTester tester) async {
     late SyncDevice d;
@@ -62,6 +63,9 @@ void main() {
     }
     expect(d.store.get('h2')!.data, isEmpty);
     expect(find.byKey(const Key('trashEmpty')), findsOneWidget);
+    // Writes started by taps continue in fake-async; finish them before the
+    // directory is deleted.
+    await drainWrites(tester, d.store);
   });
 
   testWidgets('Backups section says Cloud sync off in local-only mode', (

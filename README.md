@@ -24,9 +24,10 @@ repo next to the code, as noted.
 | [xterm.dart](https://github.com/leynier/xterm.dart) (fork of TerminalStudio/xterm.dart by xuty) | xuty, leynier | MIT (`packages/xterm/LICENSE`) | 4.0.0 @ 9bfa02d | Vendored in `packages/xterm`. Patch carried over from PVE Manager: opt-in `boldAsBright` (`NOTICE.md` lists the files). Example app removed. |
 | [russh](https://github.com/Eugeny/russh) | Eugeny and contributors | Apache-2.0 | to be pinned in `rust/` | Planned SSH/SFTP engine (via flutter_rust_bridge, Rust core, not in P0). |
 | [rclone](https://github.com/rclone/rclone) | Nick Craig-Wood and contributors | MIT | v1.76.0 (`rclone-v1.76.0` release asset `librclone.so`) | Run as an external binary for sync; unmodified. |
-| [Simple Icons](https://simpleicons.org) | Simple Icons contributors | CC0-1.0 | to come | Planned OS/brand icons for hosts. |
+| [Simple Icons](https://simpleicons.org) | Simple Icons contributors | CC0-1.0 (`assets/os/LICENSE-simple-icons.txt`) | simple_icons 16.23.0 font | OS logos for host tiles: 24 glyph outlines (ubuntu, debian, fedora, archlinux, ...) converted unchanged to SVG in `assets/os/`, drawn with flutter_svg. |
 | [dartssh2](https://github.com/TerminalStudio/dartssh2) | TerminalStudio | MIT | not used | Considered and dropped when SSH moved to the Rust core; credited because the xterm.dart terminal widget comes from the same project family. |
 | Ubuntu Mono | Canonical / Dalton Maag | Ubuntu Font Licence 1.0 | google/fonts `main` | Bundled, unmodified (`assets/fonts/LICENSE-UbuntuMono-UFL.txt`). |
+| Inter | Rasmus Andersson | SIL OFL 1.1 (`assets/fonts/Inter-LICENSE.txt`) | 4.1 | Bundled, unmodified: app UI font. |
 | JetBrains Mono | JetBrains | SIL OFL 1.1 | 2.304 | Bundled, unmodified. |
 | Fira Code | Nikita Prokopov (tonsky), Mozilla | SIL OFL 1.1 | 6.2 | Bundled, unmodified. |
 | Source Code Pro | Adobe | SIL OFL 1.1 | 2.042R-u | Bundled, unmodified. |

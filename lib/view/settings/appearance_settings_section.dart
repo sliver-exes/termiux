@@ -8,6 +8,7 @@ import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 
 String accentLabel(AppLocalizations l10n, AccentChoice a) => switch (a) {
+  AccentChoice.blue => 'Blue',
   AccentChoice.crimson => l10n.accentCrimson,
   AccentChoice.cyan => l10n.accentCyan,
   AccentChoice.purple => l10n.accentPurple,

@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/theme/platform_dynamic_color.dart';
-import 'package:termiux/core/ui/glass_tokens.dart';
+import 'package:termiux/app/app_gate.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
-import 'package:termiux/view/home/home_screen.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
 
 /// App root. Structure follows PVE Manager's app widget (MIT, Canary233):
@@ -59,10 +59,9 @@ class _TermiuxAppState extends State<TermiuxApp> {
   Widget build(BuildContext context) {
     final prefs = AppPreferences.instance;
     ThemeData themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
-        buildGlassTheme(
+        buildTermiusTheme(
           brightness: brightness,
           accent: prefs.accent,
-          reduceTransparency: prefs.reduceTransparency,
           dynamicScheme: dynamicScheme,
         );
 
@@ -89,7 +88,7 @@ class _TermiuxAppState extends State<TermiuxApp> {
       },
       theme: themeFor(Brightness.light, _lightDynamic),
       darkTheme: themeFor(Brightness.dark, _darkDynamic),
-      home: const HomeScreen(),
+      home: const AppGate(),
     );
   }
 }

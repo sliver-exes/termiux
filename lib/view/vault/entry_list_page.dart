@@ -1,0 +1,429 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
+
+/// One row of an [EntryListPage].
+class ListEntry {
+  const ListEntry({
+    required this.id,
+    required this.title,
+    required this.leading,
+    this.subtitle,
+    this.section,
+    this.searchText = '',
+    this.updatedAt = 0,
+    this.trailing,
+    this.onOpen,
+    this.onEdit,
+    this.delete,
+    this.data,
+  });
+
+  final String id;
+  final String title;
+  final String? subtitle;
+  final Widget leading;
+
+  /// Rows are grouped under a header per distinct section, in first-seen order.
+  final String? section;
+
+  /// Extra text matched by the search box (title is always matched).
+  final String searchText;
+  final int updatedAt;
+  final Widget? trailing;
+
+  /// Tap (outside selection mode).
+  final void Function(BuildContext context)? onOpen;
+
+  /// The "Edit" action of the selection bar.
+  final void Function(BuildContext context)? onEdit;
+
+  /// Moves the record to Recently deleted. Null rows cannot be deleted.
+  final Future<void> Function()? delete;
+
+  /// Anything the page owner wants back in [EntryListPage.moreActions].
+  final Object? data;
+}
+
+class MenuAction {
+  const MenuAction(this.label, this.onTap, {this.icon});
+
+  final String label;
+  final IconData? icon;
+  final void Function(BuildContext context, List<ListEntry> selected) onTap;
+}
+
+enum EntrySort {
+  az('A-z'),
+  za('Z-a'),
+  newest('Newest to oldest'),
+  oldest('Oldest to newest');
+
+  const EntrySort(this.label);
+  final String label;
+}
+
+/// The one list pattern of the app: search that morphs the app bar, sort
+/// popup, FAB with a bottom sheet, long-press multi-select with a contextual
+/// bar, empty state. Delete moves to Recently deleted.
+class EntryListPage extends StatefulWidget {
+  const EntryListPage({
+    super.key,
+    required this.title,
+    required this.entries,
+    required this.changes,
+    required this.empty,
+    this.fabItems,
+    this.onAdd,
+    this.moreActions,
+    this.searchHint = 'Search',
+    this.deleteNoun = 'item',
+    this.showBack = true,
+  });
+
+  final String title;
+
+  /// Current rows. Called again after every event of [changes].
+  final List<ListEntry> Function() entries;
+  final List<Stream<Object?>> changes;
+  final Widget Function(BuildContext context) empty;
+  final List<SheetItem> Function(BuildContext context)? fabItems;
+
+  /// Single create action: the FAB runs it directly instead of opening a sheet.
+  final void Function(BuildContext context)? onAdd;
+  final List<MenuAction> Function(List<ListEntry> selected)? moreActions;
+  final String searchHint;
+  final String deleteNoun;
+  final bool showBack;
+
+  @override
+  State<EntryListPage> createState() => _EntryListPageState();
+}
+
+class _EntryListPageState extends State<EntryListPage> {
+  final _search = TextEditingController();
+  final _subs = <StreamSubscription<Object?>>[];
+  late List<ListEntry> _entries = widget.entries();
+  var _searching = false;
+  var _sort = EntrySort.az;
+  final _selected = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final s in widget.changes) {
+      _subs.add(
+        s.listen((_) {
+          if (mounted) {
+            setState(() {
+              _entries = widget.entries();
+              _selected.removeWhere((id) => !_entries.any((e) => e.id == id));
+            });
+          }
+        }),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      unawaited(s.cancel());
+    }
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool get _selecting => _selected.isNotEmpty;
+
+  List<ListEntry> get _visible {
+    final q = _search.text.trim().toLowerCase();
+    final list = [
+      for (final e in _entries)
+        if (q.isEmpty ||
+            e.title.toLowerCase().contains(q) ||
+            e.searchText.toLowerCase().contains(q))
+          e,
+    ];
+    int byTitle(ListEntry a, ListEntry b) =>
+        a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    switch (_sort) {
+      case EntrySort.az:
+        list.sort(byTitle);
+      case EntrySort.za:
+        list.sort((a, b) => byTitle(b, a));
+      case EntrySort.newest:
+        list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      case EntrySort.oldest:
+        list.sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    }
+    return list;
+  }
+
+  void _toggle(ListEntry e) => setState(() {
+    if (!_selected.add(e.id)) {
+      _selected.remove(e.id);
+    }
+  });
+
+  Future<void> _deleteSelected() async {
+    final chosen = [
+      for (final e in _entries)
+        if (_selected.contains(e.id) && e.delete != null) e,
+    ];
+    if (chosen.isEmpty) {
+      return;
+    }
+    final n = chosen.length;
+    final noun = n == 1 ? widget.deleteNoun : '${widget.deleteNoun}s';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove $n $noun?'),
+        content: const Text(
+          'They go to Recently deleted, where you can restore them for 90 days.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('confirmDelete'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) {
+      return;
+    }
+    for (final e in chosen) {
+      await e.delete!();
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(_selected.clear);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Moved $n $noun to Recently deleted')),
+    );
+  }
+
+  PreferredSizeWidget _appBar(BuildContext context) {
+    if (_selecting) {
+      final chosen = [
+        for (final e in _entries)
+          if (_selected.contains(e.id)) e,
+      ];
+      final more = widget.moreActions?.call(chosen) ?? const <MenuAction>[];
+      return AppBar(
+        key: const Key('selectionBar'),
+        leading: IconButton(
+          tooltip: 'Clear selection',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => setState(_selected.clear),
+        ),
+        title: Text('${_selected.length} selected'),
+        actions: [
+          if (chosen.length == 1 && chosen.first.onEdit != null)
+            IconButton(
+              key: const Key('selectionEdit'),
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => chosen.first.onEdit!(context),
+            ),
+          IconButton(
+            key: const Key('selectionDelete'),
+            tooltip: 'Remove',
+            icon: const Icon(Icons.delete_outline_rounded),
+            onPressed: _deleteSelected,
+          ),
+          PopupMenuButton<int>(
+            key: const Key('selectionMore'),
+            tooltip: 'More',
+            onSelected: (i) {
+              if (i < 0) {
+                setState(() => _selected.addAll(_visible.map((e) => e.id)));
+              } else {
+                more[i].onTap(context, chosen);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: -1, child: Text('Select all')),
+              for (var i = 0; i < more.length; i++)
+                PopupMenuItem(value: i, child: Text(more[i].label)),
+            ],
+          ),
+        ],
+      );
+    }
+    if (_searching) {
+      final tx = context.tx;
+      return AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 12,
+        title: TextField(
+          key: const Key('listSearch'),
+          controller: _search,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: widget.searchHint,
+            filled: true,
+            fillColor: tx.chip,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Tx.radiusPill),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Tx.radiusPill),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Tx.radiusPill),
+              borderSide: BorderSide.none,
+            ),
+            prefixIcon: IconButton(
+              icon: const Icon(Icons.close_rounded),
+              tooltip: 'Close search',
+              onPressed: () => setState(() {
+                _searching = false;
+                _search.clear();
+              }),
+            ),
+          ),
+        ),
+      );
+    }
+    final tx = context.tx;
+    return AppBar(
+      automaticallyImplyLeading: widget.showBack,
+      title: Text(widget.title),
+      actions: [
+        IconButton(
+          key: const Key('searchButton'),
+          tooltip: 'Search',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: () => setState(() => _searching = true),
+        ),
+        PopupMenuButton<EntrySort>(
+          key: const Key('sortButton'),
+          tooltip: 'Sort',
+          initialValue: _sort,
+          onSelected: (s) => setState(() => _sort = s),
+          itemBuilder: (context) => [
+            for (final s in EntrySort.values)
+              CheckedPopupMenuItem(
+                value: s,
+                checked: s == _sort,
+                child: Text(s.label),
+              ),
+          ],
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: tx.text,
+              borderRadius: BorderRadius.circular(Tx.radiusSmall + 2),
+            ),
+            child: Text(
+              'Az',
+              style: TextStyle(
+                color: tx.bg,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    final fab = widget.fabItems;
+    return Scaffold(
+      appBar: _appBar(context),
+      floatingActionButton: (fab == null && widget.onAdd == null) || _selecting
+          ? null
+          : FloatingActionButton(
+              key: const Key('fab'),
+              tooltip: 'Add',
+              onPressed: () => widget.onAdd != null
+                  ? widget.onAdd!(context)
+                  : showActionSheet(context, fab!(context)),
+              child: const Icon(Icons.add_rounded),
+            ),
+      body: _entries.isEmpty
+          ? widget.empty(context)
+          : visible.isEmpty
+          ? const EmptyState(
+              icon: Icons.search_off_rounded,
+              title: 'No matches',
+              text: 'Nothing matches your search.',
+            )
+          : _list(context, visible),
+    );
+  }
+
+  Widget _list(BuildContext context, List<ListEntry> visible) {
+    final sections = <String?, List<ListEntry>>{};
+    for (final e in visible) {
+      sections.putIfAbsent(e.section, () => []).add(e);
+    }
+    return CustomScrollView(
+      slivers: [
+        for (final s in sections.entries) ...[
+          if (s.key != null)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
+              sliver: SliverToBoxAdapter(child: TxSectionHeader(s.key!)),
+            ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 460,
+                mainAxisExtent: 68,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => _row(context, s.value[i]),
+                childCount: s.value.length,
+              ),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 96)),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, ListEntry e) {
+    return TxTile(
+      key: Key('entry_${e.id}'),
+      leading: e.leading,
+      title: e.title,
+      subtitle: e.subtitle,
+      trailing: e.trailing,
+      selected: _selected.contains(e.id),
+      selecting: _selecting,
+      onTap: () {
+        if (_selecting) {
+          _toggle(e);
+        } else {
+          e.onOpen?.call(context);
+        }
+      },
+      onLongPress: () => _toggle(e),
+    );
+  }
+}

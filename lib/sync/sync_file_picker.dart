@@ -35,8 +35,8 @@ class DefaultSyncFilePicker implements SyncFilePicker {
   @override
   // Deprecated because on Android it often returns a path the app cannot
   // write; the default (app external files) is the reliable choice there.
-  // ignore: deprecated_member_use
   Future<String?> pickBackupFolder() =>
+      // ignore: deprecated_member_use
       FilePicker.getDirectoryPath(dialogTitle: 'Choose backup folder');
 
   @override

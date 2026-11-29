@@ -1,0 +1,48 @@
+import 'dart:async';
+
+import 'package:termiux/data/models/record_model.dart';
+import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/data/store/record_store.dart';
+
+/// Typed access to one record type. Create one per model through
+/// `Repositories` (see `lib/app/services.dart`).
+class RecordRepository<T extends RecordModel> {
+  RecordRepository(this._store, this._type, this._fromRecord);
+
+  final RecordStore _store;
+  final RecordType _type;
+  final T Function(SyncRecord) _fromRecord;
+
+  List<T> list() => [for (final r in _store.query(_type)) _fromRecord(r)];
+
+  T? get(String id) {
+    final r = _store.get(id);
+    return r == null || r.deleted || r.type != _type ? null : _fromRecord(r);
+  }
+
+  /// Saves [model]; an empty id creates a new record. Returns the saved one.
+  Future<T> save(T model) async {
+    final r = await _store.upsert(
+      _type,
+      model.toData(),
+      id: model.id.isEmpty ? null : model.id,
+    );
+    return _fromRecord(r);
+  }
+
+  Future<void> delete(String id) => _store.delete(id);
+
+  /// Emits the current list now and again after every change of this type.
+  Stream<List<T>> watch() {
+    late final StreamController<List<T>> controller;
+    StreamSubscription<RecordChange>? sub;
+    controller = StreamController<List<T>>(
+      onListen: () {
+        controller.add(list());
+        sub = _store.changes(type: _type).listen((_) => controller.add(list()));
+      },
+      onCancel: () => sub?.cancel(),
+    );
+    return controller.stream;
+  }
+}

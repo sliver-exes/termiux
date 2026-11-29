@@ -1,0 +1,230 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:uuid/uuid.dart';
+
+import 'package:termiux/crypto/vault_crypto.dart';
+import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/data/store/secret_store.dart';
+
+/// What changed in the store; [record] is the new state (a tombstone for a
+/// delete). Emitted after the change is durable on disk.
+class RecordChange {
+  const RecordChange(this.record, {this.fromSync = false});
+  final SyncRecord record;
+
+  /// True when the change came from [RecordStore.merge] (a sync), so the sync
+  /// engine does not echo it back.
+  final bool fromSync;
+}
+
+/// All of the user's data in one encrypted local file.
+///
+/// * File: `"TMX1" | VaultCrypto.seal output` (AES-256-GCM), plaintext is UTF-8 JSON `{"v":1,"records":[...]}`.
+/// * Key: 32 random bytes in [SecretStore] (Android Keystore in production).
+/// * Writes are atomic: temp file, flush, rename over the target.
+/// * The whole set is held in memory (small by design: hosts, keys, ...).
+///
+/// Call [open] once before anything else.
+class RecordStore {
+  RecordStore({
+    required this.file,
+    required SecretStore secrets,
+    VaultCrypto? crypto,
+    int Function()? clock,
+    Uuid? uuid,
+  }) : _secrets = secrets,
+       _crypto = crypto ?? DartVaultCrypto(),
+       _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _uuid = uuid ?? const Uuid();
+
+  static const keySecretName = 'termiux.store_key';
+  static const deviceIdSecretName = 'termiux.device_id';
+  static const _magic = <int>[0x54, 0x4d, 0x58, 0x31]; // "TMX1"
+
+  final File file;
+  final SecretStore _secrets;
+  final int Function() _clock;
+  final Uuid _uuid;
+  final VaultCrypto _crypto;
+
+  final Map<String, SyncRecord> _records = <String, SyncRecord>{};
+  final StreamController<RecordChange> _changes =
+      StreamController<RecordChange>.broadcast();
+  late final Uint8List _key;
+  late final String _deviceId;
+  bool _opened = false;
+  Future<void> _writeChain = Future<void>.value();
+
+  /// Stable id of this install (random UUID, created once).
+  String get deviceId => _deviceId;
+
+  Future<void> open() async {
+    if (_opened) {
+      return;
+    }
+    var keyText = await _secrets.read(keySecretName);
+    if (keyText == null) {
+      keyText = base64Encode(_crypto.randomBytes(VaultCrypto.keyLength));
+      await _secrets.write(keySecretName, keyText);
+    }
+    _key = base64Decode(keyText);
+
+    var device = await _secrets.read(deviceIdSecretName);
+    if (device == null) {
+      device = _uuid.v4();
+      await _secrets.write(deviceIdSecretName, device);
+    }
+    _deviceId = device;
+
+    if (file.existsSync()) {
+      final records = await _decrypt(await file.readAsBytes());
+      for (final record in records) {
+        _records[record.id] = record;
+      }
+    }
+    _opened = true;
+  }
+
+  /// Stream of every change made after it was subscribed to, optionally
+  /// filtered to one [type].
+  Stream<RecordChange> changes({RecordType? type}) => type == null
+      ? _changes.stream
+      : _changes.stream.where((c) => c.record.type == type);
+
+  SyncRecord? get(String id) => _records[id];
+
+  /// Live (not deleted) records of [type], oldest first.
+  List<SyncRecord> query(RecordType type, {bool includeDeleted = false}) {
+    final out = _records.values
+        .where((r) => r.type == type && (includeDeleted || !r.deleted))
+        .toList();
+    out.sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    return out;
+  }
+
+  /// Every record including tombstones. This is what a sync pushes.
+  List<SyncRecord> all() => List<SyncRecord>.unmodifiable(_records.values);
+
+  /// Creates or replaces the record [id] (a new UUID when null) and stamps it
+  /// with the current time and this device. Returns the stored record.
+  Future<SyncRecord> upsert(
+    RecordType type,
+    Map<String, Object?> data, {
+    String? id,
+  }) async {
+    _checkOpen();
+    final record = SyncRecord(
+      id: id ?? _uuid.v4(),
+      type: type,
+      updatedAt: _nextStamp(_records[id]),
+      deviceId: _deviceId,
+      data: data,
+    );
+    await _commit(record);
+    return record;
+  }
+
+  /// Soft delete: replaces the record with a tombstone (data cleared).
+  Future<void> delete(String id) async {
+    _checkOpen();
+    final existing = _records[id];
+    if (existing == null || existing.deleted) {
+      return;
+    }
+    await _commit(
+      existing.copyWith(
+        updatedAt: _nextStamp(existing),
+        deviceId: _deviceId,
+        deleted: true,
+        data: const <String, Object?>{},
+      ),
+    );
+  }
+
+  /// Applies records from another device. Last writer wins per record; only
+  /// winners are written. Returns the records that changed locally.
+  Future<List<SyncRecord>> merge(Iterable<SyncRecord> incoming) async {
+    _checkOpen();
+    final applied = <SyncRecord>[];
+    for (final record in incoming) {
+      final local = _records[record.id];
+      if (local == null || record.winsOver(local)) {
+        _records[record.id] = record;
+        applied.add(record);
+      }
+    }
+    if (applied.isNotEmpty) {
+      await _persist();
+      for (final record in applied) {
+        _changes.add(RecordChange(record, fromSync: true));
+      }
+    }
+    return applied;
+  }
+
+  Future<void> close() => _changes.close();
+
+  // Strictly increasing per record, even with a coarse or skewed clock.
+  int _nextStamp(SyncRecord? previous) {
+    final now = _clock();
+    return previous != null && now <= previous.updatedAt
+        ? previous.updatedAt + 1
+        : now;
+  }
+
+  Future<void> _commit(SyncRecord record) async {
+    _records[record.id] = record;
+    await _persist();
+    _changes.add(RecordChange(record));
+  }
+
+  void _checkOpen() {
+    if (!_opened) {
+      throw StateError('RecordStore.open() was not called');
+    }
+  }
+
+  // Serialised so concurrent upserts never interleave file writes.
+  Future<void> _persist() {
+    final next = _writeChain.then((_) => _writeFile());
+    _writeChain = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _writeFile() async {
+    final plain = utf8.encode(
+      jsonEncode({
+        'v': 1,
+        'records': [for (final r in _records.values) r.toJson()],
+      }),
+    );
+    final sealed = await _crypto.seal(_key, Uint8List.fromList(plain));
+    final bytes = Uint8List.fromList([..._magic, ...sealed]);
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    final raf = await tmp.open(mode: FileMode.write);
+    try {
+      await raf.writeFrom(bytes);
+      await raf.flush();
+    } finally {
+      await raf.close();
+    }
+    await tmp.rename(file.path);
+  }
+
+  Future<List<SyncRecord>> _decrypt(Uint8List bytes) async {
+    if (bytes.length < _magic.length + 12 + 16 ||
+        !_magic.indexed.every((e) => bytes[e.$1] == e.$2)) {
+      throw const FormatException('Not a Termiux store file');
+    }
+    final plain = await _crypto.open(_key, bytes.sublist(_magic.length));
+    final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
+    return [
+      for (final r in json['records']! as List)
+        SyncRecord.fromJson(Map<String, Object?>.from(r as Map)),
+    ];
+  }
+}

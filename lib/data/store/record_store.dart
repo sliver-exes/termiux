@@ -127,7 +127,9 @@ class RecordStore {
     return record;
   }
 
-  /// Soft delete: replaces the record with a tombstone (data cleared).
+  /// Soft delete: replaces the record with a tombstone. The tombstone keeps
+  /// the record's data (Recently Deleted can restore it) until it is purged
+  /// forever or garbage-collected after 90 days.
   Future<void> delete(String id) async {
     _checkOpen();
     final existing = _records[id];
@@ -139,6 +141,61 @@ class RecordStore {
         updatedAt: _nextStamp(existing),
         deviceId: _deviceId,
         deleted: true,
+      ),
+    );
+  }
+
+  /// Tombstones that still hold their data, newest deletion first.
+  List<SyncRecord> trash() =>
+      _records.values.where((r) => r.deleted && r.data.isNotEmpty).toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+  /// Brings a trashed record back as a new version, newer than the tombstone
+  /// (so it wins everywhere). Null when there is nothing to restore.
+  Future<SyncRecord?> restore(String id) async {
+    _checkOpen();
+    final t = _records[id];
+    if (t == null || !t.deleted || t.data.isEmpty) {
+      return null;
+    }
+    final record = t.copyWith(
+      updatedAt: _nextStamp(t),
+      deviceId: _deviceId,
+      deleted: false,
+    );
+    await _commit(record);
+    return record;
+  }
+
+  /// Re-writes the live record [id] as a new version stamped after [above]
+  /// (a tombstone this device chose not to accept), so it wins everywhere.
+  Future<SyncRecord?> reassert(String id, {required int above}) async {
+    _checkOpen();
+    final r = _records[id];
+    if (r == null || r.deleted) {
+      return null;
+    }
+    final stamp = _nextStamp(r);
+    final record = r.copyWith(
+      updatedAt: stamp > above ? stamp : above + 1,
+      deviceId: _deviceId,
+    );
+    await _commit(record);
+    return record;
+  }
+
+  /// Delete forever: clears the tombstone's data, as a new version that
+  /// syncs like any change (a purged tombstone).
+  Future<void> purgeForever(String id) async {
+    _checkOpen();
+    final t = _records[id];
+    if (t == null || !t.deleted || t.data.isEmpty) {
+      return;
+    }
+    await _commit(
+      t.copyWith(
+        updatedAt: _nextStamp(t),
+        deviceId: _deviceId,
         data: const <String, Object?>{},
       ),
     );

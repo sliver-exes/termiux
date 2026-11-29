@@ -11,6 +11,8 @@ import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
+import 'package:termiux/crypto/rust_vault_crypto.dart';
+import 'package:termiux/ssh/rust_ssh_connector.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_scheduler.dart';
@@ -74,10 +76,13 @@ class Services {
 
   /// Builds and opens everything. Call once from `main` before `runApp`.
   static Future<Services> init() async {
+    await initRustCore();
+    final crypto = RustVaultCrypto();
     final dir = await getApplicationSupportDirectory();
     final store = RecordStore(
       file: File(p.join(dir.path, 'termiux.store')),
       secrets: SecureStorageSecretStore(),
+      crypto: crypto,
     );
     await store.open();
     final rclone = RcloneRunner(configPath: p.join(dir.path, 'rclone.conf'));
@@ -89,6 +94,7 @@ class Services {
         secrets: SecureStorageSecretStore(),
       ),
       stagingDir: Directory(p.join(dir.path, 'sync-staging')),
+      crypto: crypto,
     );
     await sync.init();
     final backup = BackupService(
@@ -99,6 +105,7 @@ class Services {
       ),
       secrets: SecureStorageSecretStore(),
       tempDir: Directory(p.join(dir.path, 'backup-staging')),
+      crypto: crypto,
     );
     await backup.init();
     final scheduler = SyncScheduler(engine: sync, store: store, backup: backup)
@@ -109,7 +116,7 @@ class Services {
       sync: sync,
       backup: backup,
       syncScheduler: scheduler,
-      // ssh: replaced by the Rust core's connector when it lands.
+      ssh: const RustSshConnector(),
     );
   }
 

@@ -4,11 +4,9 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 /// Authenticated encryption and key derivation for the vault (the local
-/// record store and, later, the synced copy). Abstract so the Rust core can
-/// provide the implementation; [DartVaultCrypto] is the working default and
-/// the reference for the format.
-///
-/// Sealed format, shared by all implementations:
+/// record store and the synced copy). The app default is `RustVaultCrypto`
+/// (sealed format v2, Argon2id; see ARCHITECTURE.md). [DartVaultCrypto] is
+/// the test fake and reads/writes the old v1 format:
 /// `nonce(12) | ciphertext | tag(16)`, AES-256-GCM.
 abstract interface class VaultCrypto {
   static const keyLength = 32;
@@ -25,7 +23,7 @@ abstract interface class VaultCrypto {
   Future<Uint8List> open(Uint8List key, Uint8List sealed, {Uint8List? aad});
 
   /// Derives a 32-byte key from a passphrase (sync passphrase). The Rust core
-  /// uses Argon2id; the Dart default uses PBKDF2-HMAC-SHA256, so the two are
+  /// uses Argon2id; the Dart fake uses PBKDF2-HMAC-SHA256, so the two are
   /// NOT interchangeable: record which [kdf] produced a key next to the salt.
   Future<Uint8List> deriveKey(String passphrase, Uint8List salt);
 

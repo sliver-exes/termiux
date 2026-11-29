@@ -25,11 +25,14 @@ lib/
                              PortForward, KnownHost, AppSetting
     store/                   RecordStore (encrypted file), RecordRepository<T>, SecretStore
     repositories/            app_settings_repository.dart: SharedPreferences, device-local look settings
-  crypto/vault_crypto.dart   VaultCrypto interface + DartVaultCrypto default
-  ssh/                       SshConnector / SshConnection interfaces, CredentialResolver, TOFU verifier
-  sftp/sftp_client.dart      SftpClient interface
+  crypto/                    VaultCrypto interface, RustVaultCrypto (default), DartVaultCrypto (test fake)
+  ssh/                       SshConnector / SshConnection interfaces, RustSshConnector, SshRemoteOps,
+                             key_tools, CredentialResolver, TOFU verifier
+  sftp/                      SftpClient interface, RustSftpClient
+  src/rust/                  generated flutter_rust_bridge bindings (committed)
   terminal/
     terminal_session.dart    TerminalSession interface
+    rust_terminal_session.dart  TerminalSession over the Rust SSH shell
     extra_keys_bar.dart      THE two-row bar, byte-identical to PVE Manager (never edit)
     terminal_screen.dart     xterm view + bar over any TerminalSession
   rclone/rclone_runner.dart  RcloneRunner: exec rclone with --config
@@ -39,34 +42,106 @@ lib/
 packages/xterm/              vendored xterm.dart + boldAsBright patch
 assets/fonts/                terminal fonts + FONTS.md
 android/  linux/             platform runners
+rust/  rust_builder/       Rust core and its cargokit build plugin
 ```
 
-## Rust core boundary (decided after P0 started)
+## Rust core (`rust/`, flutter_rust_bridge v2)
 
-SSH, SFTP and vault crypto are NOT implemented in Dart. A Rust core
-(russh via flutter_rust_bridge, to live under `rust/`) will implement:
+SSH, SFTP, key handling, OS detection, vault crypto and the server-to-server
+transfer engine are Rust (crate `rust_lib_termiux`). Layout is the standard
+`flutter_rust_bridge_codegen integrate` one:
 
-| Dart interface | File | Fake for tests |
+```
+rust/                    crate: src/api/*.rs (FRB input), tests/integration.rs, tests/docker/
+rust_builder/            cargokit plugin: `flutter build apk|linux` compiles the crate
+flutter_rust_bridge.yaml codegen config (rust_input crate::api -> lib/src/rust)
+lib/src/rust/            GENERATED Dart bindings, committed (do not edit)
+```
+
+Regenerate after changing `rust/src/api/*.rs` (on a Linux box with Flutter and
+Rust; never on the Mac): `flutter_rust_bridge_codegen generate`, then commit
+`lib/src/rust/` and `rust/src/frb_generated.rs`.
+
+Crates: `russh` 0.65 with the `ring` backend (no aws-lc-rs), `russh-sftp` 4,
+`ssh-key` 0.7 (same version russh uses), `argon2`, `chacha20poly1305`.
+Rust internals: `rust/src/api/` is one file per area (`ssh`, `sftp`, `keys`,
+`vault`, `os_detect`, `transfer`, `common`, `error`). Each FRB-visible item has
+a plain-closure twin marked `#[frb(ignore)]` (`open_shell_cb`, `read_cb`,
+`transfer_core`, ...) that the integration tests call without Dart.
+
+| Dart interface | Rust-backed class | Fake for tests |
 |---|---|---|
-| `SshConnector` / `SshConnection` | `lib/ssh/ssh_connector.dart` | `FakeSshConnector` |
-| `SftpClient` | `lib/sftp/sftp_client.dart` | `InMemorySftpClient` |
-| `TerminalSession` | `lib/terminal/terminal_session.dart` | `FakeTerminalSession` |
-| `VaultCrypto` | `lib/crypto/vault_crypto.dart` | (use `DartVaultCrypto` with few PBKDF2 iterations) |
+| `SshConnector` / `SshConnection` | `lib/ssh/rust_ssh_connector.dart` (`RustSshConnector`, `RustSshConnection`) | `FakeSshConnector` |
+| `SshRemoteOps` (exec, OS detect, forwards, server-to-server copy) | `RustSshConnection` (cast the connection) | none |
+| `SftpClient` | `lib/sftp/rust_sftp_client.dart` (`RustSftpClient`, plus chmod, symlink, recursive delete, progress transfers) | `InMemorySftpClient` |
+| `TerminalSession` | `lib/terminal/rust_terminal_session.dart` | `FakeTerminalSession` |
+| `VaultCrypto` | `lib/crypto/rust_vault_crypto.dart` | `DartVaultCrypto` (test fake only) |
+| key generate / import | `lib/ssh/key_tools.dart` (`KeyTools`) | none |
 
-Rules for the Rust agent: implement the interface, then pass the instance to
-`Services(ssh: ...)` in `Services.init()` (currently `UnavailableSshConnector`,
-so connecting shows "The SSH core is not part of this build yet"). Keep the
-Dart interfaces stable; extend by adding methods with defaults only if needed.
-`DartVaultCrypto` is the reference for the sealed format
-(`nonce(12) | ciphertext | tag(16)`, AES-256-GCM); a Rust `VaultCrypto` must
-read and write the same bytes, because existing store files stay readable.
-`deriveKey` differs (PBKDF2 in Dart, Argon2id planned in Rust): store
-`VaultCrypto.kdf` next to the salt.
+`Services.init()` calls `initRustCore()` (loads the library), then passes
+`RustSshConnector` and one `RustVaultCrypto` to the store, the sync engine and
+the backup service. `SshTarget.jumps` adds jump hosts (each hop is verified by
+the same `verifyHostKey` callback). Rust errors arrive as `TxError` and are
+mapped to `SshException` subclasses by `mapTxError`.
 
-The terminal screen takes a `TerminalSessionOpener` (`(cols, rows) =>
-Future<TerminalSession>`), not an SSH type. `view/hosts/open_host_terminal.dart`
-builds the opener for a host: credentials, password prompt, TOFU host-key
-dialogs, connect, `openShell`.
+Host keys: the Rust side calls back into Dart for every hop with
+`HostKeyInfo{host, port, keyType, fingerprint (SHA256:..)}`; `TofuHostKeyVerifier`
+decides. `evaluate_known_host` (Rust) is the same Unknown / Match / Mismatch
+table for UI code.
+
+### Vault format v2 (`rust/src/api/vault.rs`)
+
+* KDF: Argon2id v1.3, 32-byte output, stored parameters m (KiB), t, p and a
+  random salt. Defaults m=65536 (64 MiB), t=3, p=1. `VaultCrypto.kdf` is
+  `argon2id;m=65536;t=3;p=1` (every parameter; the sync engine compares it
+  exactly).
+* Seal: XChaCha20-Poly1305, fresh random 24-byte nonce per call.
+  Bytes: `0x02 | nonce(24) | ciphertext | tag(16)`.
+* AAD: caller bytes. The sync engine uses UTF-8 `"<record id>|<record type>"`
+  (`vault_aad` builds it); a record opened under another id or type fails.
+* Key check blob: `seal(key, "termiux-vault-check", aad="termiux-keycheck")`,
+  stored in the header so a wrong passphrase is caught before any record.
+* Header JSON (`vault_create` / `vault_unlock`):
+  `{"v":2,"kdf":"argon2id","m":..,"t":..,"p":..,"salt":"<hex>","check":"<hex>"}`.
+* `RustVaultCrypto.open` also reads the old v1 blobs (`nonce(12)|ct|tag`,
+  AES-256-GCM) so existing store files stay readable; they are rewritten as v2
+  on the next save. `DartVaultCrypto` (PBKDF2 + AES-GCM) stays a test fake.
+
+### Server-to-server transfer (`rust/src/api/transfer.rs`)
+
+The data never touches the phone. Over exec channels on the SOURCE host:
+
+1. check `ssh` and `rsync` or `scp` (and `setsid`, `bash`, `timeout`);
+2. reachability: `timeout 5 bash -c '</dev/tcp/H/P'`; failure is the typed
+   `DestUnreachable` (the UI can offer a phone relay later);
+3. `mktemp -d` (mode 700) as the work dir;
+4. destination by key: generate an ephemeral ed25519 key in Rust, append
+   `restrict <pub> termiux-temp-<uuid>` to the destination's authorized_keys
+   (over the app's own connection to it), write the private key (600) and a
+   known_hosts pinned to the destination host key we already trust into the
+   work dir; destination by password only: an `SSH_ASKPASS` script reading a
+   600 file, `SSH_ASKPASS_REQUIRE=force`, run under `setsid`;
+5. run `rsync -a -s --info=progress2 -e "ssh -i KEY -o UserKnownHostsFile=TMP/kh
+   -o StrictHostKeyChecking=yes -p PORT"` (or `scp -r`); `run.sh` has a `trap`
+   that removes the work dir; progress lines are parsed into events;
+6. cancel kills the process group on the source;
+7. cleanup always runs, even after errors or cancel: the marker line is removed
+   from the destination's authorized_keys and the work dir from the source;
+   `TransferSummary.cleanup_ok` reports whether both are gone.
+
+### Tests
+
+* `cargo test --lib` in `rust/`: unit tests (vault, keys, OS probe fixtures,
+  progress parsing).
+* `rust/tests/docker/run.sh` (Linux with Docker): builds a Debian sshd image,
+  starts two containers on one network and runs `tests/integration.rs`
+  (password, key, encrypted key, TOFU and mismatch, PTY, SFTP, forwards, jump
+  host, rsync and scp between the two containers in key and password mode,
+  unreachable, cancel, cleanup checks). The tests skip when `TX_A_PORT` is
+  unset. The image is our own (rsync, bash, util-linux), not
+  `linuxserver/openssh-server`, because the source host needs those tools.
+* Dart tests run without the native library; the Rust-backed classes are
+  covered by the Rust integration tests.
 
 ## Data model and store
 

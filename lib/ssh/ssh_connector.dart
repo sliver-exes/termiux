@@ -49,13 +49,24 @@ class SshTarget {
     this.port = 22,
     this.keepAlive = const Duration(seconds: 30),
     this.timeout = const Duration(seconds: 15),
+    this.jumps = const <SshJump>[],
   });
   final String host;
   final int port;
 
+  /// Jump hosts, connected in order; the last one tunnels to [host].
+  final List<SshJump> jumps;
+
   /// [Duration.zero] disables keep-alive.
   final Duration keepAlive;
   final Duration timeout;
+}
+
+/// One jump host hop for [SshTarget.jumps].
+class SshJump {
+  const SshJump(this.target, this.credentials);
+  final SshTarget target;
+  final SshCredentials credentials;
 }
 
 class SshException implements Exception {
@@ -73,6 +84,13 @@ class SshHostKeyRejected extends SshException {
   SshHostKeyRejected(this.info)
     : super('Host key rejected for ${info.hostPort}');
   final HostKeyInfo info;
+}
+
+/// The private key needs a passphrase, or the one given is wrong.
+class SshKeyPassphraseException extends SshException {
+  const SshKeyPassphraseException({required this.wrong})
+    : super(wrong ? 'Wrong key passphrase' : 'The key needs a passphrase');
+  final bool wrong;
 }
 
 /// SSH is not linked in this build.

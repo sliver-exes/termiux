@@ -124,7 +124,6 @@ jobs:
           fi
 
       - name: Build signed release APK
-        env:
         run: >-
           flutter build apk --release
           --target-platform android-arm64

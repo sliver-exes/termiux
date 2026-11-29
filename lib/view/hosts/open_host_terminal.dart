@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+
+import 'package:termiux/app/services.dart';
+import 'package:termiux/data/models/host.dart';
+import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/terminal/terminal_screen.dart';
+import 'package:termiux/terminal/terminal_session.dart';
+
+/// Opens the terminal screen for [host]: resolves credentials (asks for a
+/// password when there is none), verifies the host key with
+/// trust-on-first-use dialogs, connects through `Services.ssh` and opens a
+/// shell.
+void openHostTerminal(BuildContext context, Host host) {
+  final services = Services.instance;
+
+  Future<TerminalSession> open(int cols, int rows) async {
+    var creds = services.credentials.resolve(host);
+    if (creds.password == null && creds.privateKeyPem == null) {
+      final typed = await _askPassword(context, host);
+      if (typed == null) {
+        throw const SshException('Cancelled');
+      }
+      creds = services.credentials.resolve(host, passwordOverride: typed);
+    }
+    final verifier = TofuHostKeyVerifier(
+      services.knownHosts,
+      (info, previous) => _askHostKey(context, info, previous),
+    );
+    final connection = await services.ssh.connect(
+      SshTarget(host: host.address, port: host.port, keepAlive: host.keepAlive),
+      creds,
+      verifyHostKey: verifier.call,
+    );
+    return connection.openShell(cols: cols, rows: rows);
+  }
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => TerminalScreen(
+        title: host.label.isEmpty ? host.address : host.label,
+        open: open,
+      ),
+    ),
+  );
+}
+
+Future<String?> _askPassword(BuildContext context, Host host) async {
+  final controller = TextEditingController();
+  try {
+    return await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Password for ${host.username}@${host.address}'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Connect'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+}
+
+Future<bool> _askHostKey(
+  BuildContext context,
+  HostKeyInfo info,
+  KnownHost? previous,
+) async {
+  final changed = previous != null;
+  final body = changed
+      ? 'The key of ${info.hostPort} is different from the one you trusted '
+            'before. This can mean someone is intercepting the connection.\n\n'
+            'Old: ${previous.fingerprint}\nNew: ${info.fingerprint}'
+      : '${info.hostPort}\n${info.keyType}: ${info.fingerprint}';
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: Text(changed ? 'Host key CHANGED' : 'New host'),
+      content: Text('$body\n\nTrust this key?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Reject'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(changed ? 'Trust new key' : 'Trust'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}

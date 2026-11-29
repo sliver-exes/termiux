@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:termiux/core/security/app_lock_controller.dart';
+import 'package:termiux/core/security/app_lock_policy.dart';
+import 'package:termiux/core/ui/glass_tokens.dart';
+import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/view/lock/app_lock_gate.dart';
+
+class _FakeController extends AppLockController {
+  _FakeController({
+    bool lockEnabled = true,
+    AppLockTimeout lockTimeout = AppLockTimeout.immediately,
+    this.available = true,
+    this.authResult = true,
+  }) {
+    enabled = lockEnabled;
+    timeout = lockTimeout;
+  }
+
+  bool available;
+  bool authResult;
+  int prompts = 0;
+
+  @override
+  Future<void> load() async {
+    loaded = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> isAuthAvailable() async => available;
+
+  @override
+  Future<bool> authenticate(String reason) async {
+    prompts++;
+    return authResult;
+  }
+}
+
+void main() {
+  group('shouldLockOnResume', () {
+    final t0 = DateTime(2026, 11, 29, 9);
+
+    bool lock(
+      AppLockTimeout timeout,
+      Duration away, {
+      bool enabled = true,
+      bool backgrounded = true,
+    }) => shouldLockOnResume(
+      enabled: enabled,
+      backgroundedAt: backgrounded ? t0 : null,
+      now: t0.add(away),
+      timeout: timeout,
+    );
+
+    test('immediately locks on any resume', () {
+      expect(lock(AppLockTimeout.immediately, Duration.zero), isTrue);
+      expect(
+        lock(AppLockTimeout.immediately, const Duration(seconds: 1)),
+        isTrue,
+      );
+    });
+
+    test('1 minute: locks at 1 minute, not before', () {
+      expect(
+        lock(AppLockTimeout.oneMinute, const Duration(seconds: 59)),
+        isFalse,
+      );
+      expect(
+        lock(AppLockTimeout.oneMinute, const Duration(minutes: 1)),
+        isTrue,
+      );
+    });
+
+    test('5 minutes: locks at 5 minutes, not before', () {
+      expect(
+        lock(AppLockTimeout.fiveMinutes, const Duration(minutes: 4)),
+        isFalse,
+      );
+      expect(
+        lock(AppLockTimeout.fiveMinutes, const Duration(minutes: 5)),
+        isTrue,
+      );
+    });
+
+    test('never locks when disabled or not backgrounded', () {
+      expect(
+        lock(
+          AppLockTimeout.immediately,
+          const Duration(hours: 1),
+          enabled: false,
+        ),
+        isFalse,
+      );
+      expect(
+        lock(
+          AppLockTimeout.immediately,
+          const Duration(hours: 1),
+          backgrounded: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a clock that went backwards locks', () {
+      expect(
+        lock(AppLockTimeout.fiveMinutes, const Duration(minutes: -10)),
+        isTrue,
+      );
+    });
+
+    test('timeout names round trip, unknown falls back to immediately', () {
+      for (final v in AppLockTimeout.values) {
+        expect(AppLockTimeout.fromName(v.name), v);
+      }
+      expect(AppLockTimeout.fromName('zzz'), AppLockTimeout.immediately);
+      expect(AppLockTimeout.fromName(null), AppLockTimeout.immediately);
+    });
+  });
+
+  group('AppLockGate', () {
+    Widget host(_FakeController c, DateTime Function() clock) => MaterialApp(
+      theme: buildGlassTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson,
+        reduceTransparency: true,
+      ),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: AppLockGate(
+        controller: c,
+        clock: clock,
+        child: const Scaffold(body: Text('secret content')),
+      ),
+    );
+
+    testWidgets('cold start locks, unlock reveals the app', (tester) async {
+      final c = _FakeController(authResult: false);
+      var now = DateTime(2026, 11, 29, 9);
+      await tester.pumpWidget(host(c, () => now));
+      await tester.pumpAndSettle();
+      expect(c.prompts, 1);
+      expect(find.text('Termiux is locked'), findsOneWidget);
+      expect(find.text('Authentication did not succeed.'), findsOneWidget);
+
+      c.authResult = true;
+      await tester.tap(find.text('Unlock'));
+      await tester.pumpAndSettle();
+      expect(find.text('Termiux is locked'), findsNothing);
+      expect(find.text('secret content'), findsOneWidget);
+    });
+
+    testWidgets('lock disabled shows the app straight away', (tester) async {
+      final c = _FakeController(lockEnabled: false);
+      await tester.pumpWidget(host(c, DateTime.now));
+      await tester.pumpAndSettle();
+      expect(c.prompts, 0);
+      expect(find.text('Termiux is locked'), findsNothing);
+    });
+
+    testWidgets('resume after the timeout locks again, before it does not', (
+      tester,
+    ) async {
+      final c = _FakeController(lockTimeout: AppLockTimeout.oneMinute);
+      var now = DateTime(2026, 11, 29, 9);
+      await tester.pumpWidget(host(c, () => now));
+      await tester.pumpAndSettle();
+      expect(find.text('secret content'), findsOneWidget);
+
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = now.add(const Duration(seconds: 30));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Termiux is locked'), findsNothing);
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = now.add(const Duration(minutes: 2));
+      c.authResult = false;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Termiux is locked'), findsOneWidget);
+    });
+
+    testWidgets('no screen lock on the device means nothing to ask', (
+      tester,
+    ) async {
+      final c = _FakeController(available: false);
+      await tester.pumpWidget(host(c, DateTime.now));
+      await tester.pumpAndSettle();
+      expect(c.prompts, 0);
+      expect(find.text('secret content'), findsOneWidget);
+    });
+  });
+}

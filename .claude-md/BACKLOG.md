@@ -1,8 +1,11 @@
 > RESUME HERE
-> Task: Termiux P0 scaffold. Done: store, interfaces, shell UI, CI, signing.
-> Next: verify the dry_run CI result; then P1: Rust core (russh, flutter_rust_bridge) implementing
-> SshConnector/SftpClient/TerminalSession/VaultCrypto; SyncEngine over rclone; Termius-style UI per spec.
-> Open: Linux CI job; local_auth on Linux; l10n for new screens.
+> Task: Rust core (russh via flutter_rust_bridge v2) DONE and wired into Services.init(); CI has Rust + build-linux.
+> Last: pushed; dry_run CI checked (see git log / release workflow runs).
+> Next: UI for SFTP browser, keychain (KeyTools), jump host picker, server-to-server transfer screen (SshRemoteOps.transferTo);
+> phone relay fallback when TransferDestUnreachable; use detectOs for host icons.
+> Open: Android OS detect (needs uname -o), Windows hosts untested, scp mode has no progress, Dart tests cannot load the native lib.
+> Rust: change rust/src/api/*.rs, then `flutter_rust_bridge_codegen generate` on a Linux box, commit lib/src/rust + frb_generated.rs.
+> Tests: rust/tests/docker/run.sh on a Linux box with Docker (integration), cargo test --lib (unit).
 
 - Keychain/Snippets/SFTP screens are placeholders.
-- Jump host (ProxyJump) is modelled but not wired.
+- Jump hosts: Rust supports them (SshTarget.jumps); host editor UI does not set them yet.

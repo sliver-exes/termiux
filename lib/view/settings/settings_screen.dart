@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:termiux/app/licenses.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 import 'package:termiux/view/settings/backup_settings_section.dart';
 import 'package:termiux/view/settings/security_settings_section.dart';
@@ -27,9 +28,30 @@ class SettingsScreen extends StatelessWidget {
               SecuritySettingsSection(),
               SyncSettingsSection(),
               BackupSettingsSection(),
+              SizedBox(height: 8),
+              _AboutTile(),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AboutTile extends StatelessWidget {
+  const _AboutTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: const Key('aboutLicences'),
+      leading: const Icon(Icons.info_outline),
+      title: const Text('About & licences'),
+      subtitle: const Text('$kAppName $kAppVersion'),
+      onTap: () => showLicensePage(
+        context: context,
+        applicationName: kAppName,
+        applicationVersion: kAppVersion,
       ),
     );
   }

@@ -15,3 +15,7 @@
 - Done: wip/ui1-shell rebased on main; analyze clean, flutter test 147 pass (6 skipped), cargo test --lib 21 pass. Merged to main.
 - Test fixes: ui_harness themed() now has l10n delegates; new drainWrites() helper; shell/recently-deleted tests no longer await store.flush() in tearDown (hung on fake-async continuations).
 - Next: UI-2 polish / further UI work. Problems: none.
+
+## Pre-release audit fixes (latest)
+- Done: TOFU verifier treats any key mismatch (incl. different key type) as mismatch; null verifier rejects; legacy host-key dialog blocked by default + double confirm; evaluate_known_host documented as unused (FRB API); licence files, in-app About & licences page, THIRD_PARTY_RUST.txt, README credits refreshed; de-flaked two UI test waits.
+- Next: release dry run; tag v0.1.0. Problems: PVE Manager fork SHA not recorded anywhere; Android-only crates' licences not resolvable offline (listed by name in THIRD_PARTY_RUST.txt).

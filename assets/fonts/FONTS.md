@@ -33,3 +33,14 @@ sha256 of the downloaded release archives:
 0949915ba8eb24d89fd93d10a7ff623f42830d7c5ffc3ecbf960e4ecad3e3e79  Fira_Code_v6.2.zip
 0c85bac90d15c040b82939aa92bc8404420fccc02e37bbcb9c93a7f21abb52c6  TTF-source-code-pro-2.042R-u_1.062R-i.zip
 ```
+
+## Inter (app UI font)
+
+Inter 4.1 by Rasmus Andersson, SIL Open Font License 1.1 (assets/fonts/Inter-LICENSE.txt).
+Source: https://github.com/rsms/inter/releases/tag/v4.1 (Inter-4.1.zip, extras/ttf:
+Regular, Medium, SemiBold, Bold). Used as the open substitute for the proprietary
+UI font of the app we take our layout cues from; no proprietary font is shipped.
+
+```
+9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e  Inter-4.1.zip
+```

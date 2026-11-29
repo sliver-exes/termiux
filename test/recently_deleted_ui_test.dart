@@ -11,8 +11,17 @@ import 'support/sync_device.dart';
 
 void main() {
   late Directory tmp;
+  final devices = <SyncDevice>[];
   setUp(() => tmp = Directory.systemTemp.createTempSync('termiux_trash_ui_'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() async {
+    // Wait for in-flight store writes (restore/purge) before the directory
+    // goes away; deleting it first made the write fail at random.
+    for (final d in devices) {
+      await d.store.flush();
+    }
+    devices.clear();
+    await tmp.delete(recursive: true);
+  });
 
   Future<SyncDevice> boot(WidgetTester tester) async {
     late SyncDevice d;
@@ -28,6 +37,7 @@ void main() {
       await d.store.delete('h1');
       await d.store.delete('h2');
     });
+    devices.add(d);
     return d;
   }
 

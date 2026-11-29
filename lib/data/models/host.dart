@@ -52,6 +52,7 @@ class Host extends RecordModel {
     this.osId,
     this.prettyName,
     this.keepAlive = const Duration(seconds: 30),
+    this.startupSnippetId,
   });
 
   final String label;
@@ -74,6 +75,9 @@ class Host extends RecordModel {
   /// SSH keep-alive interval; [Duration.zero] turns it off.
   final Duration keepAlive;
 
+  /// Snippet whose command runs when the shell opens (optional).
+  final String? startupSnippetId;
+
   @override
   RecordType get type => RecordType.host;
 
@@ -91,19 +95,26 @@ class Host extends RecordModel {
     String? osId,
     String? prettyName,
     Duration? keepAlive,
+    String? startupSnippetId,
+    bool clearStartupSnippet = false,
+    bool clearJump = false,
+    bool clearAuth = false,
   }) => Host(
     id: id ?? this.id,
     label: label ?? this.label,
     address: address ?? this.address,
     port: port ?? this.port,
     username: username ?? this.username,
-    auth: auth ?? this.auth,
+    auth: clearAuth ? null : (auth ?? this.auth),
     groupId: clearGroup ? null : (groupId ?? this.groupId),
     tags: tags ?? this.tags,
-    jumpHostId: jumpHostId ?? this.jumpHostId,
+    jumpHostId: clearJump ? null : (jumpHostId ?? this.jumpHostId),
     osId: osId ?? this.osId,
     prettyName: prettyName ?? this.prettyName,
     keepAlive: keepAlive ?? this.keepAlive,
+    startupSnippetId: clearStartupSnippet
+        ? null
+        : (startupSnippetId ?? this.startupSnippetId),
   );
 
   @override
@@ -119,6 +130,7 @@ class Host extends RecordModel {
     if (osId != null) 'osId': osId,
     if (prettyName != null) 'prettyName': prettyName,
     'keepAliveSeconds': keepAlive.inSeconds,
+    if (startupSnippetId != null) 'startupSnippetId': startupSnippetId,
   };
 
   factory Host.fromRecord(SyncRecord r) {
@@ -138,6 +150,7 @@ class Host extends RecordModel {
       keepAlive: Duration(
         seconds: (d['keepAliveSeconds'] as num?)?.toInt() ?? 30,
       ),
+      startupSnippetId: d['startupSnippetId'] as String?,
     );
   }
 }

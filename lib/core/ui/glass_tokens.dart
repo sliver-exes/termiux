@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-
 /// Accent colour choices. [dynamic] uses Material You when the device has it.
 enum AccentChoice {
+  blue(Color(0xff2091f6)),
   crimson(Color(0xffdc143c)),
   cyan(Color(0xff22d3ee)),
   purple(Color(0xff9b6bff)),
   green(Color(0xff34d399)),
-  dynamic(Color(0xffdc143c));
+  dynamic(Color(0xff2091f6));
 
   const AccentChoice(this.color);
 
   final Color color;
 
-  static const defaultChoice = AccentChoice.crimson;
+  static const defaultChoice = AccentChoice.blue;
 
   static AccentChoice fromName(String? name) {
     for (final a in values) {
@@ -45,36 +44,23 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   bool get dark => brightness == Brightness.dark;
 
-  // Background gradient.
-  Color get bgTop => dark ? const Color(0xff07080c) : const Color(0xfff4f5f9);
-  Color get bgBottom =>
-      dark ? const Color(0xff0f1118) : const Color(0xffe3e6ee);
+  // Flat Termius-style surfaces. The old glass widgets (GlassCard, GlassSurface,
+  // GlassBackground) read these, so every screen that still uses them gets the
+  // new look; blur and translucency are gone, which makes the legacy
+  // "Reduce transparency" switch harmless.
+  Color get bgTop => dark ? const Color(0xff141729) : const Color(0xffedf1f2);
+  Color get bgBottom => bgTop;
 
-  /// Frosted card fill: about 7% white (dark) or 60% white (light).
-  Color get cardFill => reduceTransparency
-      ? Color.alphaBlend(
-          accent.withValues(alpha: 0.05),
-          dark ? const Color(0xff181b23) : const Color(0xfffbfbfd),
-        )
-      : (dark
-            ? Colors.white.withValues(alpha: 0.07)
-            : Colors.white.withValues(alpha: 0.62));
+  Color get cardFill => dark ? const Color(0xff1d2033) : Colors.white;
 
-  Color get cardBorder => dark
-      ? Colors.white.withValues(alpha: 0.12)
-      : Colors.white.withValues(alpha: 0.85);
+  Color get cardBorder =>
+      dark ? const Color(0xff282b3d) : const Color(0xffe6ebed);
 
-  Color get cardHighlight => Colors.white.withValues(alpha: dark ? 0.08 : 0.5);
+  Color get cardHighlight => Colors.transparent;
 
-  Color get shadow => Colors.black.withValues(alpha: dark ? 0.35 : 0.08);
+  Color get shadow => Colors.transparent;
 
-  /// Translucent chrome (bars, sheets, dialogs) on top of a real blur, or
-  /// solid when transparency is reduced.
-  Color get chromeFill => reduceTransparency
-      ? (dark ? const Color(0xff13151c) : const Color(0xfff6f7fa))
-      : (dark
-            ? const Color(0xff0d0f15).withValues(alpha: 0.62)
-            : Colors.white.withValues(alpha: 0.66));
+  Color get chromeFill => dark ? const Color(0xff141729) : const Color(0xffedf1f2);
 
   double get blurSigma => 24;
 
@@ -111,170 +97,7 @@ extension GlassContext on BuildContext {
         GlassTokens(
           brightness: theme.brightness,
           accent: theme.colorScheme.primary,
-          reduceTransparency: false,
+          reduceTransparency: true,
         );
   }
-}
-
-/// Builds the app theme: Material 3 underneath, glass on top.
-ThemeData buildGlassTheme({
-  required Brightness brightness,
-  required AccentChoice accent,
-  required bool reduceTransparency,
-  ColorScheme? dynamicScheme,
-}) {
-  final dark = brightness == Brightness.dark;
-  final base = (accent == AccentChoice.dynamic && dynamicScheme != null)
-      ? dynamicScheme
-      : ColorScheme.fromSeed(
-          seedColor: accent.color,
-          brightness: brightness,
-        ).copyWith(
-          primary: dark ? accent.color : _deepen(accent.color),
-          onPrimary: dark ? Colors.black : Colors.white,
-        );
-  final accentColor = base.primary;
-  final scheme = base.copyWith(
-    surface: dark ? const Color(0xff0b0d12) : const Color(0xffeef0f5),
-    surfaceContainerLowest: dark
-        ? const Color(0xff090a0f)
-        : const Color(0xfff8f9fc),
-    surfaceContainerLow: dark
-        ? const Color(0xff10121a)
-        : const Color(0xfff2f4f8),
-    surfaceContainer: dark ? const Color(0xff161922) : const Color(0xffeceff4),
-    surfaceContainerHigh: dark
-        ? const Color(0xff1c202a)
-        : const Color(0xffe6e9f0),
-    surfaceContainerHighest: dark
-        ? const Color(0xff232834)
-        : const Color(0xffdfe3eb),
-    outlineVariant: dark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.10),
-  );
-
-  final tokens = GlassTokens(
-    brightness: brightness,
-    accent: accentColor,
-    reduceTransparency: reduceTransparency,
-  );
-  const radius = BorderRadius.all(Radius.circular(20));
-
-  return ThemeData(
-    colorScheme: scheme,
-    useMaterial3: true,
-    extensions: [tokens],
-    scaffoldBackgroundColor: Colors.transparent,
-    canvasColor: scheme.surfaceContainer,
-    pageTransitionsTheme: const PageTransitionsTheme(
-      builders: {
-        TargetPlatform.android: GlassPageTransitionsBuilder(),
-        TargetPlatform.iOS: GlassPageTransitionsBuilder(),
-        TargetPlatform.linux: GlassPageTransitionsBuilder(),
-        TargetPlatform.macOS: GlassPageTransitionsBuilder(),
-        TargetPlatform.windows: GlassPageTransitionsBuilder(),
-      },
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: false,
-      titleTextStyle: TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
-      ),
-    ),
-    cardTheme: CardThemeData(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: tokens.cardFill,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: tokens.shadow,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: tokens.cardBorder),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: tokens.chromeFill,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: tokens.cardBorder),
-      ),
-    ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: Colors.transparent,
-      modalBackgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-    ),
-    popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xff171a23) : const Color(0xfffbfbfd),
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: tokens.cardBorder),
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xff222633) : const Color(0xff2b2f3a),
-      contentTextStyle: const TextStyle(color: Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    dividerTheme: DividerThemeData(
-      color: dark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.08),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: dark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.white.withValues(alpha: 0.6),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: tokens.cardBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: tokens.cardBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: accentColor, width: 1.5),
-      ),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      indicatorColor: accentColor.withValues(alpha: 0.22),
-    ),
-    chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: tokens.cardBorder),
-      ),
-      backgroundColor: Colors.transparent,
-    ),
-    listTileTheme: const ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: radius),
-    ),
-  );
-}
-
-Color _deepen(Color c) {
-  final hsl = HSLColor.fromColor(c);
-  return hsl.withLightness((hsl.lightness * 0.78).clamp(0.0, 1.0)).toColor();
 }

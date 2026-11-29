@@ -239,6 +239,10 @@ class RecordStore {
     return removed;
   }
 
+  /// Completes when every write started so far has finished (tests use this
+  /// before deleting the store directory).
+  Future<void> flush() => _writeChain;
+
   Future<void> close() => _changes.close();
 
   // Strictly increasing per record, even with a coarse or skewed clock.

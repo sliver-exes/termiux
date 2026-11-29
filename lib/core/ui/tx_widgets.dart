@@ -1,0 +1,360 @@
+import 'package:flutter/material.dart';
+
+import 'package:termiux/core/ui/termius_theme.dart';
+
+/// Rounded icon tile used for list rows (hosts, groups, keys, ...).
+class TxIconTile extends StatelessWidget {
+  const TxIconTile({super.key, required this.icon, this.size = 44, this.color});
+
+  final IconData icon;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color ?? tx.tile,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: tx.tileFg, size: size * 0.52),
+    );
+  }
+}
+
+/// A list row card: leading tile, title, subtitle, optional trailing widget.
+/// In selection mode the leading tile flips to a check mark.
+class TxTile extends StatelessWidget {
+  const TxTile({
+    super.key,
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.selected = false,
+    this.selecting = false,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final bool selected;
+
+  /// True while any row of the list is selected (taps toggle selection).
+  final bool selecting;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    final shown = selected
+        ? Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: tx.accent,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(Icons.check_rounded, color: Colors.white),
+          )
+        : leading;
+    return Material(
+      color: selected ? tx.fab.withValues(alpha: 0.55) : tx.card,
+      borderRadius: BorderRadius.circular(Tx.radiusCard),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 150),
+                child: KeyedSubtree(
+                  key: ValueKey(selected),
+                  child: shown,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: tx.muted),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Section header ("Groups", "Hosts", ...).
+class TxSectionHeader extends StatelessWidget {
+  const TxSectionHeader(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+    child: Text(
+      text,
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+/// Empty state: icon tile, bold title, one line of help and an inline primary
+/// action (or any [child], for example an input field).
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+    this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TxIconTile(icon: icon, size: 72),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: tx.muted),
+              ),
+              if (child != null) ...[const SizedBox(height: 20), child!],
+              if (actionLabel != null) ...[
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const Key('emptyAction'),
+                    onPressed: onAction,
+                    child: Text(actionLabel!),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One row of the "create" bottom sheet.
+class SheetItem {
+  const SheetItem(this.icon, this.label, this.onTap, {this.key});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Key? key;
+}
+
+/// Bottom sheet with a drag handle and icon rows (the FAB menu).
+Future<void> showActionSheet(
+  BuildContext context,
+  List<SheetItem> items, {
+  String? title,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    builder: (sheetContext) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+            ),
+          for (final item in items)
+            ListTile(
+              key: item.key,
+              leading: Icon(item.icon),
+              title: Text(item.label),
+              minTileHeight: 56,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                item.onTap();
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Pushes [page] on the root navigator (above the shell's bars).
+Future<T?> pushPage<T>(BuildContext context, Widget page) =>
+    Navigator.of(context, rootNavigator: true).push<T>(
+      MaterialPageRoute<T>(builder: (_) => page),
+    );
+
+/// White rounded card that groups form fields.
+class TxFormCard extends StatelessWidget {
+  const TxFormCard({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        color: context.tx.card,
+        borderRadius: BorderRadius.circular(Tx.radiusCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                title!,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(color: context.tx.muted),
+              ),
+            ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// A tappable form row that opens a chooser: label, current value, chevron.
+class TxChooserRow extends StatelessWidget {
+  const TxChooserRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.value,
+    this.onTap,
+    this.onClear,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, color: tx.muted),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: tx.muted),
+                  ),
+                  Text(
+                    value == null || value!.isEmpty ? 'None' : value!,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: value == null || value!.isEmpty ? tx.hint : tx.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (value != null && value!.isNotEmpty && onClear != null)
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Clear',
+                onPressed: onClear,
+              )
+            else
+              Icon(Icons.chevron_right_rounded, color: tx.hint),
+          ],
+        ),
+      ),
+    );
+  }
+}

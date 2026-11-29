@@ -168,7 +168,7 @@ class Ui2Connector implements SshConnector {
       keyType: 'ssh-ed25519',
       fingerprint: fingerprint,
     );
-    if (verifyHostKey != null && !await verifyHostKey(info)) {
+    if (verifyHostKey == null || !await verifyHostKey(info)) {
       throw SshHostKeyRejected(info);
     }
     if (credentials.password != password) throw const SshAuthFailed();
@@ -252,7 +252,7 @@ Widget launcher(void Function(BuildContext) onTap) => MaterialApp(
 Future<void> settle(WidgetTester tester, [int n = 8]) async {
   for (var i = 0; i < n; i++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
     await tester.pump(const Duration(milliseconds: 100));
   }

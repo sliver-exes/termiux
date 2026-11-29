@@ -21,6 +21,7 @@ HostConnector _connector(Ui2Connector ssh) => (ctx, h) async {
   final conn = await ssh.connect(
     SshTarget(host: h.address),
     const SshCredentials(username: 'root', password: 'secret'),
+    verifyHostKey: (_) => true,
   );
   final s = SessionManager.instance.create(h, SessionKind.sftp);
   s.attach(conn, sftpClient: await conn.openSftp());

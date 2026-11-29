@@ -77,6 +77,10 @@ pub enum HostTrust {
     Mismatch,
 }
 
+/// NOTE: unused by the app. Host-key trust is decided in Dart
+/// (`TofuHostKeyVerifier`), which also treats a different key type for a known
+/// host as a mismatch. Kept only because it is part of the generated FRB API
+/// and used by the integration tests; do not rely on it for security decisions.
 #[frb(sync)]
 pub fn evaluate_known_host(known_fingerprint: Option<String>, presented_fingerprint: String) -> HostTrust {
     match known_fingerprint {

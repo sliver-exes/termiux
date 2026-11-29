@@ -99,6 +99,7 @@ void main() {
         ssh.connect(
           const SshTarget(host: 'h'),
           const SshCredentials(username: 'u', password: 'nope'),
+          verifyHostKey: (_) => true,
         ),
         throwsA(isA<SshAuthFailed>()),
       );
@@ -107,6 +108,16 @@ void main() {
           const SshTarget(host: 'h'),
           const SshCredentials(username: 'u', password: 'secret'),
           verifyHostKey: (_) => false,
+        ),
+        throwsA(isA<SshHostKeyRejected>()),
+      );
+    });
+
+    test('null verifier rejects every key', () async {
+      await expectLater(
+        FakeSshConnector().connect(
+          const SshTarget(host: 'h'),
+          const SshCredentials(username: 'u', password: 'secret'),
         ),
         throwsA(isA<SshHostKeyRejected>()),
       );

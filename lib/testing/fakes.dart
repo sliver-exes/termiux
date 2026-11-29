@@ -114,7 +114,7 @@ class FakeSshConnector implements SshConnector {
       keyType: 'ssh-ed25519',
       fingerprint: hostKeyFingerprint,
     );
-    if (verifyHostKey != null && !await verifyHostKey(info)) {
+    if (verifyHostKey == null || !await verifyHostKey(info)) {
       throw SshHostKeyRejected(info);
     }
     final userOk = validUser == null || credentials.username == validUser;

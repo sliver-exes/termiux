@@ -92,7 +92,7 @@ class RustSshConnector implements SshConnector {
             rs.SshHop(endpoint: _endpoint(j.target), auth: _auth(j.credentials)),
         ],
         verifyHostKey: (i) async {
-          if (verifyHostKey == null) return true;
+          if (verifyHostKey == null) return false; // no verifier: reject
           return await verifyHostKey(
             HostKeyInfo(
               host: i.host,

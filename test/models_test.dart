@@ -258,5 +258,82 @@ void main() {
     expect(known.list(), hasLength(1)); // replaced, not duplicated
     expect(known.list().single.fingerprint, 'SHA256:two');
   });
+
+  group('TOFU verifier host-key policy', () {
+    late RecordRepository<KnownHost> known;
+    final asked = <KnownHost?>[];
+    var answer = true;
+    late TofuHostKeyVerifier verify;
+
+    HostKeyInfo key(String type, String fp, {String host = 'h'}) =>
+        HostKeyInfo(host: host, port: 22, keyType: type, fingerprint: fp);
+
+    setUp(() async {
+      known = RecordRepository<KnownHost>(
+        store,
+        RecordType.knownhost,
+        KnownHost.fromRecord,
+      );
+      asked.clear();
+      answer = true;
+      verify = TofuHostKeyVerifier(known, (info, previous) {
+        asked.add(previous);
+        return answer;
+      });
+      await known.save(
+        const KnownHost(
+          id: '',
+          hostPort: 'trusted:22',
+          keyType: 'ssh-ed25519',
+          fingerprint: 'SHA256:ed',
+        ),
+      );
+    });
+
+    test('same key is accepted silently', () async {
+      expect(await verify(key('ssh-ed25519', 'SHA256:ed', host: 'trusted')),
+          isTrue);
+      expect(asked, isEmpty);
+    });
+
+    test('changed fingerprint, same type: mismatch', () async {
+      answer = false;
+      expect(await verify(key('ssh-ed25519', 'SHA256:x', host: 'trusted')),
+          isFalse);
+      expect(asked.single!.fingerprint, 'SHA256:ed');
+    });
+
+    test('different key type for a known host is a mismatch', () async {
+      answer = false;
+      expect(await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
+          isFalse);
+      expect(asked, hasLength(1));
+      expect(asked.single, isNotNull);
+      expect(asked.single!.keyType, 'ssh-ed25519');
+    });
+
+    test('unknown host is a new-host prompt', () async {
+      expect(await verify(key('ssh-ed25519', 'SHA256:n', host: 'new')),
+          isTrue);
+      expect(asked, [null]);
+    });
+
+    test('rejected answers are not saved', () async {
+      answer = false;
+      await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted'));
+      await verify(key('ssh-ed25519', 'SHA256:n', host: 'new'));
+      final all = known.list();
+      expect(all, hasLength(1));
+      expect(all.single.fingerprint, 'SHA256:ed');
+    });
+
+    test('accepted replacement supersedes older records of the host',
+        () async {
+      expect(await verify(key('ssh-rsa', 'SHA256:rsa', host: 'trusted')),
+          isTrue);
+      final all = known.list();
+      expect(all.single.keyType, 'ssh-rsa');
+    });
+  });
 }
 

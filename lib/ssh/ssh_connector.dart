@@ -116,7 +116,7 @@ abstract interface class SshConnection {
 /// `rust/`), which implements this interface. Tests use `FakeSshConnector`.
 abstract interface class SshConnector {
   /// Connects, verifies the host key through [verifyHostKey] (rejects when it
-  /// returns false; accepts everything when null) and authenticates.
+  /// returns false; a null verifier rejects every key) and authenticates.
   /// Throws [SshHostKeyRejected], [SshAuthFailed] or another [SshException].
   Future<SshConnection> connect(
     SshTarget target,
@@ -139,7 +139,9 @@ class UnavailableSshConnector implements SshConnector {
 
 /// Trust on first use: unknown hosts go to the callback; a known host whose
 /// fingerprint changed also goes there (with the previous record) and is
-/// trusted again only if the user agrees. Accepted keys are saved.
+/// trusted again only if the user agrees. Accepted keys are saved. A known
+/// host that presents any key other than a trusted one (even of another key
+/// type) is a mismatch, never a new host.
 /// Pass an instance's `call` as the connector's `verifyHostKey`.
 class TofuHostKeyVerifier {
   TofuHostKeyVerifier(this._known, this._ask);
@@ -148,27 +150,43 @@ class TofuHostKeyVerifier {
   final FutureOr<bool> Function(HostKeyInfo info, KnownHost? previous) _ask;
 
   Future<bool> call(HostKeyInfo info) async {
+    final records = [
+      for (final k in _known.list())
+        if (k.hostPort == info.hostPort) k,
+    ];
+    for (final k in records) {
+      if (k.keyType == info.keyType && k.fingerprint == info.fingerprint) {
+        return true;
+      }
+    }
+    // Any record for this host that did not match exactly is a mismatch,
+    // including a different key type (otherwise a MITM could downgrade to
+    // another algorithm and be treated as a new host).
     KnownHost? previous;
-    for (final k in _known.list()) {
-      if (k.hostPort == info.hostPort && k.keyType == info.keyType) {
+    for (final k in records) {
+      if (k.keyType == info.keyType) {
         previous = k;
         break;
       }
     }
-    if (previous != null && previous.fingerprint == info.fingerprint) {
-      return true;
-    }
+    previous ??= records.isEmpty ? null : records.first;
     if (!await _ask(info, previous)) {
       return false;
     }
+    // Accepted: reuse the same-type record (if any) and drop the host's other
+    // records, so a replaced key supersedes every older one.
+    final reuse = records.where((k) => k.keyType == info.keyType).firstOrNull;
     await _known.save(
       KnownHost(
-        id: previous?.id ?? '',
+        id: reuse?.id ?? '',
         hostPort: info.hostPort,
         keyType: info.keyType,
         fingerprint: info.fingerprint,
       ),
     );
+    for (final k in records) {
+      if (k.id != reuse?.id) await _known.delete(k.id);
+    }
     return true;
   }
 }

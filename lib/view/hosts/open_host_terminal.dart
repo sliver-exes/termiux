@@ -25,7 +25,7 @@ void openHostTerminal(BuildContext context, Host host) {
     }
     final verifier = TofuHostKeyVerifier(
       services.knownHosts,
-      (info, previous) => _askHostKey(context, info, previous),
+      (info, previous) => askHostKeyDialog(context, info, previous),
     );
     final connection = await services.ssh.connect(
       SshTarget(host: host.address, port: host.port, keepAlive: host.keepAlive),
@@ -76,7 +76,8 @@ Future<String?> _askPassword(BuildContext context, Host host) async {
   }
 }
 
-Future<bool> _askHostKey(
+@visibleForTesting
+Future<bool> askHostKeyDialog(
   BuildContext context,
   HostKeyInfo info,
   KnownHost? previous,
@@ -92,17 +93,60 @@ Future<bool> _askHostKey(
     barrierDismissible: false,
     builder: (context) => AlertDialog(
       title: Text(changed ? 'Host key CHANGED' : 'New host'),
-      content: Text('$body\n\nTrust this key?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Reject'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(changed ? 'Trust new key' : 'Trust'),
-        ),
-      ],
+      content: Text(
+        changed
+            ? '$body\n\nThe connection is blocked.'
+            : '$body\n\nTrust this key?',
+      ),
+      actions: changed
+          ? [
+              TextButton(
+                key: const Key('replaceKey'),
+                onPressed: () async {
+                  final sure = await showDialog<bool>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Replace the trusted key?'),
+                      content: const Text(
+                        'Only do this if you know why the server key changed.',
+                      ),
+                      actions: [
+                        FilledButton(
+                          key: const Key('replaceCancel'),
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          key: const Key('replaceConfirm'),
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Replace key'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (sure == true && context.mounted) {
+                    Navigator.pop(context, true);
+                  }
+                },
+                child: const Text('Replace key'),
+              ),
+              FilledButton(
+                key: const Key('blockConnection'),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Block connection'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Reject'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Trust'),
+              ),
+            ],
     ),
   );
   return ok ?? false;

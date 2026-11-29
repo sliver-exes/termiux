@@ -40,20 +40,16 @@ void main() {
     expect(find.text('prod-db'), findsOneWidget);
     expect(find.textContaining('by this device'), findsNWidgets(2));
 
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('restore_h1')));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
+    await tester.tap(find.byKey(const Key('restore_h1')));
+    await drainWrites(tester, d.store);
     await tester.pump();
     expect(find.text('prod-db'), findsNothing);
     expect(d.store.get('h1')!.deleted, isFalse);
 
     await tester.tap(find.byKey(const Key('forever_h2')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Delete forever').last);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
+    await tester.tap(find.text('Delete forever').last);
+    await drainWrites(tester, d.store);
     await tester.pumpAndSettle();
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(

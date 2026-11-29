@@ -5,8 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import 'package:termiux/sftp/rust_sftp_client.dart';
 import 'package:termiux/sftp/sftp_client.dart';
@@ -172,15 +170,11 @@ String parentRemote(String path) {
   return i <= 0 ? '/' : path.substring(0, i);
 }
 
-/// Local file system access of the SFTP screen, behind an interface so
-/// widget tests can fake the picker.
+/// Local file picking of the SFTP screen, behind an interface so widget
+/// tests can fake the picker. Downloads go through `DownloadSink`.
 abstract interface class SftpLocalIo {
   /// Files to upload; empty when cancelled.
   Future<List<String>> pickUploads();
-
-  /// Local path to save the download of [fileName] at, or null when
-  /// cancelled.
-  Future<String?> downloadPath(String fileName);
 }
 
 class DefaultSftpLocalIo implements SftpLocalIo {
@@ -193,33 +187,5 @@ class DefaultSftpLocalIo implements SftpLocalIo {
       for (final f in files)
         if (f.path != null) f.path!,
     ];
-  }
-
-  @override
-  Future<String?> downloadPath(String fileName) async {
-    Directory dir;
-    if (Platform.isAndroid) {
-      dir = Directory('/storage/emulated/0/Download/Termiux');
-      try {
-        await dir.create(recursive: true);
-      } on Object {
-        // Shared storage refused: keep downloads in the app's own folder.
-        final ext = await getExternalStorageDirectory();
-        dir = Directory(
-          p.join(
-            (ext ?? await getApplicationDocumentsDirectory()).path,
-            'Termiux',
-          ),
-        );
-        await dir.create(recursive: true);
-      }
-    } else {
-      final chosen =
-          await FilePicker
-          .getDirectoryPath(dialogTitle: 'Save "$fileName" to');
-      if (chosen == null) return null;
-      dir = Directory(chosen);
-    }
-    return p.join(dir.path, fileName);
   }
 }

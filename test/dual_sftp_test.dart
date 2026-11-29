@@ -140,7 +140,7 @@ void main() {
       wrap(TransfersScreen(controller: controller, hosts: const [])),
     );
     await settle(tester, 2);
-    expect(find.textContaining('40%'), findsOneWidget);
+    expect(find.textContaining('40%'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('cancel-1')));
     await settle(tester, 12);

@@ -12,6 +12,9 @@ import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/sync/sync_scheduler.dart';
+import 'package:termiux/sync/sync_state_store.dart';
+import 'package:termiux/sync/vault_sync_engine.dart';
 
 /// Composition root: the one place that builds the long-lived objects.
 /// Screens read them from [Services.instance]; tests build their own and
@@ -22,6 +25,8 @@ class Services {
     required this.store,
     required this.rclone,
     this.ssh = const UnavailableSshConnector(),
+    this.sync,
+    this.syncScheduler,
   }) : hosts = RecordRepository<Host>(store, RecordType.host, Host.fromRecord),
        groups = RecordRepository<HostGroup>(
          store,
@@ -73,9 +78,23 @@ class Services {
       secrets: SecureStorageSecretStore(),
     );
     await store.open();
+    final rclone = RcloneRunner(configPath: p.join(dir.path, 'rclone.conf'));
+    final sync = VaultSyncEngine(
+      store: store,
+      rclone: rclone,
+      stateStore: SyncStateStore(
+        file: File(p.join(dir.path, 'sync_state.json')),
+        secrets: SecureStorageSecretStore(),
+      ),
+      stagingDir: Directory(p.join(dir.path, 'sync-staging')),
+    );
+    await sync.init();
+    final scheduler = SyncScheduler(engine: sync, store: store)..start();
     return _instance = Services(
       store: store,
-      rclone: RcloneRunner(configPath: p.join(dir.path, 'rclone.conf')),
+      rclone: rclone,
+      sync: sync,
+      syncScheduler: scheduler,
       // ssh: replaced by the Rust core's connector when it lands.
     );
   }
@@ -86,6 +105,10 @@ class Services {
   final RecordStore store;
   final RcloneRunner rclone;
   final SshConnector ssh;
+
+  /// Multi-device sync; null in tests that do not need it.
+  final VaultSyncEngine? sync;
+  final SyncScheduler? syncScheduler;
 
   final RecordRepository<Host> hosts;
   final RecordRepository<HostGroup> groups;

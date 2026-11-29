@@ -49,6 +49,10 @@ dependencies:
     path: packages/xterm
   flutter_secure_storage: 10.0.0
   local_auth: ^3.0.2
+  file_picker: ^13.4.1
+  rust_lib_termiux:
+    path: rust_builder
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
   flutter_test:

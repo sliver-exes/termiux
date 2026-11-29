@@ -1,0 +1,686 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+
+import 'package:termiux/crypto/vault_crypto.dart';
+import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/data/store/record_store.dart';
+import 'package:termiux/rclone/rclone_runner.dart';
+import 'package:termiux/sync/backup_codec.dart';
+import 'package:termiux/sync/rclone_remote.dart';
+import 'package:termiux/sync/record_sealer.dart';
+import 'package:termiux/sync/sync_engine.dart';
+import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/sync/sync_state_store.dart';
+
+/// Multi-device sync through any rclone remote.
+///
+/// Remote layout under `<remote>:<folder>/termiux/`:
+/// * `vault.json` ([VaultHeader]): KDF, salt, key-check blob. No secrets.
+/// * `<recordsDir>/<id>.bin`: one record each, sealed with the vault key,
+///   AAD `"<id>|<type>"`.
+/// * `backups/termiux-backup-<date>.tvault`: optional encrypted backups.
+///
+/// The vault key is `VaultCrypto.deriveKey(passphrase, salt)`; it is kept in
+/// the secret store so the passphrase is only typed on setup.
+///
+/// A sync never deletes a remote record, except tombstones older than
+/// [tombstoneRetention] (and, after a passphrase change, the superseded
+/// generation directory once the new header is in place).
+class VaultSyncEngine implements SyncEngine {
+  VaultSyncEngine({
+    required this.store,
+    required RcloneRunner rclone,
+    required this.stateStore,
+    required this.stagingDir,
+    VaultCrypto? crypto,
+    int Function()? clock,
+  }) : remote = RcloneRemote(rclone),
+       _crypto = crypto ?? DartVaultCrypto(),
+       _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
+    _sealer = RecordSealer(_crypto);
+    _backups = BackupCodec(_crypto);
+  }
+
+  static const _checkPlain = 'termiux-vault-ok';
+  static const _checkAad = 'termiux-vault-check';
+
+  final RecordStore store;
+  final RcloneRemote remote;
+  final SyncStateStore stateStore;
+
+  /// Scratch space for downloads and uploads; wiped around every run.
+  final Directory stagingDir;
+  final VaultCrypto _crypto;
+  final int Function() _clock;
+  late final RecordSealer _sealer;
+  late final BackupCodec _backups;
+
+  SyncLocalState _local = SyncLocalState();
+  Uint8List? _key;
+  bool _syncing = false;
+  Future<SyncResult>? _inFlight;
+  Future<void> _lock = Future<void>.value();
+  StreamSubscription<RecordChange>? _sub;
+  final StreamController<SyncState> _states =
+      StreamController<SyncState>.broadcast();
+
+  /// Loads the saved state; call once at startup.
+  Future<void> init() async {
+    _local = await stateStore.load();
+    _key = await stateStore.readKey();
+    if (_key == null && _local.vaultId != null) {
+      _local = SyncLocalState()..config = _local.config;
+    }
+    _sub ??= store.changes().listen((_) => _emit());
+    _emit();
+  }
+
+  Future<void> dispose() async {
+    await _sub?.cancel();
+    await _states.close();
+  }
+
+  // ---- SyncEngine ---------------------------------------------------------
+
+  SyncConfig? get config => _local.config;
+
+  /// A remote is chosen (a vault may not exist yet).
+  bool get hasRemote => _local.config != null;
+
+  /// This device holds the vault key and a remote: syncs can run.
+  @override
+  bool get isConfigured => _local.config != null && _key != null;
+
+  @override
+  SyncState get state => _currentState();
+
+  @override
+  Stream<SyncState> get stateChanges => _states.stream;
+
+  int get pendingCount => _pending(store.all()).length;
+
+  SyncState _currentState() => SyncState(
+    !isConfigured
+        ? SyncPhase.disabled
+        : _syncing
+        ? SyncPhase.syncing
+        : _local.lastError != null
+        ? SyncPhase.error
+        : SyncPhase.idle,
+    lastSyncAt: _local.lastSyncAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(_local.lastSyncAt!),
+    error: _local.lastError,
+    pending: isConfigured ? pendingCount : 0,
+    needsPassphrase: _local.needsPassphrase,
+  );
+
+  void _emit() {
+    if (!_states.isClosed) {
+      _states.add(_currentState());
+    }
+  }
+
+  List<SyncRecord> _pending(Iterable<SyncRecord> records) => [
+    for (final r in records)
+      if (_local.pushed[r.id] != recordStamp(r)) r,
+  ];
+
+  // ---- setup flows --------------------------------------------------------
+
+  /// Chooses the remote and folder. Changing it drops this device's vault
+  /// membership (it has to join the vault at the new place).
+  Future<void> setConfig(SyncConfig config) => _locked(() async {
+    final old = _local.config;
+    final changed =
+        old == null || old.remote != config.remote || old.folder != config.folder;
+    if (changed) {
+      final fresh = SyncLocalState()..config = config;
+      _local = fresh;
+      _key = null;
+      await stateStore.clear();
+      await stateStore.save(_local);
+      _emit();
+    }
+  });
+
+  /// First device: creates `vault.json` from a new passphrase, then uploads
+  /// everything. Refuses when a vault is already there.
+  Future<void> createVault(String passphrase) => _locked(() async {
+    final cfg = _requireConfig();
+    if (await _readHeader(cfg) != null) {
+      throw const VaultExistsException();
+    }
+    final salt = _crypto.randomBytes(16);
+    final key = await _crypto.deriveKey(passphrase, salt);
+    final now = _clock();
+    final header = VaultHeader(
+      kdf: _crypto.kdf,
+      salt: salt,
+      check: await _sealCheck(key),
+      vaultId: _hex(_crypto.randomBytes(16)),
+      recordsDir: 'records',
+      generation: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _writeHeader(cfg, header);
+    await _adopt(cfg, header, key);
+    await _syncAfterSetup();
+  });
+
+  /// Another device: verifies [passphrase] against the key-check blob before
+  /// anything is merged, then syncs. Also the way to re-join after the
+  /// passphrase was changed elsewhere.
+  Future<void> joinVault(String passphrase) => _locked(() async {
+    final cfg = _requireConfig();
+    final header = await _readHeader(cfg) ?? (throw const NoVaultException());
+    final key = await _deriveAndVerify(passphrase, header);
+    await _adopt(cfg, header, key);
+    await _syncAfterSetup();
+  });
+
+  /// Re-seals every record under a new passphrase.
+  ///
+  /// 1. sync so this device has everything;
+  /// 2. seal all records under the new key into a NEW directory
+  ///    (`records-g<n>`) and upload it: the old vault is untouched meanwhile;
+  /// 3. write `vault.json` last (the atomic switch);
+  /// 4. delete the old directory (superseded ciphertext).
+  /// Interrupted before 3, the old vault stays fully valid; the orphan
+  /// directory is replaced on the next attempt.
+  Future<void> changePassphrase(String current, String next) =>
+      _locked(() async {
+        final cfg = _requireConfig();
+        if (_key == null) {
+          throw const NoVaultException();
+        }
+        final header = await _readHeader(cfg) ?? (throw const NoVaultException());
+        await _deriveAndVerify(current, header);
+        final result = await _runSync();
+        if (result.unreadable > 0) {
+          throw const SyncException(
+            'Some remote records could not be read, so the passphrase was '
+            'not changed. Sync again first.',
+          );
+        }
+        final salt = _crypto.randomBytes(16);
+        final newKey = await _crypto.deriveKey(next, salt);
+        final generation = header.generation + 1;
+        final newDir = 'records-g$generation';
+        final snapshot = store.all();
+        final up = await _freshDir('rekey');
+        for (final r in snapshot) {
+          await File(p.join(up.path, '${r.id}.bin')).writeAsBytes(
+            await _sealer.seal(newKey, r),
+            flush: true,
+          );
+        }
+        final newPath = '${cfg.base}/$newDir';
+        await remote.purge(newPath); // leftovers of an interrupted attempt
+        if (snapshot.isNotEmpty) {
+          await remote.copy(up.path, newPath, ignoreTimes: true);
+        }
+        final newHeader = header.copyWith(
+          kdf: _crypto.kdf,
+          salt: salt,
+          check: await _sealCheck(newKey),
+          recordsDir: newDir,
+          generation: generation,
+          updatedAt: _clock(),
+        );
+        await _writeHeader(cfg, newHeader); // the switch
+        _key = newKey;
+        await stateStore.writeKey(newKey);
+        _local
+          ..saltB64 = base64Encode(salt)
+          ..generation = generation
+          ..needsPassphrase = false
+          ..resetCursor();
+        for (final r in snapshot) {
+          _local.pushed[r.id] = recordStamp(r);
+        }
+        await _refreshSigs(cfg, newHeader, snapshot.map((r) => r.id));
+        await stateStore.save(_local);
+        try {
+          await remote.purge('${cfg.base}/${header.recordsDir}');
+        } on SyncException {
+          // Superseded files left behind; harmless and retried never, but
+          // the new vault is already live.
+        }
+        _emit();
+      });
+
+  /// Removes this device's sync state and key. Local records, the rclone
+  /// config and everything on the remote stay as they are.
+  Future<void> forget() => _locked(() async {
+    _key = null;
+    _local = SyncLocalState();
+    await stateStore.clear();
+    _emit();
+  });
+
+  // ---- sync ---------------------------------------------------------------
+
+  /// Idempotent; a call during a running sync joins it. Throws on failure
+  /// after recording the error in [state].
+  ///
+  /// Incremental syncs trust the remote file signature (modtime + size). With
+  /// [full] every remote file is fetched again; the "Sync now" button uses it,
+  /// to catch the rare change a coarse-clock backend hides behind an equal
+  /// signature.
+  @override
+  Future<SyncResult> syncNow({bool full = false}) {
+    final running = _inFlight;
+    if (running != null) {
+      return running;
+    }
+    final run = _locked(() {
+      if (full) {
+        _local.remoteSigs = {};
+      }
+      return _runSync();
+    });
+    _inFlight = run;
+    return run.whenComplete(() => _inFlight = null);
+  }
+
+  Future<SyncResult> _runSync() async {
+    if (!isConfigured) {
+      return const SyncResult();
+    }
+    _syncing = true;
+    _emit();
+    try {
+      final result = await _syncBody();
+      _local
+        ..lastSyncAt = _clock()
+        ..lastError = result.unreadable > 0
+            ? '${result.unreadable} remote record(s) could not be read; '
+                  'will retry'
+            : null;
+      await stateStore.save(_local);
+      return result;
+    } on Object catch (e) {
+      _local.lastError = e is SyncException ? e.message : 'Sync failed: $e';
+      await stateStore.save(_local);
+      rethrow;
+    } finally {
+      _syncing = false;
+      await _wipeStaging();
+      _emit();
+    }
+  }
+
+  Future<SyncResult> _syncBody() async {
+    final cfg = _requireConfig();
+    final key = _key!;
+    final header = await _readHeader(cfg) ?? (throw const NoVaultException());
+    if (header.vaultId != _local.vaultId ||
+        base64Encode(header.salt) != _local.saltB64) {
+      _local.needsPassphrase = true;
+      await stateStore.save(_local);
+      throw header.vaultId != _local.vaultId
+          ? const SyncException(
+              'The remote folder holds a different vault. Join it again.',
+            )
+          : const PassphraseChangedException();
+    }
+    final dir = '${cfg.base}/${header.recordsDir}';
+    final listing = await remote.lsjson(dir) ?? const <RemoteEntry>[];
+    final sigs = <String, String>{
+      for (final e in listing)
+        if (_idOf(e.name) != null) _idOf(e.name)!: e.signature,
+    };
+
+    // 1. Fetch new or changed files in one batch.
+    final fetch = [
+      for (final e in sigs.entries)
+        if (_local.remoteSigs[e.key] != e.value) e.key,
+    ];
+    var unreadable = 0;
+    final opened = <SyncRecord>[];
+    if (fetch.isNotEmpty) {
+      final down = await _freshDir('down');
+      final list = File(p.join(stagingDir.path, 'down.txt'));
+      await list.writeAsString(fetch.map((id) => '$id.bin').join('\n'));
+      await remote.copy(dir, down.path, filesFrom: list.path);
+      for (final id in fetch) {
+        final file = File(p.join(down.path, '$id.bin'));
+        final record = file.existsSync()
+            ? await _sealer.open(
+                key,
+                id,
+                await file.readAsBytes(),
+                hint: store.get(id)?.type,
+              )
+            : null;
+        if (record == null) {
+          unreadable++;
+        } else {
+          opened.add(record);
+        }
+      }
+    }
+
+    // 2. Merge (last writer wins; tombstone wins a tie).
+    var conflicts = 0;
+    for (final r in opened) {
+      final mine = store.get(r.id);
+      if (mine != null &&
+          _local.pushed[r.id] != recordStamp(mine) &&
+          recordStamp(mine) != recordStamp(r)) {
+        conflicts++;
+      }
+    }
+    final applied = await store.merge(opened);
+    for (final r in opened) {
+      _local.remoteSigs[r.id] = sigs[r.id]!;
+      _local.pushed[r.id] = recordStamp(r);
+    }
+    // Files that vanished remotely: forget them so a live local copy is
+    // pushed again; never delete anything here.
+    for (final id in _local.remoteSigs.keys.toList()) {
+      if (!sigs.containsKey(id)) {
+        _local.remoteSigs.remove(id);
+        _local.pushed.remove(id);
+      }
+    }
+    await stateStore.save(_local);
+
+    // 3. Garbage-collect old tombstones.
+    final purged = await _collectTombstones(dir, sigs);
+
+    // 4. Push local changes in one batch.
+    final snapshot = store.all();
+    final pending = _pending(snapshot);
+    if (pending.isNotEmpty) {
+      final up = await _freshDir('up');
+      for (final r in pending) {
+        await File(p.join(up.path, '${r.id}.bin')).writeAsBytes(
+          await _sealer.seal(key, r),
+          flush: true,
+        );
+      }
+      await remote.copy(up.path, dir, ignoreTimes: true);
+      for (final r in pending) {
+        _local.pushed[r.id] = recordStamp(r);
+      }
+      await _refreshSigs(cfg, header, pending.map((r) => r.id));
+      await stateStore.save(_local);
+    }
+
+    return SyncResult(
+      pushed: pending.length,
+      pulled: applied.length,
+      conflictsResolved: conflicts,
+      unreadable: unreadable,
+      purged: purged,
+    );
+  }
+
+  Future<int> _collectTombstones(String dir, Map<String, String> sigs) async {
+    final cutoff = _clock() - tombstoneRetention.inMilliseconds;
+    final done = <String>[];
+    for (final r in store.all()) {
+      if (!r.deleted || r.updatedAt >= cutoff) {
+        continue;
+      }
+      if (!sigs.containsKey(r.id)) {
+        done.add(r.id); // already gone from the remote
+      } else if (_local.pushed[r.id] == recordStamp(r) &&
+          _local.remoteSigs[r.id] == sigs[r.id]) {
+        // The remote file is exactly the tombstone we know.
+        await remote.deleteFile('$dir/${r.id}.bin');
+        done.add(r.id);
+      }
+    }
+    if (done.isEmpty) {
+      return 0;
+    }
+    final n = await store.purgeTombstones(done);
+    for (final id in done) {
+      _local.remoteSigs.remove(id);
+      _local.pushed.remove(id);
+    }
+    await stateStore.save(_local);
+    return n;
+  }
+
+  /// Records the remote signatures of files we just wrote, so the next sync
+  /// does not download our own upload. Best effort.
+  Future<void> _refreshSigs(
+    SyncConfig cfg,
+    VaultHeader header,
+    Iterable<String> ids,
+  ) async {
+    try {
+      final listing = await remote.lsjson('${cfg.base}/${header.recordsDir}');
+      final want = ids.toSet();
+      for (final e in listing ?? const <RemoteEntry>[]) {
+        final id = _idOf(e.name);
+        if (id != null && want.contains(id)) {
+          _local.remoteSigs[id] = e.signature;
+        }
+      }
+    } on SyncException {
+      // The next sync simply fetches them again.
+    }
+  }
+
+  // ---- backup -------------------------------------------------------------
+
+  /// All records (tombstones too) sealed under the vault key.
+  Future<Uint8List> buildBackup() async {
+    final cfg = _requireConfig();
+    final key = _key ?? (throw const NoVaultException());
+    final header = await _readHeader(cfg) ?? (throw const NoVaultException());
+    return _backups.encode(
+      key: key,
+      vault: header,
+      records: store.all(),
+      now: _clock(),
+    );
+  }
+
+  String backupFileName() {
+    final d = DateTime.fromMillisecondsSinceEpoch(_clock(), isUtc: true);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'termiux-backup-${d.year}-${two(d.month)}-${two(d.day)}.tvault';
+  }
+
+  /// Writes the backup into `<remote>:<folder>/termiux/backups/`; returns its
+  /// remote path.
+  Future<String> exportBackupToRemote() => _locked(() async {
+    final cfg = _requireConfig();
+    final bytes = await buildBackup();
+    final file = File(p.join(stagingDir.path, backupFileName()));
+    await stagingDir.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    try {
+      final dst = '${cfg.base}/backups/${backupFileName()}';
+      await remote.copyTo(file.path, dst);
+      return dst;
+    } finally {
+      await _wipeStaging();
+    }
+  });
+
+  Future<List<String>> listRemoteBackups() async {
+    final cfg = _requireConfig();
+    final listing = await remote.lsjson('${cfg.base}/backups');
+    return [
+      for (final e in listing ?? const <RemoteEntry>[])
+        if (e.name.endsWith('.tvault')) e.name,
+    ]..sort();
+  }
+
+  Future<int> importRemoteBackup(String name, {String? passphrase}) async {
+    final cfg = _requireConfig();
+    final text = await remote.cat('${cfg.base}/backups/$name');
+    if (text == null) {
+      throw const SyncException('That backup is no longer on the remote.');
+    }
+    return importBackup(
+      Uint8List.fromList(utf8.encode(text)),
+      passphrase: passphrase,
+    );
+  }
+
+  /// Merges a `.tvault` into the store (last writer wins, like a sync) and
+  /// pushes the result. A backup from this vault opens with the saved key;
+  /// one from another vault needs its [passphrase]
+  /// ([BackupPassphraseRequired] otherwise). Returns the records applied.
+  Future<int> importBackup(Uint8List bytes, {String? passphrase}) async {
+    final (header, sealed) = _backups.parse(bytes);
+    Uint8List? key;
+    final mine = _key;
+    if (mine != null &&
+        base64Encode(header.salt) == _local.saltB64 &&
+        header.kdf == _crypto.kdf) {
+      key = mine;
+    } else {
+      if (passphrase == null) {
+        throw const BackupPassphraseRequired();
+      }
+      if (header.kdf != _crypto.kdf) {
+        throw SyncException(
+          'The backup uses KDF "${header.kdf}"; this build uses '
+          '"${_crypto.kdf}".',
+        );
+      }
+      key = await _crypto.deriveKey(passphrase, header.salt);
+      await _verifyCheck(key, header.check);
+    }
+    final records = await _backups.decrypt(key, sealed);
+    final applied = await _locked(() => store.merge(records));
+    if (isConfigured) {
+      try {
+        await syncNow();
+      } on Object {
+        // The merge is safe locally; the error is in [state].
+      }
+    }
+    return applied.length;
+  }
+
+  // ---- internals ----------------------------------------------------------
+
+  SyncConfig _requireConfig() =>
+      _local.config ?? (throw const SyncException('Choose a remote first.'));
+
+  Future<VaultHeader?> _readHeader(SyncConfig cfg) async {
+    final text = await remote.cat('${cfg.base}/vault.json');
+    return text == null ? null : VaultHeader.decode(text);
+  }
+
+  Future<void> _writeHeader(SyncConfig cfg, VaultHeader header) async {
+    final file = File(p.join(stagingDir.path, 'vault.json'));
+    await stagingDir.create(recursive: true);
+    await file.writeAsString(header.encode(), flush: true);
+    try {
+      await remote.copyTo(file.path, '${cfg.base}/vault.json');
+    } finally {
+      await _wipeStaging();
+    }
+  }
+
+  Future<Uint8List> _sealCheck(Uint8List key) => _crypto.seal(
+    key,
+    Uint8List.fromList(utf8.encode(_checkPlain)),
+    aad: Uint8List.fromList(utf8.encode(_checkAad)),
+  );
+
+  Future<void> _verifyCheck(Uint8List key, Uint8List check) async {
+    try {
+      final plain = await _crypto.open(
+        key,
+        check,
+        aad: Uint8List.fromList(utf8.encode(_checkAad)),
+      );
+      if (utf8.decode(plain) == _checkPlain) {
+        return;
+      }
+    } on VaultCryptoException {
+      // fall through
+    }
+    throw const WrongPassphraseException();
+  }
+
+  Future<Uint8List> _deriveAndVerify(
+    String passphrase,
+    VaultHeader header,
+  ) async {
+    if (header.kdf != _crypto.kdf) {
+      throw SyncException(
+        'This vault uses KDF "${header.kdf}"; this build uses '
+        '"${_crypto.kdf}". Use a matching Termiux version.',
+      );
+    }
+    final key = await _crypto.deriveKey(passphrase, header.salt);
+    await _verifyCheck(key, header.check);
+    return key;
+  }
+
+  /// Makes this device a member of the vault. Existing local records are
+  /// kept; the cursor starts empty, so the first sync merges both sides.
+  Future<void> _adopt(SyncConfig cfg, VaultHeader h, Uint8List key) async {
+    _key = key;
+    await stateStore.writeKey(key);
+    _local = SyncLocalState()
+      ..config = cfg
+      ..vaultId = h.vaultId
+      ..saltB64 = base64Encode(h.salt)
+      ..generation = h.generation;
+    await stateStore.save(_local);
+    _emit();
+  }
+
+  Future<void> _syncAfterSetup() async {
+    try {
+      await _runSync();
+    } on SyncException {
+      // Membership is saved; the error shows in [state].
+    }
+  }
+
+  Future<Directory> _freshDir(String name) async {
+    final d = Directory(p.join(stagingDir.path, name));
+    if (d.existsSync()) {
+      await d.delete(recursive: true);
+    }
+    await d.create(recursive: true);
+    return d;
+  }
+
+  Future<void> _wipeStaging() async {
+    try {
+      if (stagingDir.existsSync()) {
+        await stagingDir.delete(recursive: true);
+      }
+    } on FileSystemException {
+      // Wiped again next time.
+    }
+  }
+
+  static String? _idOf(String name) {
+    if (!name.endsWith('.bin')) {
+      return null;
+    }
+    final id = name.substring(0, name.length - 4);
+    return RegExp(r'^[A-Za-z0-9-]{1,64}$').hasMatch(id) ? id : null;
+  }
+
+  static String _hex(Uint8List b) =>
+      b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+  Future<T> _locked<T>(Future<T> Function() body) {
+    final result = _lock.then((_) => body());
+    _lock = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+}

@@ -13,7 +13,7 @@ class Tx {
   static const darkGrey4 = Color(0xff32364a);
   static const darkGrey6 = Color(0xff5a5e73);
   static const darkGrey7 = Color(0xff8d91a5);
-  static const lightGrey1 = Color(0xff798c94);
+  static const lightGrey1 = Color(0xff61747c); // was 798c94 (3.3:1), now 4.6:1
   static const lightGrey3 = Color(0xffa4b3ba);
   static const lightGrey4 = Color(0xffd5dde0);
   static const lightGrey5 = Color(0xffe6ebed);

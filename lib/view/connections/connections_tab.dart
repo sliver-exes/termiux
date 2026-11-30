@@ -234,8 +234,8 @@ class _SessionTile extends StatelessWidget {
                             maxLines: 9,
                             overflow: TextOverflow.clip,
                             style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
+                              fontFamily: 'UbuntuMono',
+                              fontSize: 12,
                               height: 1.4,
                               color: Tx.green,
                             ),

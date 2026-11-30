@@ -1,0 +1,49 @@
+name: Codegen
+
+# Manual only. Regenerates the flutter_rust_bridge bindings (lib/src/rust and
+# rust/src/frb_generated.rs) and runs the crate's unit tests. The generated
+# files come back as the `frb-generated` artifact to commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codegen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Rust unit tests
+        working-directory: rust
+        run: cargo test --lib
+
+      - name: Install flutter_rust_bridge_codegen
+        run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+
+      - name: Generate bindings
+        run: flutter_rust_bridge_codegen generate
+
+      - name: Show changes
+        run: git status --short
+
+      - name: Upload generated files
+        uses: actions/upload-artifact@v4
+        with:
+          name: frb-generated
+          path: |
+            lib/src/rust
+            rust/src/frb_generated.rs

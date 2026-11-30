@@ -1,0 +1,518 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:termiux/app/services.dart';
+import 'package:termiux/data/models/host.dart';
+import 'package:termiux/session/app_session.dart';
+import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/ssh/remote_ops.dart';
+import 'package:termiux/view/sftp/sftp_ops.dart';
+import 'package:termiux/view/transfer/host_session.dart';
+import 'package:termiux/view/transfer/relay.dart';
+import 'package:termiux/view/transfer/transfer_entry.dart';
+import 'package:termiux/view/transfer/transfers.dart';
+import 'package:termiux/view/transfer/transfers_screen.dart';
+
+Future<void> openDualSftp(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => const DualSftpScreen()));
+
+/// One side of the dual-pane browser: its own host and folder.
+class _Pane {
+  Host? host;
+  AppSession? session;
+  String path = '/';
+  List<SftpEntry> entries = const [];
+  bool loading = false;
+  String? error;
+  final Set<String> selected = {};
+
+  SftpClient? get client => session?.sftp;
+}
+
+/// Two SFTP panes, each with its own host and folder (Termius style). On a
+/// phone one pane shows at a time with a toggle; wide screens show both.
+/// Selected items of one pane are copied into the other pane's folder
+/// directly from server to server; the phone relay is a warned fallback.
+class DualSftpScreen extends StatefulWidget {
+  const DualSftpScreen({
+    super.key,
+    this.hosts,
+    this.connect,
+    this.controller,
+  });
+
+  final List<Host>? hosts;
+
+  /// Gives a connected session with SFTP for a host; defaults to the app's.
+  final Future<AppSession?> Function(BuildContext, Host)? connect;
+  final TransfersController? controller;
+
+  @override
+  State<DualSftpScreen> createState() => _DualSftpScreenState();
+}
+
+class _DualSftpScreenState extends State<DualSftpScreen> {
+  final _panes = [_Pane(), _Pane()];
+  int _active = 0;
+
+  TransfersController get _transfers =>
+      widget.controller ?? TransfersController.instance;
+  List<Host> get _hosts => widget.hosts ?? Services.instance.hosts.list();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_transfers.load());
+  }
+
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _chooseHost(int i) async {
+    final host = await showModalBottomSheet<Host>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final h in _hosts)
+              ListTile(
+                key: Key('host-${h.label}'),
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(h.label.isEmpty ? h.address : h.label),
+                subtitle: Text(h.address),
+                onTap: () => Navigator.of(ctx).pop(h),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (host == null || !mounted) return;
+    final connect = widget.connect ?? sftpSessionFor;
+    final s = await connect(context, host);
+    if (s?.sftp == null || !mounted) return;
+    final pane = _panes[i];
+    setState(() {
+      pane
+        ..host = host
+        ..session = s
+        ..selected.clear();
+    });
+    final home = await SftpOps(s!.sftp!).home();
+    await _load(i, home);
+  }
+
+  Future<void> _load(int i, String path) async {
+    final pane = _panes[i];
+    final client = pane.client;
+    if (client == null) return;
+    setState(() {
+      pane
+        ..loading = true
+        ..error = null;
+    });
+    try {
+      final list = await client.list(path);
+      list.sort((a, b) {
+        if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+      if (!mounted) return;
+      setState(() {
+        pane
+          ..path = path
+          ..entries = list
+          ..selected.clear()
+          ..loading = false;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        pane
+          ..loading = false
+          ..error = '$e';
+      });
+    }
+  }
+
+  void _toggle(_Pane pane, SftpEntry e) => setState(() {
+    if (!pane.selected.remove(e.name)) pane.selected.add(e.name);
+  });
+
+  bool get _canTransfer {
+    final a = _panes[_active];
+    final b = _panes[1 - _active];
+    return a.selected.isNotEmpty && a.client != null && b.client != null;
+  }
+
+  Future<void> _transfer() async {
+    final a = _panes[_active];
+    final b = _panes[1 - _active];
+    final srcHost = a.host;
+    final dstHost = b.host;
+    if (srcHost == null || dstHost == null) return;
+    final paths = [for (final n in a.selected) joinRemote(a.path, n)]..sort();
+    final addr = await _confirm(srcHost, dstHost, paths.length, b.path);
+    if (addr == null || !mounted) return;
+    final conn = a.session?.connection;
+    final dconn = b.session?.connection;
+    final hostKey = dconn == null ? null : openSshHostKey(dconn);
+    if (conn is! SshRemoteOps || hostKey == null) {
+      await _offerRelay(
+        'This connection cannot run a direct transfer.',
+        a,
+        b,
+        paths,
+      );
+      return;
+    }
+    try {
+      final creds = Services.instance.credentials.resolve(dstHost);
+      final ops = conn as SshRemoteOps;
+      final job = await ops.startDetachedTransfer(
+        dest: TransferDestination(
+          host: addr,
+          port: dstHost.port,
+          username: creds.username,
+          hostKeyOpenssh: hostKey,
+        ),
+        destination: dconn,
+        sourcePaths: paths,
+        destPath: b.path,
+      );
+      await _transfers.add(
+        TransferRecord(
+          id: '${DateTime.now().microsecondsSinceEpoch}',
+          srcHostId: srcHost.id,
+          srcLabel: _name(srcHost),
+          dstHostId: dstHost.id,
+          dstLabel: _name(dstHost),
+          dstAddress: addr,
+          paths: paths,
+          destPath: b.path,
+          job: job,
+          startedAt: DateTime.now(),
+        ),
+        source: ops,
+        destination: dconn,
+      );
+      if (!mounted) return;
+      setState(a.selected.clear);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Transfer started on the source server. It keeps running if '
+              'you close the app.',
+            ),
+            action: SnackBarAction(
+              label: 'Transfers',
+              onPressed: () => unawaited(openTransfers(context)),
+            ),
+          ),
+        );
+    } on Object catch (e) {
+      if (!mounted) return;
+      await _offerRelay('$e', a, b, paths);
+    }
+  }
+
+  String _name(Host h) => h.label.isEmpty ? h.address : h.label;
+
+  /// Returns the destination address as the source reaches it, or null.
+  Future<String?> _confirm(Host src, Host dst, int count, String to) {
+    final addr = TextEditingController(text: dst.address);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Transfer to other pane'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$count item${count == 1 ? '' : 's'} from ${_name(src)} to '
+              '${_name(dst)}:$to. The data goes straight from ${_name(src)} '
+              'to ${_name(dst)}, not through this phone.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('destAddr'),
+              controller: addr,
+              decoration: InputDecoration(
+                labelText: 'Address of ${_name(dst)} as ${_name(src)} sees it',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('startTransfer'),
+            onPressed: () => Navigator.of(ctx).pop(addr.text.trim()),
+            child: const Text('Start'),
+          ),
+        ],
+      ),
+    ).whenComplete(addr.dispose);
+  }
+
+  Future<void> _offerRelay(
+    String why,
+    _Pane a,
+    _Pane b,
+    List<String> paths,
+  ) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Direct transfer not possible'),
+        content: Text(
+          '$why\n\nYou can relay through this phone instead. Every byte then '
+          'passes through the phone: it is slow, uses the phone\'s data and '
+          'stops if the app closes or the phone sleeps. Not meant for large '
+          'data.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('relayAnyway'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Relay through phone'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    await _relay(a, b, paths);
+  }
+
+  Future<void> _relay(_Pane a, _Pane b, List<String> paths) async {
+    final cancel = TransferCancel();
+    final note = ValueNotifier<String>('Starting');
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Relaying through this phone'),
+          content: ValueListenableBuilder<String>(
+            valueListenable: note,
+            builder: (_, v, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [const LinearProgressIndicator(), Text(v)],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: cancel.cancel, child: const Text('Cancel')),
+          ],
+        ),
+      ),
+    );
+    String? failure;
+    try {
+      for (final from in paths) {
+        final name = from.split('/').where((s) => s.isNotEmpty).last;
+        await relayCopy(
+          src: a.client!,
+          from: from,
+          dst: b.client!,
+          to: joinRemote(b.path, name),
+          cancel: cancel,
+          onProgress: (done, total) => note.value = '$name: $done of $total B',
+        );
+      }
+    } on RelayCancelled {
+      failure = 'Relay cancelled.';
+    } on Object catch (e) {
+      failure = '$e';
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    note.dispose();
+    _toast(failure ?? 'Copied through this phone.');
+    setState(a.selected.clear);
+    unawaited(_load(1 - _active, b.path));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _transfers,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(
+        title: const Text('Dual SFTP'),
+        actions: [
+          IconButton(
+            key: const Key('openTransfers'),
+            tooltip: 'Transfers',
+            onPressed: () => unawaited(openTransfers(context)),
+            icon: Badge(
+              isLabelVisible: _transfers.runningCount > 0,
+              label: Text('${_transfers.runningCount}'),
+              child: const Icon(Icons.swap_horiz),
+            ),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth >= 720) {
+            return Row(
+              children: [
+                Expanded(child: _paneView(0)),
+                const VerticalDivider(width: 1),
+                Expanded(child: _paneView(1)),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: SegmentedButton<int>(
+                  key: const Key('paneToggle'),
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(_title(0))),
+                    ButtonSegment(value: 1, label: Text(_title(1))),
+                  ],
+                  selected: {_active},
+                  onSelectionChanged: (s) => setState(() => _active = s.first),
+                ),
+              ),
+              Expanded(child: _paneView(_active)),
+            ],
+          );
+        },
+      ),
+      bottomNavigationBar: _selectionBar(),
+    ),
+  );
+
+  String _title(int i) {
+    final h = _panes[i].host;
+    final n = _panes[i].selected.length;
+    final base = h == null ? 'Pane ${i + 1}' : _name(h);
+    return n > 0 ? '$base ($n)' : base;
+  }
+
+  Widget? _selectionBar() {
+    final a = _panes[_active];
+    if (a.selected.isEmpty) return null;
+    return Material(
+      elevation: 8,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Flexible(child: Text('${a.selected.length} selected')),
+              TextButton(
+                key: const Key('clearSelection'),
+                onPressed: () => setState(a.selected.clear),
+                child: const Text('Clear'),
+              ),
+              const Spacer(),
+              Flexible(
+                child: FilledButton.icon(
+                  key: const Key('transferToOther'),
+                  onPressed: _canTransfer ? () => unawaited(_transfer()) : null,
+                  icon: const Icon(Icons.send),
+                  label: const Text(
+                    'Transfer to other pane',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paneView(int i) {
+    final pane = _panes[i];
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      key: Key('pane$i'),
+      children: [
+        ListTile(
+          dense: true,
+          tileColor: scheme.surfaceContainerHighest,
+          leading: IconButton(
+            key: Key('up$i'),
+            icon: const Icon(Icons.arrow_upward),
+            onPressed: pane.client == null || pane.path == '/'
+                ? null
+                : () => unawaited(_load(i, parentRemote(pane.path))),
+          ),
+          title: Text(pane.host == null ? 'Choose a host' : pane.path),
+          subtitle: pane.host == null ? null : Text(_name(pane.host!)),
+          trailing: TextButton(
+            key: Key('paneHost$i'),
+            onPressed: () => unawaited(_chooseHost(i)),
+            child: Text(pane.host == null ? 'Host' : 'Change'),
+          ),
+        ),
+        Expanded(child: _list(i, pane)),
+      ],
+    );
+  }
+
+  Widget _list(int i, _Pane pane) {
+    if (pane.client == null) {
+      return const Center(child: Text('Pick a host for this pane'));
+    }
+    if (pane.loading) return const Center(child: CircularProgressIndicator());
+    if (pane.error != null) return Center(child: Text(pane.error!));
+    if (pane.entries.isEmpty) return const Center(child: Text('Empty folder'));
+    return ListView.builder(
+      itemCount: pane.entries.length,
+      itemBuilder: (_, n) {
+        final e = pane.entries[n];
+        final sel = pane.selected.contains(e.name);
+        return ListTile(
+          key: Key('entry$i-${e.name}'),
+          selected: sel,
+          leading: Icon(
+            e.isDirectory ? Icons.folder_outlined : Icons.insert_drive_file,
+          ),
+          title: Text(e.name),
+          subtitle: e.isDirectory ? null : Text(_size(e.size)),
+          onTap: e.isDirectory
+              ? () => unawaited(_load(i, joinRemote(pane.path, e.name)))
+              : () => _toggle(pane, e),
+          onLongPress: () => _toggle(pane, e),
+          trailing: Checkbox(
+            key: Key('sel$i-${e.name}'),
+            value: sel,
+            onChanged: (_) => _toggle(pane, e),
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _size(int b) {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var v = b.toDouble();
+  var k = 0;
+  while (v >= 1024 && k < u.length - 1) {
+    v /= 1024;
+    k++;
+  }
+  return '${v.toStringAsFixed(k == 0 ? 0 : 1)} ${u[k]}';
+}

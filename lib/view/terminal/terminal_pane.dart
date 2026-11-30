@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
@@ -11,6 +12,8 @@ import 'package:termiux/core/terminal/terminal_keys.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/terminal/extra_keys_bar.dart';
+import 'package:termiux/terminal/terminal_session.dart';
+import 'package:termiux/terminal/termux_glue.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 
 /// The xterm view of one [AppSession] with the two-row extra-keys bar
@@ -40,6 +43,14 @@ class _TerminalPaneState extends State<TerminalPane> {
   final _ctrl = StickyModifier();
   final _alt = StickyModifier();
 
+  // Android: Termux's own terminal view (native long-press selection with
+  // handles and the Copy/Paste menu). Elsewhere: xterm.
+  final bool _termux = useTermuxTerminalView;
+  final _termuxController = TermuxTerminalController();
+  final List<StreamSubscription<Object?>> _termuxSubs = [];
+  bool _prefsLoaded = false;
+  TerminalSession? _sizedShell;
+
   TerminalThemeChoice _themeChoice = TerminalThemeChoice.terminalBlack;
   TerminalFont _font = TerminalFont.defaultFont;
   double _fontSize = terminalFontSizeDefault;
@@ -53,12 +64,87 @@ class _TerminalPaneState extends State<TerminalPane> {
   void initState() {
     super.initState();
     s.inputFilter = _applyArmedModifiers;
+    if (_termux) {
+      _termuxController
+        ..minFontSize = terminalFontSizeMin
+        ..maxFontSize = terminalFontSizeMax;
+      // Replay what the session already received (tab switch), then follow.
+      for (final chunk in s.rawHistory) {
+        _termuxController.write(chunk);
+      }
+      _termuxSubs.addAll([
+        s.rawOutput.listen(_termuxController.write),
+        _termuxController.onInput.listen(_onNativeInput),
+        _termuxController.onResize.listen((z) => s.shell?.resize(z.cols, z.rows)),
+        _termuxController.onFontSizeChanged.listen(_onNativeFontSize),
+        _termuxController.onModifierUsed.listen(_onNativeModifierUsed),
+      ]);
+      _sizedShell = s.shell;
+      s.addListener(_syncShellSize);
+    }
     unawaited(_loadPrefs());
   }
+
+  // A new shell (connect, reconnect) opens at the xterm size; tell it the
+  // native view's size.
+  void _syncShellSize() {
+    final shell = s.shell;
+    if (shell != null && !identical(shell, _sizedShell)) {
+      _sizedShell = shell;
+      shell.resize(_termuxController.cols, _termuxController.rows);
+    }
+  }
+
+  // Termux view: the native side already applied sticky Ctrl/Alt and encoded
+  // keys with the emulator's own handling, so the bytes go straight out.
+  void _onNativeInput(Uint8List bytes) {
+    if (_inputEnabled) s.shell?.write(bytes);
+  }
+
+  void _onNativeFontSize(double size) {
+    if (mounted) setState(() => _fontSize = size);
+    unawaited(_repo.setTerminalFontSize(size).catchError((Object _) {}));
+  }
+
+  void _onNativeModifierUsed(TermuxModifierKey key) {
+    if (key == TermuxModifierKey.ctrl) {
+      _ctrl.consume();
+    } else {
+      _alt.consume();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _syncModifiers() {
+    if (_termux) {
+      unawaited(
+        _termuxController.setModifiers(
+          ctrl: termuxModifierFor(_ctrl.state),
+          alt: termuxModifierFor(_alt.state),
+        ),
+      );
+    }
+  }
+
+  TermuxTerminalConfig _termuxConfig(TerminalTheme theme) =>
+      TermuxTerminalConfig(
+        fontSize: _fontSize,
+        typefaceAsset: termuxTypefaceAsset(_font),
+        colors: termuxColorsFromTheme(theme),
+        boldAsBright: _brightBold,
+        scrollback: terminalScrollbackDefault,
+      );
 
   @override
   void dispose() {
     if (s.inputFilter == _applyArmedModifiers) s.inputFilter = null;
+    if (_termux) {
+      s.removeListener(_syncShellSize);
+      for (final sub in _termuxSubs) {
+        unawaited(sub.cancel());
+      }
+      _termuxController.dispose();
+    }
     _focusNode.dispose();
     _controller.dispose();
     super.dispose();
@@ -81,6 +167,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     } on Object {
       // Keep the defaults.
     }
+    if (mounted) setState(() => _prefsLoaded = true);
   }
 
   // Soft-keyboard text and hardware keys: a single typed character picks up
@@ -106,14 +193,21 @@ class _TerminalPaneState extends State<TerminalPane> {
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
-    _sendInput(
-      specialKeySequence(
-        key,
-        ctrl: ctrl,
-        alt: alt,
-        applicationCursor: s.terminal.cursorKeysMode,
-      ),
-    );
+    _syncModifiers();
+    if (_termux) {
+      unawaited(
+        _termuxController.sendKey(termuxKeyFor(key), ctrl: ctrl, alt: alt),
+      );
+    } else {
+      _sendInput(
+        specialKeySequence(
+          key,
+          ctrl: ctrl,
+          alt: alt,
+          applicationCursor: s.terminal.cursorKeysMode,
+        ),
+      );
+    }
     _focusKeyboard(clearSelection: false);
   }
 
@@ -122,6 +216,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
+    _syncModifiers();
     _sendInput(applyModifiersToText(text, ctrl: ctrl, alt: alt));
     _focusKeyboard(clearSelection: false);
   }
@@ -129,6 +224,7 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _tapCtrl() {
     if (_inputEnabled) {
       setState(_ctrl.tap);
+      _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
   }
@@ -136,17 +232,27 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _tapAlt() {
     if (_inputEnabled) {
       setState(_alt.tap);
+      _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
   }
 
   void _focusKeyboard({bool clearSelection = true}) {
     if (!_inputEnabled) return;
+    if (_termux) {
+      if (clearSelection) unawaited(_termuxController.clearSelection());
+      unawaited(_termuxController.showKeyboard());
+      return;
+    }
     if (clearSelection) _controller.clearSelection();
     _viewKey.currentState?.requestKeyboard();
   }
 
   void _hideKeyboard() {
+    if (_termux) {
+      unawaited(_termuxController.hideKeyboard());
+      return;
+    }
     _viewKey.currentState?.closeKeyboard();
     SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   }
@@ -174,6 +280,10 @@ class _TerminalPaneState extends State<TerminalPane> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final theme = buildTerminalThemeFor(_themeChoice, colorScheme);
+    if (_termux && _prefsLoaded) {
+      // Idempotent: only changed settings reach the native view.
+      unawaited(_termuxController.updateConfig(_termuxConfig(theme)));
+    }
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
@@ -258,7 +368,16 @@ class _TerminalPaneState extends State<TerminalPane> {
                   children: [
                     IgnorePointer(
                       ignoring: connecting,
-                      child: RepaintBoundary(
+                      child: _termux
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: _prefsLoaded
+                                  ? TermuxTerminalView(
+                                      controller: _termuxController,
+                                    )
+                                  : const SizedBox.shrink(),
+                            )
+                          : RepaintBoundary(
                         child: PinchZoomDetector(
                           onStart: _zoomStart,
                           onScale: _zoomUpdate,

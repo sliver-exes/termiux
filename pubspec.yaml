@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.1.1+2
+version: 0.2.0+3
 
 environment:
   sdk: ^3.11.5
@@ -47,6 +47,9 @@ dependencies:
   # plus a small bold-as-bright patch (from PVE Manager).
   xterm:
     path: packages/xterm
+  # Android terminal: Termux's own TerminalView (vendored, see its NOTICE).
+  termux_terminal_view:
+    path: packages/termux_terminal_view
   flutter_secure_storage: 10.0.0
   local_auth: ^3.0.2
   file_picker: ^13.4.1
@@ -116,6 +119,7 @@ flutter:
   assets:
     - assets/os/
     - assets/licenses/
+    - assets/app_icons/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

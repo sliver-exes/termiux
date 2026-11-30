@@ -81,6 +81,7 @@ void main() {
       FakeRclone(Directory(p.join(tmp.path, 'remote'))..createSync()),
       tmp,
       clock: () => now,
+      config: const SyncConfig(remote: 'fake', folder: 'sync'),
       mediaStore: channel,
     );
     await d.engine.createVault(_pass);

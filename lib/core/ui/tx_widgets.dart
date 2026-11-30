@@ -433,10 +433,13 @@ class TxBackLabel extends StatelessWidget {
                   children: [
                     const Icon(Icons.arrow_back_rounded, size: 24),
                     const SizedBox(width: 4.9),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w400,
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w400),
                       ),
                     ),
                   ],

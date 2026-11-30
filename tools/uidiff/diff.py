@@ -177,7 +177,8 @@ def report(out, html_path, numbers):
          '<h1>Termiux vs Termius: before and after</h1>',
          f'<p>Baseline: Termius Android 8.0.2, 1080x2400 at 420 dpi (1 dp = 2.625 px). Before = round {first}, after = round {last} '
          f'({len(rounds)} rounds). Tolerance +-{TOL:g} dp for left/top/height; colour distance 48 (text) and 12 (background). '
-         'Widths differ by font (Inter vs the Termius system font) and are listed but not counted.</p>',
+         'Widths differ by font (Inter vs the Termius system font) and are not counted; a label that keeps its centre or right edge counts as aligned. '
+         'Rows marked missing are content Termius has and Termiux does not (accounts, live sessions, Quick Import, OS-specific data).</p>',
          '<table><tr><th>Scene</th><th>Mismatches before</th><th>Mismatches after</th></tr>']
     for s in A:
         h.append(f'<tr><td>{s}</td><td>{A[s]["issues"]}</td><td>{B.get(s, {}).get("issues", "-")}</td></tr>')

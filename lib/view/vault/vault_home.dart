@@ -70,7 +70,7 @@ class _VaultHomeState extends State<VaultHome> {
           })
         >[
           (
-            icon: Icons.storage_rounded,
+            icon: Icons.dns_rounded,
             label: 'Hosts',
             count: s.hosts.list().length,
             page: () => const HostsPage(),

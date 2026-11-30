@@ -196,7 +196,7 @@ void main() {
         ),
       );
       await settle(tester, 3);
-      await tester.tap(find.byKey(const Key('sftpMore_readme.txt')));
+      await tester.tap(find.byKey(const Key('sftpEntry_readme.txt')));
       await settle(tester, 5);
       await tester.tap(find.byKey(const Key('action_Download')));
       await settle(tester, 8);

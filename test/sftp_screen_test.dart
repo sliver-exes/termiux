@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 
@@ -40,7 +41,58 @@ Future<ChmodSftp> _show(WidgetTester tester, {SftpLocalIo? io}) async {
   return c;
 }
 
+/// Listing with modes and dates.
+class _DatedSftp extends ChmodSftp {
+  _DatedSftp({super.files});
+
+  @override
+  Future<List<SftpEntry>> list(String path) async => [
+    for (final e in await super.list(path))
+      SftpEntry(
+        name: e.name,
+        isDirectory: e.isDirectory,
+        size: e.size,
+        modified: DateTime(2026, 11, 29, 22, 5),
+        permissions: e.isDirectory ? 0x1ed : 0x1b4,
+      ),
+  ];
+}
+
 void main() {
+  testWidgets('rows show size, mode string and date like Termius', (
+    tester,
+  ) async {
+    final c = _DatedSftp(
+      files: {
+        '/a.txt': [1, 2, 3, 4, 5, 6],
+        '/big.bin': List<int>.filled(3145728, 1),
+        '/d/x': [1],
+      },
+    );
+    await tester.pumpWidget(
+      wrap(SftpScreen(title: 'h', client: c, initialPath: '/')),
+    );
+    await settle(tester, 3);
+    expect(find.text('6 bytes'), findsOneWidget);
+    expect(find.text('3.0 MB'), findsOneWidget);
+    expect(find.text('-rw-rw-r--'), findsWidgets);
+    expect(find.text('drwxr-xr-x'), findsOneWidget);
+    expect(find.text('11/29/26 10:05 PM'), findsWidgets);
+  });
+
+  testWidgets('search filters the folder listing', (tester) async {
+    await _show(tester);
+    await tester.tap(find.byKey(const Key('sftpSearch')));
+    await settle(tester, 3);
+    await tester.enterText(find.byKey(const Key('sftpSearchField')), 'read');
+    await settle(tester, 3);
+    expect(find.byKey(const Key('sftpEntry_readme.txt')), findsOneWidget);
+    expect(find.byKey(const Key('sftpEntry_notes.txt')), findsNothing);
+    await tester.tap(find.byKey(const Key('sftpSearchClose')));
+    await settle(tester, 3);
+    expect(find.byKey(const Key('sftpEntry_notes.txt')), findsOneWidget);
+  });
+
   testWidgets('navigate into a folder and back up; hidden files toggle', (
     tester,
   ) async {
@@ -67,7 +119,7 @@ void main() {
 
   testWidgets('rename a file', (tester) async {
     final c = await _show(tester);
-    await tester.tap(find.byKey(const Key('sftpMore_readme.txt')));
+    await tester.tap(find.byKey(const Key('sftpEntry_readme.txt')));
     await settle(tester, 5);
     await tester.tap(find.byKey(const Key('action_Rename')));
     await settle(tester, 5);
@@ -84,7 +136,7 @@ void main() {
     tester,
   ) async {
     final c = await _show(tester);
-    await tester.tap(find.byKey(const Key('sftpMore_notes.txt')));
+    await tester.tap(find.byKey(const Key('sftpEntry_notes.txt')));
     await settle(tester, 5);
     await tester.tap(find.byKey(const Key('action_Delete')));
     await settle(tester, 5);
@@ -94,7 +146,7 @@ void main() {
     await settle(tester, 5);
     expect(find.byKey(const Key('sftpEntry_notes.txt')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('sftpMore_notes.txt')));
+    await tester.tap(find.byKey(const Key('sftpEntry_notes.txt')));
     await settle(tester, 5);
     await tester.tap(find.byKey(const Key('action_Delete')));
     await settle(tester, 5);
@@ -107,14 +159,16 @@ void main() {
 
   testWidgets('mkdir and chmod', (tester) async {
     final c = await _show(tester);
-    await tester.tap(find.byKey(const Key('sftpMkdir')));
+    await tester.tap(find.byKey(const Key('sftpMenu')));
+    await settle(tester, 3);
+    await tester.tap(find.text('New folder'));
     await settle(tester, 5);
     await tester.enterText(find.byKey(const Key('sftpTextInput')), 'logs');
     await tester.tap(find.byKey(const Key('sftpTextOk')));
     await settle(tester, 3);
     expect(find.byKey(const Key('sftpEntry_logs')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('sftpMore_readme.txt')));
+    await tester.tap(find.byKey(const Key('sftpEntry_readme.txt')));
     await settle(tester, 5);
     await tester.tap(find.byKey(const Key('action_Permissions')));
     await settle(tester, 5);

@@ -132,9 +132,10 @@ def compare(base, ours, out, rnd):
             used.add(k)
             dl, dt, dh, dw = o['l'] - n['l'], o['t'] - n['t'], o['h'] - n['h'], o['w'] - n['w']
             if n['h'] - o['h'] > 8:
-                # Termius reports the whole field / row (text centred in it);
-                # ours is the text line, so compare the vertical centres.
-                dt = (o['t'] + o['h'] / 2) - (n['t'] + n['h'] / 2)
+                # Termius reports the whole field / row, with the text inside
+                # it; ours is the text line. The line must lie inside the box.
+                top, bot = n['t'] - 1, n['t'] + n['h'] + 1
+                dt = 0.0 if o['t'] >= top and o['t'] + o['h'] <= bot else min(abs(o['t'] - top), abs(o['t'] + o['h'] - bot))
                 dh = 0.0
             tb, tf = fg_colour(timg, n['l'], n['t'], n['w'], n['h'])
             ob, of = fg_colour(oimg, o['l'], o['t'], o['w'], o['h'])

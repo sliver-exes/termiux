@@ -338,16 +338,26 @@ Future<T?> pushPage<T>(BuildContext context, Widget page) => Navigator.of(
 
 /// White rounded card that groups form fields.
 class TxFormCard extends StatelessWidget {
-  const TxFormCard({super.key, this.title, required this.children});
+  const TxFormCard({
+    super.key,
+    this.title,
+    required this.children,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    this.boldTitle = false,
+  });
 
   final String? title;
   final List<Widget> children;
+  final EdgeInsets padding;
+
+  /// Draws the title as a dark 16 sp bold heading (Termius "Credentials").
+  final bool boldTitle;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: padding,
       decoration: BoxDecoration(
         color: context.tx.card,
         borderRadius: BorderRadius.circular(Tx.radiusCard),
@@ -360,9 +370,14 @@ class TxFormCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 title!,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(color: context.tx.muted),
+                style: boldTitle
+                    ? Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: context.tx.text,
+                      )
+                    : Theme.of(
+                        context,
+                      ).textTheme.titleSmall?.copyWith(color: context.tx.muted),
               ),
             ),
           ...children,
@@ -480,6 +495,239 @@ class TxBackLabel extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Hint colour of the Termius form rows (Group, Tags, SSH).
+const txFormHint = Color(0xff8fa1a8);
+
+/// Underlined text field with a floating label, as the Termius host form
+/// draws it: the label (12 sp) sits at the top of a 48.4 dp box once there is
+/// a value or focus, the 16 sp value is centred [valueCenter] dp below the top
+/// and the underline is at the bottom of the box.
+class TxField extends StatefulWidget {
+  const TxField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.keyboardType,
+    this.validator,
+    this.autocorrect = true,
+    this.obscureText = false,
+    this.suffix,
+    this.height = 48.4,
+    this.valueCenter = 29,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+  final bool autocorrect;
+  final bool obscureText;
+  final Widget? suffix;
+  final double height;
+  final double valueCenter;
+
+  @override
+  State<TxField> createState() => _TxFieldState();
+}
+
+class _TxFieldState extends State<TxField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    final theme = Theme.of(context);
+    final focused = _focus.hasFocus;
+    final floated = focused || widget.controller.text.isNotEmpty;
+    final valueStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w400,
+      color: tx.text,
+    );
+    final lineHeight = (valueStyle?.fontSize ?? 15) * (valueStyle?.height ?? 1.2);
+    return FormField<String>(
+      validator: (_) => widget.validator?.call(widget.controller.text),
+      builder: (state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: widget.height,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  top: floated ? -2 : widget.valueCenter - 9,
+                  child: IgnorePointer(
+                    child: Text(
+                      widget.label,
+                      style: floated
+                          ? theme.textTheme.bodySmall?.copyWith(
+                              color: focused ? Tx.blue : tx.muted,
+                            )
+                          : valueStyle?.copyWith(color: txFormHint),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: widget.suffix == null ? 0 : 40,
+                  top: widget.valueCenter - lineHeight / 2,
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    keyboardType: widget.keyboardType,
+                    autocorrect: widget.autocorrect,
+                    obscureText: widget.obscureText,
+                    style: valueStyle,
+                    onChanged: (_) => state.didChange(widget.controller.text),
+                    decoration: const InputDecoration.collapsed(hintText: null),
+                  ),
+                ),
+                if (widget.suffix != null)
+                  Positioned(
+                    right: 0,
+                    top: widget.valueCenter - 20,
+                    child: widget.suffix!,
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    height: focused ? 2 : 1,
+                    color: focused ? Tx.blue : Tx.lightGrey4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (state.hasError)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                state.errorText!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A form row that opens a chooser, drawn inline: hint ("Group") at the left,
+/// the chosen value after it and a round clear button when something is set.
+class TxInlineChooser extends StatelessWidget {
+  const TxInlineChooser({
+    super.key,
+    required this.label,
+    this.value,
+    this.onTap,
+    this.onClear,
+  });
+
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    final theme = Theme.of(context);
+    final has = value != null && value!.isNotEmpty;
+    return SizedBox(
+      height: 62.1,
+      child: Stack(
+        children: [
+          Positioned.fill(child: InkWell(onTap: onTap)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 8.7,
+            child: Container(height: 1, color: Tx.lightGrey4),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: false,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 61.3,
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: txFormHint,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      has ? value! : '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: tx.text,
+                      ),
+                    ),
+                  ),
+                  if (has && onClear != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2.6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: onClear,
+                        child: Tooltip(
+                          message: 'Clear',
+                          child: Container(
+                            width: 35,
+                            height: 35,
+                            decoration: const BoxDecoration(
+                              color: Tx.blue,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

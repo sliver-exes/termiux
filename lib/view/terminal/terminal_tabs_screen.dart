@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/os_icons.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
@@ -234,6 +236,9 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
   }
 }
 
+/// Strip of session tabs as Termius draws it: a back tile, one chip per
+/// session (the selected one filled darker, the others fading out to the
+/// left) and a "+" tile. The newest tab sits next to the "+" tile.
 class SessionTabStrip extends StatelessWidget {
   const SessionTabStrip({
     super.key,
@@ -243,6 +248,7 @@ class SessionTabStrip extends StatelessWidget {
     required this.onClose,
     required this.onAdd,
     required this.color,
+    this.onBack,
   });
   final List<AppSession> sessions;
   final AppSession selected;
@@ -251,85 +257,150 @@ class SessionTabStrip extends StatelessWidget {
   final VoidCallback onAdd;
   final Color color;
 
+  /// Back tile: leaves the session layer without closing anything.
+  final VoidCallback? onBack;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final tileColor = light
+        ? const Color(0xffdce2e4)
+        : scheme.surfaceContainerHighest;
+    final idleColor = light ? const Color(0xffe1e6e8) : scheme.surfaceContainerHigh;
+    final bar = light ? Tx.lightGrey6 : color;
+    final fg = context.tx.text;
+    final muted = context.tx.muted;
+    Widget square(Widget child, {Key? key, VoidCallback? onTap, String? tip}) =>
+        Tooltip(
+          message: tip ?? '',
+          child: Material(
+            key: key,
+            color: tileColor,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onTap,
+              child: SizedBox(width: 29.7, height: 29.3, child: Center(child: child)),
+            ),
+          ),
+        );
     return Material(
-      color: color,
+      color: bar,
       child: SizedBox(
-        height: 44,
-        child: Row(
-          children: [
-            Expanded(
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final s in sessions)
-                    InkWell(
-                      key: Key('tab_${s.id}'),
-                      onTap: () => onSelect(s),
-                      child: Container(
-                        padding: const EdgeInsets.only(left: 12),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              width: 2,
-                              color: s == selected
-                                  ? scheme.primary
-                                  : Colors.transparent,
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              s.isTerminal
-                                  ? Icons.terminal
-                                  : Icons.folder_open,
-                              size: 14,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.circle,
-                              size: 8,
-                              color: switch (s.status) {
-                                SessionStatus.connected => scheme.primary,
-                                SessionStatus.connecting => scheme.tertiary,
-                                _ => scheme.error,
-                              },
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              s.title,
-                              style: TextStyle(
-                                fontWeight: s == selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                            IconButton(
-                              key: Key('tabClose_${s.id}'),
-                              visualDensity: VisualDensity.compact,
-                              iconSize: 16,
-                              tooltip: 'Close tab',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => onClose(s),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+        height: 50.8,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9.9),
+          child: Row(
+            children: [
+              square(
+                Icon(Icons.chevron_left_rounded, size: 14.1, color: fg),
+                key: const Key('tabBack'),
+                tip: 'Back',
+                onTap: onBack ?? () => Navigator.maybePop(context),
               ),
-            ),
-            IconButton(
-              key: const Key('tabAdd'),
-              tooltip: 'New session',
-              icon: const Icon(Icons.add),
-              onPressed: onAdd,
-            ),
-          ],
+              const SizedBox(width: 11.4),
+              Expanded(
+                child: ShaderMask(
+                  shaderCallback: (r) => LinearGradient(
+                    colors: const [
+                      Color(0x00ffffff),
+                      Color(0xffffffff),
+                      Color(0xffffffff),
+                    ],
+                    stops: [0, 28 / r.width, 1],
+                  ).createShader(r),
+                  blendMode: BlendMode.dstIn,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
+                    children: [
+                      for (final s in sessions.reversed)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 10.7),
+                          child: _tab(context, s, idleColor, tileColor, fg, muted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              square(
+                Icon(Icons.add_rounded, size: 20, color: fg),
+                key: const Key('tabAdd'),
+                tip: 'New session',
+                onTap: onAdd,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(
+    BuildContext context,
+    AppSession s,
+    Color idle,
+    Color active,
+    Color fg,
+    Color muted,
+  ) {
+    final on = s == selected;
+    final dot = switch (s.status) {
+      SessionStatus.connected => null,
+      SessionStatus.connecting => Theme.of(context).colorScheme.tertiary,
+      _ => Theme.of(context).colorScheme.error,
+    };
+    return Material(
+      color: on ? active : idle,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        key: Key('tab_${s.id}'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => onSelect(s),
+        child: SizedBox(
+          width: 179,
+          height: 29.3,
+          child: Row(
+            children: [
+              const SizedBox(width: 5.3),
+              OsTile(
+                osId: s.host.osId,
+                size: 20,
+                fallbackColor: s.isTerminal ? Tx.darkGrey3 : Tx.red,
+              ),
+              const SizedBox(width: 4.9),
+              if (dot != null) ...[
+                Icon(Icons.circle, size: 8, color: dot),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Text(
+                  s.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: on ? fg : muted,
+                  ),
+                ),
+              ),
+              InkWell(
+                key: Key('tabClose_${s.id}'),
+                onTap: () => onClose(s),
+                child: Tooltip(
+                  message: 'Close tab',
+                  child: SizedBox(
+                    width: 28,
+                    height: 29.3,
+                    child: Icon(Icons.close_rounded, size: 14, color: on ? fg : muted),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+            ],
+          ),
         ),
       ),
     );

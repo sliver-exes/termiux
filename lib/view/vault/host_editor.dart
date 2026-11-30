@@ -252,67 +252,78 @@ class _HostEditorState extends State<HostEditor> {
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 23.6, 16, 16),
             children: [
-              Center(
-                child: Container(
-                  height: 36,
-                  margin: const EdgeInsets.only(top: 9, bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffe6ebed),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.shield_outlined, size: 18, color: tx.text),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Personal Vault',
-                        style: Theme.of(context).textTheme.labelLarge,
+              Container(
+                height: 40,
+                margin: const EdgeInsets.only(bottom: 15),
+                decoration: BoxDecoration(
+                  color: const Color(0xffe6ebed),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 20, color: tx.text),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Personal Vault',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(letterSpacing: -0.35),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 8,
+                      child: OverflowBox(
+                        maxWidth: 24,
+                        child: Icon(
+                          Icons.arrow_drop_down_rounded,
+                          size: 24,
+                          color: tx.text,
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               TxFormCard(
+                padding: const EdgeInsets.fromLTRB(16, 17.8, 16, 17.9),
                 children: [
-                  TextFormField(
+                  TxField(
                     key: const Key('hostLabel'),
                     controller: _label,
-                    decoration: const InputDecoration(labelText: 'Alias'),
+                    label: 'Alias',
                   ),
-                  TextFormField(
+                  const SizedBox(height: 19.8),
+                  TxField(
                     key: const Key('hostAddress'),
                     controller: _address,
-                    decoration: const InputDecoration(
-                      labelText: 'Hostname or IP address',
-                    ),
+                    label: 'Hostname or IP address',
                     keyboardType: TextInputType.url,
                     validator: _required,
                   ),
-                  TxChooserRow(
+                  const SizedBox(height: 19.8),
+                  TxInlineChooser(
                     key: const Key('hostGroup'),
-                    icon: Icons.folder_outlined,
                     label: 'Group',
                     value: groupName,
                     onTap: _pickGroup,
                     onClear: () => setState(() => _groupId = null),
                   ),
-                  TextFormField(
+                  TxField(
                     key: const Key('hostTags'),
                     controller: _tags,
-                    decoration: const InputDecoration(
-                      labelText: 'Tags',
-                      helperText: 'Separate with commas',
-                    ),
+                    label: 'Tags',
+                    height: 53.4,
+                    valueCenter: 31.05,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
+                  const SizedBox(height: 8.7),
+                  SizedBox(
+                    height: 41.9,
                     child: Row(
                       children: [
-                        OsTile(osId: osId, size: 40),
+                        OsTile(osId: osId, size: 32),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -330,33 +341,50 @@ class _HostEditorState extends State<HostEditor> {
                 ],
               ),
               TxFormCard(
-                title: 'SSH',
+                padding: const EdgeInsets.fromLTRB(16, 17.9, 16, 30.7),
                 children: [
-                  TextFormField(
-                    key: const Key('hostPort'),
-                    controller: _port,
-                    decoration: const InputDecoration(labelText: 'Port'),
-                    keyboardType: TextInputType.number,
-                    validator: _number,
+                  SizedBox(
+                    height: 48,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'SSH',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              color: txFormHint,
+                            ),
+                      ),
+                    ),
                   ),
-                  TextFormField(
+                  const SizedBox(height: 18.2),
+                  TxField(
                     key: const Key('hostKeepAlive'),
                     controller: _keepAlive,
-                    decoration: const InputDecoration(
-                      labelText: 'Keep-alive interval (seconds)',
-                    ),
+                    label: 'Keep-alive interval (seconds)',
                     keyboardType: TextInputType.number,
                     validator: _keepAliveCheck,
+                  ),
+                  const SizedBox(height: 9.2),
+                  TxField(
+                    key: const Key('hostPort'),
+                    controller: _port,
+                    label: 'Port',
+                    keyboardType: TextInputType.number,
+                    validator: _number,
                   ),
                 ],
               ),
               TxFormCard(
                 title: 'Credentials',
+                boldTitle: true,
+                padding: const EdgeInsets.fromLTRB(16, 19.4, 16, 12),
                 children: [
-                  TextFormField(
+                  const SizedBox(height: 5),
+                  TxField(
                     key: const Key('hostUsername'),
                     controller: _username,
-                    decoration: const InputDecoration(labelText: 'Username'),
+                    label: 'Username',
                     autocorrect: false,
                   ),
                   const SizedBox(height: 8),
@@ -380,21 +408,19 @@ class _HostEditorState extends State<HostEditor> {
                     }),
                   ),
                   if (_authKind == AuthKind.password)
-                    TextFormField(
+                    TxField(
                       key: const Key('hostPassword'),
                       controller: _password,
+                      label: 'Password',
                       obscureText: !_showPassword,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _showPassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
+                      suffix: IconButton(
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                         ),
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
                       ),
                     )
                   else

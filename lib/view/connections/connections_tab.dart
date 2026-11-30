@@ -7,7 +7,7 @@ import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
-import 'package:termiux/view/common/host_os_avatar.dart';
+import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
@@ -72,9 +72,9 @@ class ConnectionsTab extends StatelessWidget {
             ),
           );
         }
-        return ListView.separated(
+        return ListView.builder(
+          padding: const EdgeInsets.only(top: 26.9, bottom: 16),
           itemCount: sessions.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (ctx, i) => _SessionTile(session: sessions[i]),
         );
       },
@@ -179,49 +179,164 @@ class _SessionTile extends StatelessWidget {
     }
   }
 
+  /// The last lines of the terminal, as the card's live preview.
+  String _preview() {
+    final lines = session.terminal.buffer
+        .getText()
+        .split('\n')
+        .map((l) => l.trimRight())
+        .toList();
+    while (lines.isNotEmpty && lines.last.isEmpty) {
+      lines.removeLast();
+    }
+    return lines.skip(lines.length > 9 ? lines.length - 9 : 0).join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tx = context.tx;
     final s = session;
+    final theme = Theme.of(context);
+    final terminal = s.isTerminal;
     final dropped = s.status == SessionStatus.dropped;
-    final status = switch (s.status) {
-      SessionStatus.connected => 'Connected',
-      SessionStatus.connecting => 'Connecting',
-      SessionStatus.dropped => 'Dropped',
-      SessionStatus.closed => 'Closed',
+    final extra = switch (s.status) {
+      SessionStatus.connected => '',
+      SessionStatus.connecting => '  ·  Connecting',
+      SessionStatus.dropped => '  ·  Dropped',
+      SessionStatus.closed => '  ·  Closed',
     };
+    final dark = terminal;
+    final titleColor = dark ? Tx.green : tx.text;
+    final subColor = dark ? Tx.green : tx.muted;
     return ListenableBuilder(
       listenable: s,
-      builder: (context, _) => ListTile(
-        key: Key('session_${s.id}'),
-        leading: HostOsAvatar(name: s.title, osId: s.host.osId),
-        title: Text(s.title),
-        subtitle: Text(
-          '${s.isTerminal ? 'Terminal' : 'SFTP'}  ·  '
-          '${s.host.username.isEmpty ? '' : '${s.host.username}@'}${s.host.address}'
-          '  ·  $status',
-          style: TextStyle(color: dropped ? scheme.error : null),
-        ),
-        onTap: () => unawaited(_open(context)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (dropped)
-              IconButton(
-                key: Key('reconnect_${s.id}'),
-                tooltip: 'Reconnect',
-                icon: const Icon(Icons.refresh),
-                onPressed: () => unawaited(
-                  connectSession(context, s.host, s.kind, existing: s),
-                ),
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(9.9, 0, 9.9, 10),
+        child: Material(
+          key: Key('session_${s.id}'),
+          color: dark ? Tx.darkGrey1 : tx.card,
+          borderRadius: BorderRadius.circular(Tx.radiusCard - 2),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => unawaited(_open(context)),
+            child: SizedBox(
+              height: terminal ? 218.3 : 53.7,
+              child: Column(
+                children: [
+                  if (terminal)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(19.8, 17, 19.8, 0),
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            _preview(),
+                            maxLines: 9,
+                            overflow: TextOverflow.clip,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              height: 1.4,
+                              color: Tx.green,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    height: terminal ? 48 : 53.7,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 9.9),
+                        OsTile(
+                          osId: s.host.osId,
+                          size: 33.6,
+                          fallbackColor: terminal
+                              ? Tx.darkGrey3
+                              : Tx.red,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  color: titleColor,
+                                ),
+                              ),
+                              Text(
+                                '${terminal ? 'ssh' : 'SFTP'}$extra',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: dropped ? theme.colorScheme.error : subColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (dropped)
+                          IconButton(
+                            key: Key('reconnect_${s.id}'),
+                            tooltip: 'Reconnect',
+                            color: subColor,
+                            icon: const Icon(Icons.refresh),
+                            onPressed: () => unawaited(
+                              connectSession(
+                                context,
+                                s.host,
+                                s.kind,
+                                existing: s,
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: InkWell(
+                              key: Key('close_${s.id}'),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () =>
+                                  unawaited(SessionManager.instance.close(s)),
+                              child: Tooltip(
+                                message: 'Close',
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: dark
+                                        ? Tx.darkGrey3
+                                        : Tx.lightGrey5,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: dark
+                                        ? Tx.darkGrey7
+                                        : tx.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                    ),
+                  ),
+                  if (terminal) const SizedBox(height: 2.6),
+                ],
               ),
-            IconButton(
-              key: Key('close_${s.id}'),
-              tooltip: 'Close',
-              icon: const Icon(Icons.close),
-              onPressed: () => unawaited(SessionManager.instance.close(s)),
             ),
-          ],
+          ),
         ),
       ),
     );

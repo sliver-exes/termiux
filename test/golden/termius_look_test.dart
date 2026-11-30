@@ -23,7 +23,10 @@ import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/home/home_screen.dart';
 import 'package:termiux/view/home/welcome_screen.dart';
-import 'package:termiux/view/sftp/sftp_screen.dart';
+import 'package:termiux/session/app_session.dart';
+import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/view/sftp/sftp_tabs_screen.dart';
 import 'package:termiux/view/vault/host_editor.dart';
 
 import '../support/ui2_support.dart' as s2;
@@ -197,6 +200,10 @@ Future<void> _loadFonts() async {
     inter.addFont(bytes('assets/fonts/Inter-$w.ttf'));
   }
   await inter.load();
+  final mono = FontLoader('UbuntuMono')
+    ..addFont(bytes('assets/fonts/UbuntuMono-Regular.ttf'))
+    ..addFont(bytes('assets/fonts/UbuntuMono-Bold.ttf'));
+  await mono.load();
   Directory? dir = File(Platform.resolvedExecutable).parent;
   File? icons;
   while (dir != null && icons == null) {
@@ -228,6 +235,23 @@ Future<void> _try(String name, Future<void> Function() f) async {
     // ignore: avoid_print
     print('SCENE FAIL $name: $e');
   }
+}
+
+/// Listing with modes and dates, like the baseline server.
+class _DatedSftp extends s2.ChmodSftp {
+  _DatedSftp({super.files});
+
+  @override
+  Future<List<SftpEntry>> list(String path) async => [
+    for (final e in await super.list(path))
+      SftpEntry(
+        name: e.name,
+        isDirectory: e.isDirectory,
+        size: e.size,
+        modified: DateTime(2026, 11, 29, 10, 14),
+        permissions: 0x1b4,
+      ),
+  ];
 }
 
 void main() {
@@ -321,6 +345,53 @@ void main() {
       });
     }
 
+    // The baseline device had the 1000 line back buffer.
+    await tester.runAsync(
+      () => AppSettingsRepository.instance.setTerminalScrollback(1000),
+    );
+
+    // Two open sessions, as on the baseline device: a terminal and SFTP.
+    late AppSession termSession;
+    late AppSession sftpSession;
+    await tester.runAsync(() async {
+      final conn = s2.Ui2Connection(s2.ChmodSftp());
+      termSession = SessionManager.instance.create(
+        const Host(
+          id: 'term-host',
+          label: 'tester@ip-172-31-26-211: ~',
+          address: '172.17.0.1',
+          username: 'tester',
+          osId: 'ubuntu',
+        ),
+        SessionKind.terminal,
+      )..attach(conn, shellSession: await conn.openShell());
+      final sconn = s2.Ui2Connection(
+        _DatedSftp(
+          files: {
+            '/home/tester/docs/readme.txt': [104, 105, 10, 104, 105, 10],
+            '/home/tester/docs/blob.bin': List<int>.filled(3145728, 1),
+          },
+        ),
+      );
+      sftpSession = SessionManager.instance.create(
+        const Host(
+          id: 'sftp-host',
+          label: 'demo-vm',
+          address: '172.17.0.1',
+          username: 'tester',
+          osId: 'ubuntu',
+        ),
+        SessionKind.sftp,
+      )..attach(sconn, sftpClient: await sconn.openSftp());
+      sftpSession.sftpPath = '/home/tester/docs';
+    });
+    termSession.terminal.write(
+      'individual files in /usr/share/doc/*/copyright.\r\n\r\n'
+      'Ubuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by\r\n'
+      'applicable law.\r\n\r\n'
+      'tester@ip-172-31-26-211:~\$ tester123',
+    );
+
     await _try('connections', () async {
       await _show(tester, const HomeScreen());
       await tester.tap(find.text('Connections').last);
@@ -328,29 +399,14 @@ void main() {
       await _shoot(tester, 'connections');
     });
     await _try('settings', () async {
-      // The baseline device had the 1000 line back buffer.
-      await tester.runAsync(
-        () => AppSettingsRepository.instance.setTerminalScrollback(1000),
-      );
       await tester.tap(find.text('Settings').last);
       await s2.settle(tester, 4);
       await _shoot(tester, 'settings');
     });
 
     await _try('sftp', () async {
-      await _show(
-        tester,
-        SftpScreen(
-          title: 'demo-vm',
-          client: s2.ChmodSftp(
-            files: {
-              '/docs/readme.txt': [104, 105, 10, 104, 105, 10],
-              '/docs/blob.bin': [1, 2, 3],
-            },
-          ),
-          initialPath: '/docs',
-        ),
-      );
+      SessionManager.instance.selectSftp(sftpSession);
+      await _show(tester, const SftpTabsScreen());
       await _shoot(tester, 'sftp');
     });
     expect(Services.instance, isNotNull);

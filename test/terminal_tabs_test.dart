@@ -123,7 +123,7 @@ void main() {
       await tester.pump();
       expect(find.text('alpha'), findsOneWidget);
       expect(find.byKey(Key('reconnect_${s.id}')), findsOneWidget);
-      expect(find.byKey(const Key('osAvatar_placeholder')), findsOneWidget);
+      expect(find.byKey(const Key('osTileGeneric')), findsOneWidget);
       await tester.tap(find.byKey(Key('close_${s.id}')));
       await settle(tester);
       expect(find.text('No open connections'), findsOneWidget);

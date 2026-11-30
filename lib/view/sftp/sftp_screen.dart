@@ -3,12 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/sftp/download_sink.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/transfer_queue.dart';
 
 enum SftpSort { name, size, modified }
+
+/// An extra entry of the SFTP overflow menu (the tabs screen adds dual-pane
+/// and transfers).
+class SftpMenuAction {
+  const SftpMenuAction({
+    required this.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Key key;
+  final String label;
+  final VoidCallback onTap;
+}
 
 /// SFTP browser over one [SftpClient]: navigate, sort, hidden files, rename,
 /// delete, mkdir, chmod, small text editor, upload, download and a transfer
@@ -53,8 +68,9 @@ class SftpScreen extends StatefulWidget {
   /// button.
   final bool active;
 
-  /// Extra app-bar buttons (the SFTP tabs screen adds dual-pane/transfers).
-  final List<Widget> extraActions;
+  /// Extra overflow-menu entries (the SFTP tabs screen adds dual-pane and
+  /// transfers).
+  final List<SftpMenuAction> extraActions;
 
   @override
   State<SftpScreen> createState() => _SftpScreenState();
@@ -72,6 +88,8 @@ class _SftpScreenState extends State<SftpScreen> {
   SftpSort _sort = SftpSort.name;
   bool _showHidden = false;
   bool _queueOpen = false;
+  bool _searching = false;
+  final _search = TextEditingController();
   final Set<String> _selected = {};
 
   @override
@@ -82,6 +100,7 @@ class _SftpScreenState extends State<SftpScreen> {
 
   @override
   void dispose() {
+    _search.dispose();
     _queue.dispose();
     super.dispose();
   }
@@ -119,7 +138,11 @@ class _SftpScreenState extends State<SftpScreen> {
   List<SftpEntry> get _visible {
     final list = [
       for (final e in _entries)
-        if (_showHidden || !e.name.startsWith('.')) e,
+        if ((_showHidden || !e.name.startsWith('.')) &&
+            (!_searching ||
+                _search.text.isEmpty ||
+                e.name.toLowerCase().contains(_search.text.toLowerCase())))
+          e,
     ];
     list.sort((a, b) {
       if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
@@ -400,14 +423,324 @@ class _SftpScreenState extends State<SftpScreen> {
     );
   }
 
-  String _perm(SftpEntry e) =>
-      e.permissions == null ? '' : (e.permissions! & 0x1ff).toRadixString(8);
+  /// `drwxr-xr-x` style mode string, empty when the server sent no mode.
+  String _perm(SftpEntry e) {
+    final m = e.permissions;
+    if (m == null) return '';
+    final b = StringBuffer(
+      e.isDirectory
+          ? 'd'
+          : e.isSymlink
+          ? 'l'
+          : '-',
+    );
+    for (var i = 8; i >= 0; i--) {
+      b.write((m >> i) & 1 == 1 ? 'rwx'[(8 - i) % 3] : '-');
+    }
+    return b.toString();
+  }
+
+  Widget _toolbar(BuildContext context) {
+    final tx = context.tx;
+    final picking = widget.onPick != null;
+    Widget box(Widget child, {double width = 48}) =>
+        SizedBox(width: width, height: 46.1, child: Center(child: child));
+    if (_selected.isNotEmpty) {
+      return SizedBox(
+        height: 46.1,
+        child: Row(
+          children: [
+            IconButton(
+              key: const Key('sftpClearSelection'),
+              tooltip: 'Clear selection',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(_selected.clear),
+            ),
+            Expanded(
+              child: Text(
+                '${_selected.length} selected',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (widget.onTransfer != null)
+              TextButton.icon(
+                key: const Key('sftpTransferTo'),
+                onPressed: () => unawaited(_transferSelected()),
+                icon: const Icon(Icons.drive_file_move_outline),
+                label: const Text('Transfer to…'),
+              ),
+            if (_selected.length == 1)
+              IconButton(
+                key: const Key('sftpSelectionActions'),
+                tooltip: 'Actions',
+                icon: const Icon(Icons.edit_note_rounded),
+                onPressed: () {
+                  final e = _entries.where((e) => e.name == _selected.first);
+                  if (e.isNotEmpty) _actions(e.first);
+                },
+              ),
+            _menu(),
+          ],
+        ),
+      );
+    }
+    if (_searching) {
+      return SizedBox(
+        height: 46.1,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                key: const Key('sftpSearchField'),
+                controller: _search,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search in this folder',
+                  isDense: true,
+                  filled: true,
+                  fillColor: tx.chip,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Tx.radiusPill),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            box(
+              IconButton(
+                key: const Key('sftpSearchClose'),
+                tooltip: 'Close search',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(() {
+                  _searching = false;
+                  _search.clear();
+                }),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return SizedBox(
+      height: 46.1,
+      child: Row(
+        children: [
+          Expanded(
+            child: _Breadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
+          ),
+          if (!picking)
+            box(
+              InkWell(
+                key: const Key('sftpUpload'),
+                borderRadius: BorderRadius.circular(6),
+                onTap: _upload,
+                child: Container(
+                  height: 22,
+                  padding: const EdgeInsets.only(left: 5, right: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe1e6e8),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.file_upload_outlined, size: 16, color: tx.text),
+                      const SizedBox(width: 1.5),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Upload',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: tx.text,
+                                  fontSize: 12,
+                                  letterSpacing: -0.3,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              width: 67.8,
+            ),
+          _menu(),
+          box(
+            IconButton(
+              key: const Key('sftpSearch'),
+              tooltip: 'Search',
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => setState(() => _searching = true),
+            ),
+            width: 47.6,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _menu() => SizedBox(
+    width: 48,
+    height: 46.1,
+    child: PopupMenuButton<String>(
+      key: const Key('sftpMenu'),
+      onSelected: (v) {
+        switch (v) {
+          case 'mkdir':
+            unawaited(_mkdir());
+          case 'name':
+            setState(() => _sort = SftpSort.name);
+          case 'size':
+            setState(() => _sort = SftpSort.size);
+          case 'modified':
+            setState(() => _sort = SftpSort.modified);
+          case 'hidden':
+            setState(() => _showHidden = !_showHidden);
+          case 'refresh':
+            unawaited(_load());
+          default:
+            if (v.startsWith('extra:')) {
+              widget.extraActions[int.parse(v.substring(6))].onTap();
+            }
+        }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'mkdir', child: Text('New folder')),
+        const PopupMenuDivider(),
+        CheckedPopupMenuItem(
+          value: 'name',
+          checked: _sort == SftpSort.name,
+          child: const Text('Sort by name'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'size',
+          checked: _sort == SftpSort.size,
+          child: const Text('Sort by size'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'modified',
+          checked: _sort == SftpSort.modified,
+          child: const Text('Sort by date'),
+        ),
+        const PopupMenuDivider(),
+        CheckedPopupMenuItem(
+          value: 'hidden',
+          checked: _showHidden,
+          child: const Text('Show hidden files'),
+        ),
+        const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+        if (widget.extraActions.isNotEmpty) const PopupMenuDivider(),
+        for (var i = 0; i < widget.extraActions.length; i++)
+          PopupMenuItem(
+            key: widget.extraActions[i].key,
+            value: 'extra:$i',
+            child: Text(widget.extraActions[i].label),
+          ),
+      ],
+    ),
+  );
+
+  Widget _entryRow(BuildContext context, SftpEntry e) {
+    final tx = context.tx;
+    final theme = Theme.of(context);
+    final mono = TextStyle(
+      fontFamily: 'UbuntuMono',
+      fontSize: 12.2,
+      height: 15.6 / 12.2,
+      color: tx.muted,
+    );
+    final perm = _perm(e);
+    final date = e.modified == null ? '' : _date(e.modified!);
+    return InkWell(
+      key: Key('sftpEntry_${e.name}'),
+      onTap: () {
+        if (_selected.isNotEmpty) {
+          _toggleSelect(e);
+        } else if (e.isDirectory) {
+          unawaited(_load(joinRemote(_path, e.name)));
+        } else if (widget.onPick == null) {
+          _actions(e);
+        }
+      },
+      onLongPress: widget.onPick != null
+          ? null
+          : widget.onTransfer != null
+          ? () => _toggleSelect(e)
+          : () => _actions(e),
+      child: SizedBox(
+        height: 54.9,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(7.5, 0, 9.9, 0),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 30,
+                child: _selected.isNotEmpty
+                    ? Checkbox(
+                        key: Key('sftpCheck_${e.name}'),
+                        value: _selected.contains(e.name),
+                        onChanged: (_) => _toggleSelect(e),
+                      )
+                    : Icon(
+                        e.isDirectory
+                            ? Icons.folder_rounded
+                            : e.isSymlink
+                            ? Icons.link_rounded
+                            : Icons.insert_drive_file_rounded,
+                        size: 30,
+                        color: Tx.lightGrey3,
+                      ),
+              ),
+              const SizedBox(width: 7.5),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            e.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        if (!e.isDirectory) Text(_size(e.size), style: mono),
+                      ],
+                    ),
+                    if (perm.isNotEmpty || date.isNotEmpty)
+                      Row(
+                        children: [
+                          Expanded(child: Text(perm, style: mono)),
+                          Text(date, style: mono),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tx = context.tx;
+    final light = Theme.of(context).brightness == Brightness.light;
     final atRoot = _path == '/';
     final items = _visible;
+    // Termius starts the toolbar 8.4 dp above the end of the status bar.
+    final top = MediaQuery.paddingOf(context).top;
     return PopScope(
       canPop: !widget.active || (atRoot && _selected.isEmpty),
       onPopInvokedWithResult: (didPop, _) {
@@ -419,160 +752,91 @@ class _SftpScreenState extends State<SftpScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: _selected.isEmpty
-              ? null
-              : IconButton(
-                  key: const Key('sftpClearSelection'),
-                  tooltip: 'Clear selection',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(_selected.clear),
-                ),
-          title: Text(
-            _selected.isEmpty ? widget.title : '${_selected.length} selected',
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(40),
-            child: _Breadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
-          ),
-          actions: [
-            if (_selected.isNotEmpty && widget.onTransfer != null)
-              TextButton.icon(
-                key: const Key('sftpTransferTo'),
-                onPressed: () => unawaited(_transferSelected()),
-                icon: const Icon(Icons.drive_file_move_outline),
-                label: const Text('Transfer to…'),
-              ),
-            ...widget.extraActions,
-            PopupMenuButton<String>(
-              key: const Key('sftpMenu'),
-              onSelected: (v) {
-                switch (v) {
-                  case 'name':
-                    setState(() => _sort = SftpSort.name);
-                  case 'size':
-                    setState(() => _sort = SftpSort.size);
-                  case 'modified':
-                    setState(() => _sort = SftpSort.modified);
-                  case 'hidden':
-                    setState(() => _showHidden = !_showHidden);
-                  case 'refresh':
-                    unawaited(_load());
-                }
-              },
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                  value: 'name',
-                  checked: _sort == SftpSort.name,
-                  child: const Text('Sort by name'),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'size',
-                  checked: _sort == SftpSort.size,
-                  child: const Text('Sort by size'),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'modified',
-                  checked: _sort == SftpSort.modified,
-                  child: const Text('Sort by date'),
-                ),
-                const PopupMenuDivider(),
-                CheckedPopupMenuItem(
-                  value: 'hidden',
-                  checked: _showHidden,
-                  child: const Text('Show hidden files'),
-                ),
-                const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
-              ],
-            ),
-          ],
-        ),
         body: Column(
           children: [
+            SizedBox(height: top > 8.4 ? top - 8.4 : 0),
+            _toolbar(context),
+            const SizedBox(height: 8),
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _error!,
-                              style: TextStyle(color: scheme.error),
-                            ),
-                            TextButton(
-                              onPressed: () => unawaited(_load()),
-                              child: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : items.isEmpty
-                  ? const Center(child: Text('This folder is empty'))
-                  : ListView.builder(
-                      itemCount: items.length + (atRoot ? 0 : 1),
-                      itemBuilder: (ctx, i) {
-                        if (!atRoot && i == 0) {
-                          return ListTile(
-                            key: const Key('sftpUp'),
-                            leading: const Icon(Icons.arrow_upward),
-                            title: const Text('..'),
-                            onTap: () => unawaited(_load(parentRemote(_path))),
-                          );
-                        }
-                        final e = items[i - (atRoot ? 0 : 1)];
-                        return ListTile(
-                          key: Key('sftpEntry_${e.name}'),
-                          leading: _selected.isNotEmpty
-                              ? Checkbox(
-                                  key: Key('sftpCheck_${e.name}'),
-                                  value: _selected.contains(e.name),
-                                  onChanged: (_) => _toggleSelect(e),
-                                )
-                              : Icon(
-                                  e.isDirectory
-                                      ? Icons.folder
-                                      : e.isSymlink
-                                      ? Icons.link
-                                      : Icons.insert_drive_file_outlined,
-                                  color: const Color(0xff9aa7ad),
-                                ),
-                          title: Text(e.name),
-                          subtitle: Text(
-                            [
-                              if (!e.isDirectory) _size(e.size),
-                              if (e.modified != null) _date(e.modified!),
-                              if (e.permissions != null) _perm(e),
-                            ].join('  ·  '),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: light ? Tx.lightGrey7 : tx.card,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _error!,
+                                style: TextStyle(color: scheme.error),
+                              ),
+                              TextButton(
+                                onPressed: () => unawaited(_load()),
+                                child: const Text('Retry'),
+                              ),
+                            ],
                           ),
-                          trailing: widget.onPick != null
-                              ? null
-                              : IconButton(
-                                  key: Key('sftpMore_${e.name}'),
-                                  icon: const Icon(Icons.more_vert),
-                                  onPressed: () => _actions(e),
+                        ),
+                      )
+                    : items.isEmpty
+                    ? const Center(child: Text('This folder is empty'))
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: items.length + (atRoot ? 0 : 1),
+                        itemBuilder: (ctx, i) {
+                          if (!atRoot && i == 0) {
+                            return InkWell(
+                              key: const Key('sftpUp'),
+                              onTap: () =>
+                                  unawaited(_load(parentRemote(_path))),
+                              child: SizedBox(
+                                height: 54.9,
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    7.5,
+                                    0,
+                                    9.9,
+                                    0,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const SizedBox(
+                                        width: 30,
+                                        child: Icon(
+                                          Icons.folder_rounded,
+                                          size: 30,
+                                          color: Tx.lightGrey3,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7.5),
+                                      Text(
+                                        '..',
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                          onTap: () {
-                            if (_selected.isNotEmpty) {
-                              _toggleSelect(e);
-                            } else if (e.isDirectory) {
-                              unawaited(_load(joinRemote(_path, e.name)));
-                            } else if (widget.onPick == null) {
-                              _actions(e);
-                            }
-                          },
-                          onLongPress: widget.onPick != null
-                              ? null
-                              : widget.onTransfer != null
-                              ? () => _toggleSelect(e)
-                              : () => _actions(e),
-                        );
-                      },
-                    ),
+                              ),
+                            );
+                          }
+                          return _entryRow(ctx, items[i - (atRoot ? 0 : 1)]);
+                        },
+                      ),
+              ),
             ),
             if (widget.onPick != null)
               SafeArea(
@@ -596,47 +860,12 @@ class _SftpScreenState extends State<SftpScreen> {
               ),
           ],
         ),
-        floatingActionButton: widget.onPick != null
-            ? FloatingActionButton.small(
-                key: const Key('sftpMkdir'),
-                tooltip: 'New folder',
-                onPressed: _mkdir,
-                child: const Icon(Icons.create_new_folder_outlined),
-              )
-            : _Fab(onUpload: _upload, onMkdir: _mkdir),
       ),
     );
   }
 }
 
-class _Fab extends StatelessWidget {
-  const _Fab({required this.onUpload, required this.onMkdir});
-  final VoidCallback onUpload;
-  final VoidCallback onMkdir;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      FloatingActionButton.small(
-        key: const Key('sftpMkdir'),
-        heroTag: null,
-        tooltip: 'New folder',
-        onPressed: onMkdir,
-        child: const Icon(Icons.create_new_folder_outlined),
-      ),
-      const SizedBox(height: 8),
-      FloatingActionButton(
-        key: const Key('sftpUpload'),
-        heroTag: null,
-        tooltip: 'Upload files',
-        onPressed: onUpload,
-        child: const Icon(Icons.upload_file),
-      ),
-    ],
-  );
-}
-
+/// Path crumbs: the last two folders, "..." for what is above them.
 class _Breadcrumb extends StatelessWidget {
   const _Breadcrumb({required this.path, required this.onGo});
   final String path;
@@ -644,32 +873,76 @@ class _Breadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tx = context.tx;
     final parts = path.split('/').where((s) => s.isNotEmpty).toList();
+    final targets = <String>[];
     var acc = '';
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        children: [
-          TextButton(
-            key: const Key('crumb_root'),
-            onPressed: () => onGo('/'),
-            child: const Text('/'),
-          ),
-          for (final part in parts)
-            Builder(
-              builder: (_) {
-                acc = '$acc/$part';
-                final target = acc;
-                return TextButton(
-                  key: Key('crumb_$target'),
-                  onPressed: () => onGo(target),
-                  child: Text('$part /'),
-                );
-              },
+    for (final part in parts) {
+      acc = '$acc/$part';
+      targets.add(acc);
+    }
+    final crumbs = <(String, String, Key)>[];
+    if (parts.length > 2) {
+      crumbs.add((
+        '...',
+        targets[parts.length - 3],
+        const Key('crumb_ellipsis'),
+      ));
+    } else {
+      crumbs.add(('/', '/', const Key('crumb_root')));
+    }
+    for (var i = parts.length > 2 ? parts.length - 2 : 0; i < parts.length; i++) {
+      crumbs.add((parts[i], targets[i], Key('crumb_${targets[i]}')));
+    }
+    if (parts.isEmpty) {
+      // Only the root: nothing else to show.
+    }
+    final children = <Widget>[];
+    for (var i = 0; i < crumbs.length; i++) {
+      final (label, target, key) = crumbs[i];
+      final current = i == crumbs.length - 1;
+      if (i > 0) {
+        children.add(
+          SizedBox(
+            width: 4,
+            child: OverflowBox(
+              maxWidth: 20,
+              child: Icon(Icons.chevron_right_rounded, size: 20, color: tx.muted),
             ),
-        ],
+          ),
+        );
+      }
+      children.add(
+        InkWell(
+          key: key,
+          onTap: () => onGo(target),
+          child: SizedBox(
+            height: 46.1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Center(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: current ? tx.text : tx.muted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(children: children),
+        ),
       ),
     );
   }
@@ -822,11 +1095,17 @@ class _TextEditorState extends State<_TextEditor> {
 }
 
 String _size(int b) {
-  if (b < 1024) return '$b B';
+  if (b < 1024) return b == 1 ? '1 byte' : '$b bytes';
   if (b < 1048576) return '${(b / 1024).toStringAsFixed(1)} KB';
   if (b < 1073741824) return '${(b / 1048576).toStringAsFixed(1)} MB';
   return '${(b / 1073741824).toStringAsFixed(2)} GB';
 }
 
-String _date(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+/// `11/29/26 10:14 AM`
+String _date(DateTime d) {
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '${d.month.toString().padLeft(2, '0')}/'
+      '${d.day.toString().padLeft(2, '0')}/'
+      '${(d.year % 100).toString().padLeft(2, '0')} '
+      '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+}

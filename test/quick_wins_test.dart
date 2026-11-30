@@ -321,6 +321,31 @@ void main() {
     expect(find.text('Backup & sync'), findsWidgets);
   });
 
+  testWidgets('Settings: orientation and back buffer rows open choices', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('termiux_qw_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    await tester.runAsync(() async => await bootServices(dir));
+    setSurface(tester, 420, 2400);
+    await tester.pumpWidget(themed(const SettingsScreen()));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('terminalOrientationTile')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('orientation_portrait')));
+    await settle(tester);
+    expect(AppPreferences.instance.orientation, 'portrait');
+    await tester.tap(find.byKey(const Key('terminalScrollbackTile')));
+    await settle(tester);
+    expect(find.byKey(const Key('scrollback_1000')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('scrollback_10000')));
+    await settle(tester);
+    expect(find.text('10000 lines'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('appearanceRow')));
+    await settle(tester);
+    expect(find.byKey(const Key('reduceTransparencySwitch')), findsOneWidget);
+  });
+
   // T10: distinct restore errors.
   test('restore errors are told apart', () {
     expect(

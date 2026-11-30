@@ -129,17 +129,10 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
         final theme = Theme.of(context);
         return Scaffold(
           body: SafeArea(
-            bottom: false,
+            // The SFTP screen places its toolbar under the status bar itself.
+            top: false,
             child: Column(
               children: [
-                SessionTabStrip(
-                  sessions: _manager.sessions,
-                  selected: current,
-                  onSelect: (s) => unawaited(showSession(context, s)),
-                  onClose: _closeTab,
-                  onAdd: () => unawaited(_newTab()),
-                  color: theme.colorScheme.surfaceContainerHigh,
-                ),
                 Expanded(
                   child: IndexedStack(
                     index: sessions.indexOf(current),
@@ -147,6 +140,14 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
                       for (final s in sessions) _tabBody(s, s == current),
                     ],
                   ),
+                ),
+                SessionTabStrip(
+                  sessions: _manager.sessions,
+                  selected: current,
+                  onSelect: (s) => unawaited(showSession(context, s)),
+                  onClose: _closeTab,
+                  onAdd: () => unawaited(_newTab()),
+                  color: theme.colorScheme.surfaceContainerHigh,
                 ),
               ],
             ),
@@ -178,17 +179,15 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
       onPathChanged: (p) => s.sftpPath = p,
       onTransfer: (sel, _) => _transferTo(s, sel),
       extraActions: [
-        IconButton(
+        SftpMenuAction(
           key: const Key('openDualPane'),
-          tooltip: 'Dual-pane SFTP',
-          icon: const Icon(Icons.vertical_split_outlined),
-          onPressed: () => unawaited(openDualSftp(context)),
+          label: 'Dual-pane SFTP',
+          onTap: () => unawaited(openDualSftp(context)),
         ),
-        IconButton(
+        SftpMenuAction(
           key: const Key('openTransfersList'),
-          tooltip: 'Transfers',
-          icon: const Icon(Icons.swap_horiz),
-          onPressed: () => unawaited(openTransfers(context)),
+          label: 'Transfers',
+          onTap: () => unawaited(openTransfers(context)),
         ),
       ],
     );

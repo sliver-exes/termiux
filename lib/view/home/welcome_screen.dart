@@ -19,8 +19,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xff050b19);
-    const navy2 = Color(0xff12253e);
+    const navy = Color(0xff050b1d);
+    const navy2 = Color(0xff0b172b);
     return Scaffold(
       backgroundColor: navy,
       body: Container(
@@ -36,15 +36,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Padding(
-                padding: const EdgeInsets.all(28),
+                padding: const EdgeInsets.fromLTRB(20.2, 0, 20.2, 33.5),
                 child: Column(
                   children: [
-                    const Spacer(),
+                    const SizedBox(height: 177.1),
                     Container(
-                      width: 128,
-                      height: 128,
+                      width: 126,
+                      height: 126,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(34),
+                        borderRadius: BorderRadius.circular(30),
                         color: Tx.darkGrey2,
                         boxShadow: [
                           BoxShadow(
@@ -60,26 +60,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         size: 64,
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 40.9),
                     Text(
-                      _step == 0 ? 'Your servers, one tap away' : 'Start local',
+                      _step == 0 ? 'SSH made simple' : 'Start local',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 28,
+                        fontSize: 36,
+                        height: 1.25,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4.9),
                     Text(
                       _step == 0
-                          ? 'SSH, SFTP and file transfer between servers, '
-                                'with everything stored encrypted on this device.'
+                          ? 'private, encrypted and fully offline'
                           : 'Termiux works fully offline and needs no account. '
                                 'You can sync your vault through any rclone '
                                 'remote at any time.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Tx.darkGrey7, fontSize: 15),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        height: 1.25,
+                      ),
                     ),
                     const Spacer(),
                     if (_step == 0)
@@ -107,7 +111,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         child: const Text('Set up sync with rclone'),
                       ),
                     ],
-                    const SizedBox(height: 12),
                   ],
                 ),
               ),

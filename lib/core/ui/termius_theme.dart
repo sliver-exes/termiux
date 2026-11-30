@@ -310,10 +310,11 @@ ThemeData buildTermiusTheme({
         backgroundColor: accentColor,
         foregroundColor: Colors.white,
         minimumSize: const Size(64, 48),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(
           fontFamily: font,
-          fontSize: 16,
+          fontSize: 14,
+          height: 1.25,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -349,7 +350,6 @@ ThemeData buildTermiusTheme({
       surfaceTintColor: Colors.transparent,
       indicatorColor: c.fab,
       indicatorShape: const StadiumBorder(),
-      indicatorSize: const Size(52, 32),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
           fontFamily: font,

@@ -101,11 +101,19 @@ def compare(base, ours, out, rnd):
         tn = [n for n in termius_nodes(bx) if n['label']]
         # Skip the system bars and the shared bottom navigation duplicates.
         texts = [i for i in dump['items'] if i['k'] == 'text' and i['text'].strip()]
+        icons = [i for i in dump['items'] if i['k'] == 'icon']
         used = set()
         rows = []
         for n in tn:
             key = norm(n['label'])
             cand = [(k, i) for k, i in enumerate(texts) if k not in used and norm(i['text']) == key]
+            if not cand and 14 <= n['w'] <= 34 and 14 <= n['h'] <= 34:
+                # icon-only control: pair with the nearest icon glyph
+                ic = [(k, i) for k, i in enumerate(icons) if ('i', k) not in used
+                      and abs((i['l'] + i['w'] / 2) - (n['l'] + n['w'] / 2)) < 30
+                      and abs((i['t'] + i['h'] / 2) - (n['t'] + n['h'] / 2)) < 30]
+                if ic:
+                    cand = [(('i', k), i) for k, i in ic]
             if not cand:
                 rows.append(dict(label=n['label'], status='missing', t=[n['l'], n['t'], n['w'], n['h']]))
                 continue

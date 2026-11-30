@@ -192,6 +192,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
 class SessionTabStrip extends StatelessWidget {
   const SessionTabStrip({
+    super.key,
     required this.sessions,
     required this.selected,
     required this.onSelect,

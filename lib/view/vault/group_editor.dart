@@ -52,6 +52,8 @@ class _GroupEditorState extends State<GroupEditor> {
         : _services.groups.get(_parentId!)?.name;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.group == null ? 'New group' : 'Edit group'),
         actions: [
           IconButton(

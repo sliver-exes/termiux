@@ -8,6 +8,18 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
+/// Label of the saved host this key belongs to, else the key type.
+String _hostLabel(KnownHost k) {
+  final i = k.hostPort.lastIndexOf(':');
+  final address = i > 0 ? k.hostPort.substring(0, i) : k.hostPort;
+  for (final h in Services.instance.hosts.list()) {
+    if (h.address == address && h.label.isNotEmpty) {
+      return h.label;
+    }
+  }
+  return k.keyType;
+}
+
 /// Trusted host keys (Vault > Known hosts): address, key type and the SHA256
 /// fingerprint; delete moves the entry to Recently deleted.
 class KnownHostsPage extends StatelessWidget {
@@ -28,7 +40,7 @@ class KnownHostsPage extends StatelessWidget {
           ListEntry(
             id: k.id,
             title: k.hostPort,
-            subtitle: '${k.keyType}  ${k.fingerprint}',
+            subtitle: _hostLabel(k),
             searchText: k.fingerprint,
             leading: const TxIconTile(icon: Icons.fingerprint_rounded),
             updatedAt: s.store.get(k.id)?.updatedAt ?? 0,

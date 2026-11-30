@@ -236,7 +236,9 @@ class _HostEditorState extends State<HostEditor> {
     final osId = widget.host?.osId ?? _seed?.osId;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.host == null ? 'New host' : 'Edit host'),
+        centerTitle: false,
+        titleSpacing: 0,
+        title: Text(widget.host == null ? 'New Host' : 'Edit Host'),
         actions: [
           IconButton(
             key: const Key('saveHost'),
@@ -252,28 +254,30 @@ class _HostEditorState extends State<HostEditor> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
-                title: 'General',
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 4),
-                    child: Row(
-                      children: [
-                        OsTile(osId: osId, size: 48),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            osSlug(osId) == null
-                                ? 'OS is detected after the first connection'
-                                : 'Detected OS: ${_seed?.prettyName ?? osSlug(osId)}',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodySmall?.copyWith(color: tx.muted),
-                          ),
-                        ),
-                      ],
-                    ),
+              Center(
+                child: Container(
+                  height: 36,
+                  margin: const EdgeInsets.only(top: 9, bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe6ebed),
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.shield_outlined, size: 18, color: tx.text),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Personal Vault',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              TxFormCard(
+                children: [
                   TextFormField(
                     key: const Key('hostLabel'),
                     controller: _label,
@@ -302,6 +306,25 @@ class _HostEditorState extends State<HostEditor> {
                     decoration: const InputDecoration(
                       labelText: 'Tags',
                       helperText: 'Separate with commas',
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      children: [
+                        OsTile(osId: osId, size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            osSlug(osId) == null
+                                ? 'OS is detected after the first connection'
+                                : 'Detected OS: ${_seed?.prettyName ?? osSlug(osId)}',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(color: tx.muted),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

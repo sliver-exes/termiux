@@ -302,7 +302,9 @@ class _EntryListPageState extends State<EntryListPage> {
     }
     final tx = context.tx;
     return AppBar(
-      automaticallyImplyLeading: widget.showBack,
+      automaticallyImplyLeading: false,
+      leadingWidth: widget.showBack ? 88.8 : null,
+      leading: widget.showBack ? const TxBackLabel('Vault') : null,
       title: Text(widget.title),
       actions: [
         IconButton(
@@ -324,19 +326,27 @@ class _EntryListPageState extends State<EntryListPage> {
                 child: Text(s.label),
               ),
           ],
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: tx.text,
-              borderRadius: BorderRadius.circular(Tx.radiusSmall + 2),
-            ),
-            child: Text(
-              'Az',
-              style: TextStyle(
-                color: tx.bg,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: Container(
+                width: 20.2,
+                height: 20.2,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tx.text,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  'Az',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                    height: 1,
+                  ),
+                ),
               ),
             ),
           ),
@@ -374,26 +384,34 @@ class _EntryListPageState extends State<EntryListPage> {
   }
 
   Widget _list(BuildContext context, List<ListEntry> visible) {
-    final sections = <String?, List<ListEntry>>{};
+    // Section order follows the entry list (Groups before Hosts), whatever
+    // the sort order inside each section is.
+    final sections = <String?, List<ListEntry>>{
+      for (final e in _entries) e.section: <ListEntry>[],
+    };
     for (final e in visible) {
       sections.putIfAbsent(e.section, () => []).add(e);
     }
     return CustomScrollView(
       slivers: [
-        for (final s in sections.entries) ...[
+        const SliverToBoxAdapter(child: SizedBox(height: 3)),
+        for (final s in sections.entries)
+          if (s.value.isNotEmpty) ...[
           if (s.key != null)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
               sliver: SliverToBoxAdapter(child: TxSectionHeader(s.key!)),
-            ),
+            )
+          else
+            const SliverToBoxAdapter(child: SizedBox(height: 23.1)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 460,
-                mainAxisExtent: 68,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
+                mainAxisExtent: Tx.rowHeight,
+                mainAxisSpacing: 9.9,
+                crossAxisSpacing: 9.9,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => _row(context, s.value[i]),

@@ -539,7 +539,7 @@ class _SftpScreenState extends State<SftpScreen> {
                                       : e.isSymlink
                                       ? Icons.link
                                       : Icons.insert_drive_file_outlined,
-                                  color: e.isDirectory ? scheme.primary : null,
+                                  color: const Color(0xff9aa7ad),
                                 ),
                           title: Text(e.name),
                           subtitle: Text(

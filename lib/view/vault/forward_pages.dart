@@ -30,7 +30,7 @@ class ForwardsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Services.instance;
     return EntryListPage(
-      title: 'Port forwarding',
+      title: 'Forwarding',
       showBack: showBack,
       deleteNoun: 'rule',
       searchHint: 'Search rules',
@@ -54,10 +54,8 @@ class ForwardsPage extends StatelessWidget {
         icon: Icons.arrow_forward_rounded,
         title: 'Set up port forwarding',
         text:
-            'Reach a service on a server through a local port, or expose a '
-            'local one on the server.',
-        actionLabel: 'New rule',
-        onAction: () => pushPage<void>(ctx, const ForwardEditor()),
+            'Save port forwarding to access databases, web apps, and other '
+            'services.',
       ),
     );
   }
@@ -170,6 +168,8 @@ class _ForwardEditorState extends State<ForwardEditor> {
         : (_hostId == null ? null : _services.hosts.get(_hostId!)?.label);
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.forward == null ? 'New rule' : 'Edit rule'),
         actions: [
           IconButton(

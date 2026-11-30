@@ -11,23 +11,13 @@ import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
+import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/terminal/terminal_pane.dart';
 
 /// Opens the tabbed terminal screen on [session]. When it is already open,
-/// just selects the tab.
-Future<void> showTerminalTabs(BuildContext context, AppSession session) async {
-  final manager = SessionManager.instance;
-  if (manager.terminalScreenOpen) {
-    manager.selectTerminal(session);
-    return;
-  }
-  manager.terminalScreenOpen = true;
-  manager.selectTerminal(session);
-  await Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const TerminalTabsScreen()));
-  manager.terminalScreenOpen = false;
-}
+/// just selects the tab; an open SFTP screen is swapped for it.
+Future<void> showTerminalTabs(BuildContext context, AppSession session) =>
+    showSession(context, session);
 
 /// Terminal screen with a tab strip over all open terminal sessions, the
 /// top-bar menu (paste saved password, snippets, SFTP, disconnect) and the
@@ -39,7 +29,11 @@ class TerminalTabsScreen extends StatefulWidget {
   State<TerminalTabsScreen> createState() => _TerminalTabsScreenState();
 }
 
-class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
+class _TerminalTabsScreenState extends State<TerminalTabsScreen>
+    with SessionScreenRegistration {
+  @override
+  SessionKind get screenKind => SessionKind.terminal;
+
   final _manager = SessionManager.instance;
 
   AppSession? get _current {
@@ -53,7 +47,11 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
 
   Future<void> _closeTab(AppSession s) async {
     await _manager.close(s);
-    if (mounted && _manager.terminals.isEmpty) {
+    if (!mounted || _manager.terminals.isNotEmpty) return;
+    final other = _manager.sftps;
+    if (other.isNotEmpty) {
+      unawaited(showSession(context, other.last));
+    } else {
       Navigator.of(context).pop();
     }
   }
@@ -70,7 +68,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => _HostPicker(hosts: hosts),
+      builder: (ctx) => HostPickerSheet(hosts: hosts),
     );
     if (picked != null && mounted) {
       await startConnect(context, picked);
@@ -145,7 +143,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
                     case 'snippets':
                       unawaited(_snippets(current));
                     case 'sftp':
-                      unawaited(openSftp(context, current.host));
+                      unawaited(openSftp(context, current.host, forceNew: true));
                     case 'disconnect':
                       unawaited(_closeTab(current));
                   }
@@ -168,10 +166,10 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                _TabStrip(
-                  sessions: _manager.terminals,
+                SessionTabStrip(
+                  sessions: _manager.sessions,
                   selected: current,
-                  onSelect: _manager.selectTerminal,
+                  onSelect: (s) => unawaited(showSession(context, s)),
                   onClose: _closeTab,
                   onAdd: () => unawaited(_newTab()),
                   color: theme.colorScheme.surfaceContainerHigh,
@@ -192,8 +190,8 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen> {
   }
 }
 
-class _TabStrip extends StatelessWidget {
-  const _TabStrip({
+class SessionTabStrip extends StatelessWidget {
+  const SessionTabStrip({
     required this.sessions,
     required this.selected,
     required this.onSelect,
@@ -239,6 +237,14 @@ class _TabStrip extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
+                            Icon(
+                              s.isTerminal
+                                  ? Icons.terminal
+                                  : Icons.folder_open,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
                             Icon(
                               Icons.circle,
                               size: 8,
@@ -286,15 +292,15 @@ class _TabStrip extends StatelessWidget {
 }
 
 /// Bottom sheet for the "+" button: quick-connect field plus saved hosts.
-class _HostPicker extends StatefulWidget {
-  const _HostPicker({required this.hosts});
+class HostPickerSheet extends StatefulWidget {
+  const HostPickerSheet({super.key, required this.hosts});
   final List<Host> hosts;
 
   @override
-  State<_HostPicker> createState() => _HostPickerState();
+  State<HostPickerSheet> createState() => _HostPickerSheetState();
 }
 
-class _HostPickerState extends State<_HostPicker> {
+class _HostPickerSheetState extends State<HostPickerSheet> {
   final _controller = TextEditingController();
 
   @override

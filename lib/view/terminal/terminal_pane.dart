@@ -7,6 +7,7 @@ import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
+import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
 import 'package:termiux/core/terminal/terminal_keys.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
@@ -98,7 +99,20 @@ class _TerminalPaneState extends State<TerminalPane> {
   // Termux view: the native side already applied sticky Ctrl/Alt and encoded
   // keys with the emulator's own handling, so the bytes go straight out.
   void _onNativeInput(Uint8List bytes) {
-    if (_inputEnabled) s.shell?.write(bytes);
+    if (!_inputEnabled) return;
+    final text = utf8.decode(bytes, allowMalformed: true);
+    if (isRiskyPaste(text)) {
+      unawaited(_confirmPaste(text));
+      return;
+    }
+    s.shell?.write(bytes);
+  }
+
+  // A paste with line breaks would run every line at once: ask first.
+  Future<void> _confirmPaste(String data) async {
+    final choice = await confirmMultiLinePaste(context, data);
+    if (choice == null || !mounted) return;
+    _sendInput(choice == PasteChoice.paste ? data : pasteWithoutEnter(data));
   }
 
   void _onNativeFontSize(double size) {
@@ -173,6 +187,10 @@ class _TerminalPaneState extends State<TerminalPane> {
   // Soft-keyboard text and hardware keys: a single typed character picks up
   // the armed Ctrl/Alt of the extra-keys row.
   String _applyArmedModifiers(String data) {
+    if (isRiskyPaste(data)) {
+      unawaited(_confirmPaste(data));
+      return '';
+    }
     if (data.runes.length == 1 && (_ctrl.active || _alt.active)) {
       final ctrl = _ctrl.consume();
       final alt = _alt.consume();

@@ -103,11 +103,13 @@ void main() {
 
     await tester.tap(find.byKey(const Key('sftpEntry_data')));
     await settle(tester, 3);
+    await tester.pump(const Duration(milliseconds: 300)); // folder crossfade
     expect(find.byKey(const Key('sftpEntry_a.bin')), findsOneWidget);
     expect(find.byKey(const Key('sftpEntry_readme.txt')), findsNothing);
 
     await tester.tap(find.byKey(const Key('sftpUp')));
     await settle(tester, 3);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('sftpEntry_readme.txt')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('sftpMenu')));

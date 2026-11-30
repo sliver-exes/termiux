@@ -7,6 +7,9 @@ import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/view/connect/connect_controller.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/core/ui/tx_status.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Connects to [host] with the bottom-sheet stepper and, on success, opens
 /// the terminal tab.
@@ -36,7 +39,7 @@ Future<AppSession?> connectSession(
     kind: kind,
     existing: existing,
   );
-  return showModalBottomSheet<AppSession?>(
+  return showTxSheet<AppSession?>(
     context: context,
     isScrollControlled: true,
     isDismissible: false,
@@ -154,7 +157,7 @@ class _StepRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (Widget icon, Color color) = switch (state) {
       StepStatus.pending => (
-        Icon(Icons.radio_button_unchecked, size: 20, color: scheme.outline),
+        Icon(Icons.radio_button_unchecked_rounded, size: 20, color: scheme.outline),
         scheme.outline,
       ),
       StepStatus.active => (
@@ -166,11 +169,11 @@ class _StepRow extends StatelessWidget {
         scheme.onSurface,
       ),
       StepStatus.done => (
-        Icon(Icons.check_circle, size: 20, color: scheme.primary),
+        Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary),
         scheme.onSurface,
       ),
       StepStatus.failed => (
-        Icon(Icons.error, size: 20, color: scheme.error),
+        Icon(Icons.error_rounded, size: 20, color: scheme.error),
         scheme.error,
       ),
     };
@@ -200,20 +203,15 @@ class _FailureView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
+        TxBanner(
           key: const Key('connectError'),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: scheme.errorContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
+          tone: TxTone.error,
           child: Text(
             c.error!,
-            style: TextStyle(color: scheme.onErrorContainer),
+            style: TextStyle(color: context.tx.danger),
           ),
         ),
         const SizedBox(height: 12),
@@ -261,14 +259,10 @@ class _HostKeyView extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (p.isMismatch) {
-      return Container(
+      return TxBanner(
         key: const Key('hostKeyMismatch'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.error, width: 2),
-        ),
+        tone: TxTone.error,
+        outlined: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -292,7 +286,7 @@ class _HostKeyView extends StatelessWidget {
               'The key of ${p.info.hostPort} is not the one you trusted '
               'before. Someone may be intercepting this connection, or the '
               'server was reinstalled. The connection is blocked.',
-              style: TextStyle(color: scheme.onErrorContainer),
+              style: TextStyle(color: context.tx.danger),
             ),
             const SizedBox(height: 8),
             SelectableText(
@@ -310,9 +304,9 @@ class _HostKeyView extends StatelessWidget {
               key: const Key('hostKeyReplace'),
               style: TextButton.styleFrom(foregroundColor: scheme.error),
               onPressed: () async {
-                final ok = await showDialog<bool>(
+                final ok = await showTxDialog<bool>(
                   context: context,
-                  builder: (ctx) => AlertDialog(
+                  builder: (ctx) => TxDialog(
                     title: const Text('Replace the trusted key?'),
                     content: const Text(
                       'Only do this if you know why the server key changed.',
@@ -343,13 +337,8 @@ class _HostKeyView extends StatelessWidget {
         ),
       );
     }
-    return Container(
+    return TxBanner(
       key: const Key('hostKeyFirstUse'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -427,7 +416,7 @@ class _SecretViewState extends State<_SecretView> {
                 ? (isPass ? 'Wrong password, try again' : 'Wrong passphrase')
                 : null,
             suffixIcon: IconButton(
-              icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
+              icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
               onPressed: () => setState(() => _hide = !_hide),
             ),
           ),

@@ -12,6 +12,7 @@ import 'package:termiux/view/transfer/relay.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
 import 'package:termiux/view/transfer/transfers.dart';
 import 'package:termiux/view/transfer/transfers_screen.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 String _name(Host h) => h.label.isEmpty ? h.address : h.label;
 
@@ -106,9 +107,9 @@ Future<String?> _confirm(
   String to,
 ) {
   final addr = TextEditingController(text: dst.address);
-  return showDialog<String>(
+  return showTxDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => TxDialog(
       title: const Text('Transfer to tab'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -151,9 +152,9 @@ Future<void> _offerRelay(
   AppSession to,
   List<String> paths,
 ) async {
-  final go = await showDialog<bool>(
+  final go = await showTxDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => TxDialog(
       title: const Text('Direct transfer not possible'),
       content: Text(
         '$why\n\nYou can relay through this phone instead. Every byte then '
@@ -181,10 +182,10 @@ Future<void> _offerRelay(
   final cancel = TransferCancel();
   final note = ValueNotifier<String>('Starting');
   unawaited(
-    showDialog<void>(
+    showTxDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => TxDialog(
         title: const Text('Relaying through this phone'),
         content: ValueListenableBuilder<String>(
           valueListenable: note,

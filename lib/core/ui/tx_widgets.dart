@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_status.dart';
 
 /// Rounded icon tile used for list rows (hosts, groups, keys, ...).
 class TxIconTile extends StatelessWidget {
@@ -59,10 +60,10 @@ class TxTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: tx.accent,
+              color: tx.accentStrong,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.check_rounded, color: Colors.white),
+            child: Icon(Icons.check_rounded, color: tx.onAccent, size: 20),
           )
         : leading;
     return Material(
@@ -133,9 +134,7 @@ class TxSectionHeader extends StatelessWidget {
       ).textTheme.titleMedium
           ?.copyWith(
             fontWeight: FontWeight.w400,
-            color: Theme.of(context).brightness == Brightness.light
-                ? const Color(0xff212121)
-                : null,
+            color: context.tx.text,
           ),
     ),
   );
@@ -186,8 +185,8 @@ class EmptyState extends StatelessWidget {
                 width: 62,
                 height: 62,
                 decoration: BoxDecoration(
-                  color: const Color(0xffe3e8ea),
-                  borderRadius: BorderRadius.circular(10),
+                  color: tx.surfaceVariant,
+                  borderRadius: BorderRadius.circular(Tx.radiusMedium),
                 ),
                 child: Icon(icon, color: tx.text, size: 28),
               ),
@@ -258,7 +257,7 @@ Future<void> showActionSheet(
   List<SheetItem> items, {
   String? title,
 }) {
-  return showModalBottomSheet<void>(
+  return showTxSheet<void>(
     context: context,
     useRootNavigator: true,
     builder: (sheetContext) => SafeArea(
@@ -278,14 +277,14 @@ Future<void> showActionSheet(
             ),
           for (final item in items) ...[
             if (item.dividerBefore)
-              const SizedBox(
+              SizedBox(
                 height: 11.05,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20.2, 0.8, 20.2, 0),
+                  padding: const EdgeInsets.fromLTRB(20.2, 0.8, 20.2, 0),
                   child: Divider(
                     height: 1,
                     thickness: 1,
-                    color: Tx.lightGrey5,
+                    color: Theme.of(sheetContext).extension<TxColors>()!.border,
                   ),
                 ),
               ),
@@ -305,7 +304,7 @@ Future<void> showActionSheet(
                       children: [
                         Icon(
                           item.icon,
-                          size: 16,
+                          size: 18,
                           color: Theme.of(sheetContext).extension<TxColors>()!.muted,
                         ),
                         const SizedBox(width: 9.9),
@@ -355,13 +354,9 @@ class TxFormCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    return TxCard(
+      margin: const EdgeInsets.only(bottom: Tx.s12),
       padding: padding,
-      decoration: BoxDecoration(
-        color: context.tx.card,
-        borderRadius: BorderRadius.circular(Tx.radiusCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -502,7 +497,7 @@ class TxBackLabel extends StatelessWidget {
 
 
 /// Hint colour of the Termius form rows (Group, Tags, SSH).
-const txFormHint = Color(0xff8fa1a8);
+const txFormHint = Tx.formHintLight;
 
 /// Underlined text field with a floating label, as the Termius host form
 /// draws it: the label (12 sp) sits at the top of a 48.4 dp box once there is
@@ -717,7 +712,7 @@ class TxInlineChooser extends StatelessWidget {
                             child: const Icon(
                               Icons.close_rounded,
                               size: 16,
-                              color: Colors.white,
+                              color: Tx.white,
                             ),
                           ),
                         ),
@@ -731,4 +726,195 @@ class TxInlineChooser extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// The one surface every card, notice and pill is drawn on. [fill] picks a
+/// token; nothing outside this file builds a `BoxDecoration` for a surface.
+enum TxFill { card, variant, bg }
+
+class TxCard extends StatelessWidget {
+  const TxCard({
+    super.key,
+    required this.child,
+    this.fill = TxFill.card,
+    this.padding,
+    this.margin,
+    this.radius = Tx.radiusCard,
+    this.height,
+    this.width,
+    this.tint,
+    this.outlined = false,
+    this.alignment,
+  });
+
+  final Widget child;
+  final TxFill fill;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final double radius;
+  final double? height;
+  final double? width;
+
+  /// Status colour (success/warn/danger): replaces the fill with its tint.
+  final Color? tint;
+
+  /// Draws a 1 dp token border (or a 2 dp border in [tint] when tinted).
+  final bool outlined;
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tx;
+    final base = switch (fill) {
+      TxFill.card => c.card,
+      TxFill.variant => c.surfaceVariant,
+      TxFill.bg => c.bg,
+    };
+    return Container(
+      width: width,
+      height: height,
+      margin: margin,
+      padding: padding,
+      alignment: alignment,
+      decoration: BoxDecoration(
+        color: tint == null ? base : Color.alphaBlend(c.toneFill(tint!), c.card),
+        borderRadius: BorderRadius.circular(radius),
+        border: outlined
+            ? Border.all(
+                color: tint ?? c.border,
+                width: tint == null ? 1 : 2,
+              )
+            : null,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A notice (info, warning, error) on a tinted [TxCard].
+class TxBanner extends StatelessWidget {
+  const TxBanner({
+    super.key,
+    required this.child,
+    this.tone,
+    this.outlined = false,
+    this.padding = const EdgeInsets.all(Tx.s12),
+  });
+
+  final Widget child;
+
+  /// Null draws a neutral [TxFill.variant] notice.
+  final TxTone? tone;
+  final bool outlined;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tx;
+    return TxCard(
+      fill: TxFill.variant,
+      tint: tone?.of(c),
+      outlined: outlined,
+      radius: Tx.s12,
+      padding: padding,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: c.text),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Rows stacked in one [TxCard], separated by hairline dividers.
+class TxListGroup extends StatelessWidget {
+  const TxListGroup({super.key, required this.children, this.title});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null) TxSectionHeader(title!),
+        TxCard(
+          margin: const EdgeInsets.only(bottom: Tx.s12),
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shows a dialog. Every dialog in the app goes through here so the shape,
+/// colours and button style come from one place (the theme's dialog theme).
+Future<T?> showTxDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  bool useRootNavigator = true,
+  RouteSettings? routeSettings,
+}) => showDialog<T>(
+  context: context,
+  builder: builder,
+  barrierDismissible: barrierDismissible,
+  useRootNavigator: useRootNavigator,
+  routeSettings: routeSettings,
+);
+
+/// Shows a bottom sheet with the shared sheet style (drag handle, radius 28).
+Future<T?> showTxSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useRootNavigator = true,
+  bool useSafeArea = false,
+  Color? backgroundColor,
+  bool? showDragHandle,
+  bool isDismissible = true,
+  bool enableDrag = true,
+}) => showModalBottomSheet<T>(
+  context: context,
+  builder: builder,
+  isScrollControlled: isScrollControlled,
+  useRootNavigator: useRootNavigator,
+  showDragHandle: showDragHandle,
+  useSafeArea: useSafeArea,
+  backgroundColor: backgroundColor,
+  isDismissible: isDismissible,
+  enableDrag: enableDrag,
+);
+
+/// Alert dialog with the shared title and button spacing.
+class TxDialog extends StatelessWidget {
+  const TxDialog({
+    super.key,
+    this.title,
+    this.content,
+    this.actions,
+    this.scrollable = false,
+  });
+
+  final Widget? title;
+  final Widget? content;
+  final List<Widget>? actions;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: title,
+    content: content,
+    actions: actions,
+    scrollable: scrollable,
+    actionsPadding: const EdgeInsets.fromLTRB(Tx.s16, 0, Tx.s16, Tx.s12),
+  );
 }

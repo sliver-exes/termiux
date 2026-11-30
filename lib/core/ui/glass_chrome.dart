@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/glass_tokens.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// A real backdrop blur with a translucent tint. Used only on app bars,
 /// sheets and dialogs; with "Reduce transparency" it is a solid surface.
@@ -107,7 +108,7 @@ Future<T?> showGlassSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
 }) {
-  return showModalBottomSheet<T>(
+  return showTxSheet<T>(
     context: context,
     useRootNavigator: useRootNavigator,
     backgroundColor: Colors.transparent,
@@ -151,7 +152,7 @@ Future<T?> showGlassDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  return showDialog<T>(
+  return showTxDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {

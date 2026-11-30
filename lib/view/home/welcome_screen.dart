@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// First-run screen. Termiux is local-first: nothing needs an account, and
 /// sync (through rclone) is optional and set up later under Settings.
@@ -20,7 +21,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   /// One short sheet before sync setup: the vault passphrase cannot be
   /// recovered by anyone.
   Future<void> _syncInfo() async {
-    final go = await showModalBottomSheet<bool>(
+    final go = await showTxSheet<bool>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => Padding(
@@ -60,8 +61,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xff050b1d);
-    const navy2 = Color(0xff0b172b);
+    const navy = Tx.splashNavy;
+    const navy2 = Tx.splashNavy2;
     return Scaffold(
       backgroundColor: navy,
       body: Container(
@@ -106,7 +107,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       _step == 0 ? 'SSH made simple' : 'Start local',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Tx.white,
                         fontSize: 36,
                         height: 1.25,
                         fontWeight: FontWeight.w700,
@@ -121,7 +122,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 'remote at any time.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Tx.white,
                         fontSize: 18,
                         height: 1.25,
                       ),

@@ -6,6 +6,7 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/terminal/terminal_screen.dart';
 import 'package:termiux/terminal/terminal_session.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Opens the terminal screen for [host]: resolves credentials (asks for a
 /// password when there is none), verifies the host key with
@@ -50,9 +51,9 @@ void openHostTerminal(BuildContext context, Host host) {
 Future<String?> _askPassword(BuildContext context, Host host) async {
   final controller = TextEditingController();
   try {
-    return await showDialog<String>(
+    return await showTxDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => TxDialog(
         title: Text('Password for ${host.username}@${host.address}'),
         content: TextField(
           controller: controller,
@@ -90,10 +91,10 @@ Future<bool> askHostKeyDialog(
             'before. This can mean someone is intercepting the connection.\n\n'
             'Old: ${previous.fingerprint}\nNew: ${info.fingerprint}'
       : '${info.hostPort}\n${info.keyType}: ${info.fingerprint}';
-  final ok = await showDialog<bool>(
+  final ok = await showTxDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => AlertDialog(
+    builder: (context) => TxDialog(
       title: Text(changed ? 'Host key CHANGED' : 'New host'),
       content: Text(
         changed
@@ -105,10 +106,10 @@ Future<bool> askHostKeyDialog(
               TextButton(
                 key: const Key('replaceKey'),
                 onPressed: () async {
-                  final sure = await showDialog<bool>(
+                  final sure = await showTxDialog<bool>(
                     context: context,
                     barrierDismissible: false,
-                    builder: (ctx) => AlertDialog(
+                    builder: (ctx) => TxDialog(
                       title: const Text('Replace the trusted key?'),
                       content: const Text(
                         'Only do this if you know why the server key changed.',
@@ -165,10 +166,10 @@ Future<List<String>?> askKeyboardInteractiveDialog(
 ) async {
   final fields = [for (final _ in questions) TextEditingController()];
   try {
-    return await showDialog<List<String>>(
+    return await showTxDialog<List<String>>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (context) => TxDialog(
         title: Text(name.isEmpty ? 'Authentication' : name),
         content: SingleChildScrollView(
           child: Column(

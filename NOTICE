@@ -13,3 +13,9 @@ Termux terminal-emulator and terminal-view
   Version:  v0.118.3, commit 5b657c6adf4304e5198951ce815fe0205dcac29c
   Licence:  Apache License 2.0 (these two modules only)
   Changes:  see packages/termux_terminal_view/NOTICE
+
+Inter (app UI font)
+  Author:   Rasmus Andersson (https://github.com/rsms/inter)
+  Version:  4.1, bundled unmodified in assets/fonts/
+  Licence:  SIL Open Font License 1.1 (assets/fonts/Inter-LICENSE.txt)
+  Changes:  none.

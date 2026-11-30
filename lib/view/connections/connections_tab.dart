@@ -11,6 +11,7 @@ import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Open sessions (terminal and SFTP): tap to go back to one, close it, or
 /// reconnect a dropped one.
@@ -121,15 +122,13 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
   Widget build(BuildContext context) {
     final tx = context.tx;
     final theme = Theme.of(context);
-    return Container(
+    return TxCard(
       key: const Key('quickConnectBar'),
+      fill: TxFill.variant,
+      radius: 22,
       height: 44,
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       padding: const EdgeInsets.only(left: 1, right: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xffe6ebed),
-        borderRadius: BorderRadius.circular(22),
-      ),
       child: Row(
         children: [
           Expanded(
@@ -286,7 +285,7 @@ class _SessionTile extends StatelessWidget {
                             key: Key('reconnect_${s.id}'),
                             tooltip: 'Reconnect',
                             color: subColor,
-                            icon: const Icon(Icons.refresh),
+                            icon: const Icon(Icons.refresh_rounded),
                             onPressed: () => unawaited(
                               connectSession(
                                 context,
@@ -307,21 +306,15 @@ class _SessionTile extends StatelessWidget {
                                   unawaited(SessionManager.instance.close(s)),
                               child: Tooltip(
                                 message: 'Close',
-                                child: Container(
+                                child: TxCard(
+                                  fill: TxFill.variant,
+                                  radius: Tx.radiusSmall,
                                   width: 26,
                                   height: 26,
-                                  decoration: BoxDecoration(
-                                    color: dark
-                                        ? Tx.darkGrey3
-                                        : Tx.lightGrey5,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
                                   child: Icon(
                                     Icons.close_rounded,
                                     size: 16,
-                                    color: dark
-                                        ? Tx.darkGrey7
-                                        : tx.muted,
+                                    color: tx.muted,
                                   ),
                                 ),
                               ),

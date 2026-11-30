@@ -15,6 +15,7 @@ import 'package:termiux/view/sftp/sftp_send.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 import 'package:termiux/view/transfer/transfers.dart';
 import 'package:termiux/view/transfer/transfers_screen.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Opens the tabbed SFTP screen on [session]. When it is already open, just
 /// selects the tab; an open terminal screen is swapped for it.
@@ -62,7 +63,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
 
   Future<void> _newTab() async {
     final hosts = Services.instance.hosts.list();
-    final picked = await showModalBottomSheet<Host>(
+    final picked = await showTxSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -79,7 +80,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
       for (final s in _manager.sftps)
         if (s != from && s.isLive && s.sftp != null) s,
     ];
-    final target = await showModalBottomSheet<AppSession>(
+    final target = await showTxSheet<AppSession>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

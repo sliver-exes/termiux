@@ -254,13 +254,11 @@ class _HostEditorState extends State<HostEditor> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 23.6, 16, 16),
             children: [
-              Container(
+              TxCard(
+                fill: TxFill.variant,
+                radius: Tx.radiusMedium,
                 height: 40,
                 margin: const EdgeInsets.only(bottom: 15),
-                decoration: BoxDecoration(
-                  color: const Color(0xffe6ebed),
-                  borderRadius: BorderRadius.circular(10),
-                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

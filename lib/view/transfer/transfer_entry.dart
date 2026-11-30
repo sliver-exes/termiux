@@ -12,6 +12,9 @@ import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/transfer/relay.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/core/ui/tx_status.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Opens the server-to-server transfer screen.
 Future<void> openServerToServerTransfer(BuildContext context) => Navigator.of(
@@ -365,25 +368,19 @@ class _TransferScreenState extends State<TransferScreen> {
   );
 
   Widget _form(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Container(
+        TxBanner(
           key: const Key('directNotice'),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
           child: Row(
             children: [
-              Icon(Icons.swap_horiz, color: scheme.onSecondaryContainer),
+              Icon(Icons.swap_horiz_rounded, color: context.tx.accentText),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Data goes directly from source to destination; nothing passes through this phone.',
-                  style: TextStyle(color: scheme.onSecondaryContainer),
+                  style: TextStyle(color: context.tx.accentText),
                 ),
               ),
             ],
@@ -414,7 +411,7 @@ class _TransferScreenState extends State<TransferScreen> {
         FilledButton.icon(
           key: const Key('startTransfer'),
           onPressed: () => unawaited(_start()),
-          icon: const Icon(Icons.play_arrow),
+          icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Start transfer'),
         ),
       ],
@@ -462,10 +459,10 @@ class _TransferScreenState extends State<TransferScreen> {
       children: [
         Icon(
           ok
-              ? Icons.check_circle
+              ? Icons.check_circle_rounded
               : o == _Outcome.cancelled
               ? Icons.cancel_outlined
-              : Icons.error_outline,
+              : Icons.error_outline_rounded,
           size: 56,
           color: ok ? scheme.primary : (bad ? scheme.error : scheme.outline),
         ),
@@ -491,8 +488,8 @@ class _TransferScreenState extends State<TransferScreen> {
             children: [
               Icon(
                 (_result?.cleanupOk ?? true)
-                    ? Icons.key_off
-                    : Icons.warning_amber,
+                    ? Icons.key_off_rounded
+                    : Icons.warning_amber_rounded,
                 size: 18,
                 color: (_result?.cleanupOk ?? true)
                     ? scheme.primary
@@ -511,18 +508,14 @@ class _TransferScreenState extends State<TransferScreen> {
         ],
         if (o == _Outcome.unreachable) ...[
           const SizedBox(height: 16),
-          Container(
+          TxBanner(
             key: const Key('relayWarning'),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.tertiaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            tone: TxTone.warning,
             child: Text(
               'You can relay the copy through this phone instead. Every byte '
               'is downloaded and uploaded by the phone, which uses mobile data '
               'if you are not on Wi-Fi and is much slower.',
-              style: TextStyle(color: scheme.onTertiaryContainer),
+              style: TextStyle(color: context.tx.warn),
             ),
           ),
           const SizedBox(height: 12),

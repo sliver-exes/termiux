@@ -8,6 +8,7 @@ import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/sftp/download_sink.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/transfer_queue.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 enum SftpSort { name, size, modified }
 
@@ -194,9 +195,9 @@ class _SftpScreenState extends State<SftpScreen> {
   }) async {
     // Not disposed here: the dialog is still animating out when this returns.
     final ctl = TextEditingController(text: initial);
-    return showDialog<String>(
+    return showTxDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => TxDialog(
         title: Text(title),
         content: TextField(
           key: const Key('sftpTextInput'),
@@ -233,9 +234,9 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   Future<void> _delete(SftpEntry e) async {
-    final ok = await showDialog<bool>(
+    final ok = await showTxDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => TxDialog(
         title: Text('Delete ${e.name}?'),
         content: Text(
           e.isDirectory
@@ -365,7 +366,7 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   void _actions(SftpEntry e) {
-    showModalBottomSheet<void>(
+    showTxSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -393,25 +394,25 @@ class _SftpScreenState extends State<SftpScreen> {
                 ),
                 if (!e.isDirectory) ...[
                   tile(
-                    Icons.download,
+                    Icons.download_rounded,
                     'Download',
                     () => unawaited(_download(e)),
                   ),
                   if (e.size <= 262144)
-                    tile(Icons.edit_note, 'Edit', () => unawaited(_edit(e))),
+                    tile(Icons.edit_note_rounded, 'Edit', () => unawaited(_edit(e))),
                 ],
                 tile(
-                  Icons.drive_file_rename_outline,
+                  Icons.drive_file_rename_outline_rounded,
                   'Rename',
                   () => unawaited(_rename(e)),
                 ),
                 tile(
-                  Icons.lock_outline,
+                  Icons.lock_outline_rounded,
                   'Permissions',
                   () => unawaited(_chmod(e)),
                 ),
                 tile(
-                  Icons.delete_outline,
+                  Icons.delete_outline_rounded,
                   'Delete',
                   () => unawaited(_delete(e)),
                 ),
@@ -453,7 +454,7 @@ class _SftpScreenState extends State<SftpScreen> {
             IconButton(
               key: const Key('sftpClearSelection'),
               tooltip: 'Clear selection',
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.close_rounded),
               onPressed: () => setState(_selected.clear),
             ),
             Expanded(
@@ -466,7 +467,7 @@ class _SftpScreenState extends State<SftpScreen> {
               TextButton.icon(
                 key: const Key('sftpTransferTo'),
                 onPressed: () => unawaited(_transferSelected()),
-                icon: const Icon(Icons.drive_file_move_outline),
+                icon: const Icon(Icons.drive_file_move_rounded),
                 label: const Text('Transfer to…'),
               ),
             if (_selected.length == 1)
@@ -536,13 +537,11 @@ class _SftpScreenState extends State<SftpScreen> {
                 key: const Key('sftpUpload'),
                 borderRadius: BorderRadius.circular(6),
                 onTap: _upload,
-                child: Container(
+                child: TxCard(
+                  fill: TxFill.variant,
+                  radius: 6,
                   height: 22,
                   padding: const EdgeInsets.only(left: 5, right: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffe1e6e8),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -973,13 +972,13 @@ class _QueuePanel extends StatelessWidget {
             ListTile(
               key: const Key('queueHeader'),
               dense: true,
-              leading: const Icon(Icons.swap_vert),
+              leading: const Icon(Icons.swap_vert_rounded),
               title: Text(
                 active > 0
                     ? '$active transfer${active == 1 ? '' : 's'} running'
                     : 'Transfers finished',
               ),
-              trailing: Icon(open ? Icons.expand_more : Icons.expand_less),
+              trailing: Icon(open ? Icons.expand_more_rounded : Icons.expand_less_rounded),
               onTap: onToggle,
             ),
             if (open)
@@ -995,7 +994,7 @@ class _QueuePanel extends StatelessWidget {
                           key: Key('job_${j.name}'),
                           dense: true,
                           leading: Icon(
-                            j.upload ? Icons.upload : Icons.download,
+                            j.upload ? Icons.upload_rounded : Icons.download_rounded,
                           ),
                           title: Text(j.name),
                           subtitle: j.state == JobState.running
@@ -1012,7 +1011,7 @@ class _QueuePanel extends StatelessWidget {
                               ? IconButton(
                                   key: Key('jobCancel_${j.name}'),
                                   tooltip: 'Cancel',
-                                  icon: const Icon(Icons.close),
+                                  icon: const Icon(Icons.close_rounded),
                                   onPressed: () => queue.cancel(j),
                                 )
                               : null,

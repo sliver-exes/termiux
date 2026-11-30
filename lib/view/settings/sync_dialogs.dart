@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/sync/passphrase_strength.dart';
 import 'package:termiux/sync/rclone_remote.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 class NewPassphrase {
   const NewPassphrase({this.current, required this.next});
@@ -63,7 +64,7 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
         strength != PassphraseStrength.tooShort &&
         match &&
         (!widget.askCurrent || _current.text.isNotEmpty);
-    return AlertDialog(
+    return TxDialog(
       title: Text(widget.title),
       content: SingleChildScrollView(
         child: Column(
@@ -185,7 +186,7 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
   String _value(String v) => widget.obscure ? v : v.trim();
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => TxDialog(
     title: Text(widget.title),
     content: TextField(
       key: widget.fieldKey,
@@ -216,7 +217,7 @@ Future<bool> showConfirmDialog(
 }) async {
   final ok = await showGlassDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => TxDialog(
       title: Text(title),
       content: Text(message),
       actions: [
@@ -331,7 +332,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return TxDialog(
       title: Text('${widget.remote}:/$_path'),
       content: SizedBox(
         width: 360,

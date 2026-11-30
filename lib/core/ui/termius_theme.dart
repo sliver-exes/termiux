@@ -7,14 +7,16 @@ class Tx {
   const Tx._();
 
   // Palette (UX-SPEC section 6).
+  static const white = Color(0xffffffff);
   static const darkGrey1 = Color(0xff141729);
   static const darkGrey2 = Color(0xff1d2033);
   static const darkGrey3 = Color(0xff282b3d);
   static const darkGrey4 = Color(0xff32364a);
-  static const darkGrey6 = Color(0xff5a5e73);
-  static const darkGrey7 = Color(0xff8d91a5);
-  static const lightGrey1 = Color(0xff798c94);
-  static const lightGrey3 = Color(0xffa4b3ba);
+  static const darkGrey6 = Color(0xff7a7e94);
+  static const darkGrey7 = Color(0xff9498ab);
+  // Light muted/hint are the Termius greys darkened to AA (4.5:1 text, 3:1 hint).
+  static const lightGrey1 = Color(0xff576a72);
+  static const lightGrey3 = Color(0xff7a8b92);
   static const lightGrey4 = Color(0xffd5dde0);
   static const lightGrey5 = Color(0xffe6ebed);
   static const lightGrey6 = Color(0xffedf1f2);
@@ -25,6 +27,20 @@ class Tx {
   static const tileBlue = Color(0xff004878);
   static const green = Color(0xff21b568);
   static const red = Color(0xfff25e61);
+  // Welcome-screen backdrop (always dark).
+  static const splashNavy = Color(0xff050b1d);
+  static const splashNavy2 = Color(0xff0b172b);
+  static const amber = Color(0xffffb020);
+
+  // Status colours that reach AA (4.5:1) on the light card surfaces.
+  static const greenOnLight = Color(0xff147a45);
+  static const redOnLight = Color(0xffc4272b);
+  static const amberOnLight = Color(0xff8f5f00);
+
+  // Fills one step off the page/card for chips, search bars and buttons.
+  static const chipLight = Color(0xffe3e8ea);
+  static const chipLightPressed = Color(0xffdce2e4);
+  static const formHintLight = Color(0xff7a8b92);
 
   // Radii.
   static const radiusSmall = 8.0;
@@ -36,6 +52,11 @@ class Tx {
   static const radiusPill = 1000.0;
 
   // Spacing.
+  // Spacing scale (dp): 4 / 8 / 12 / 16.
+  static const s4 = 4.0;
+  static const s8 = 8.0;
+  static const s12 = 12.0;
+  static const s16 = 16.0;
   static const gutter = 10.0;
   static const rowHeight = 60.2;
   static const sidebarWidth = 220.0;
@@ -62,7 +83,13 @@ class TxColors extends ThemeExtension<TxColors> {
     required this.fabFg,
     required this.accent,
     required this.success,
+    required this.warn,
     required this.danger,
+    required this.onAccent,
+    required this.accentText,
+    required this.accentStrong,
+    required this.surfaceVariant,
+    required this.statusStopped,
   });
 
   final Color bg;
@@ -78,7 +105,45 @@ class TxColors extends ThemeExtension<TxColors> {
   final Color fabFg;
   final Color accent;
   final Color success;
+  final Color warn;
   final Color danger;
+
+  /// Text/icons drawn on a solid [accentStrong] fill.
+  final Color onAccent;
+
+  /// The accent as text or an icon on [bg]/[card]/[chip] (>= 4.5:1).
+  final Color accentText;
+
+  /// The accent as a solid fill under [onAccent] text (>= 4.5:1).
+  final Color accentStrong;
+
+  /// Pill/button fill one step above [card] (search bar, small buttons).
+  final Color surfaceVariant;
+
+  /// Neutral "stopped / idle" status colour.
+  final Color statusStopped;
+
+  /// Tinted fill for a notice of [tone] over a card.
+  Color toneFill(Color tone) => tone.withValues(alpha: 0.14);
+
+  static Color _ensure(Color c, Color bg, {required bool darken}) {
+    double ratio(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      final hi = l1 > l2 ? l1 : l2;
+      final lo = l1 > l2 ? l2 : l1;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    var hsl = HSLColor.fromColor(c);
+    var out = c;
+    for (var i = 0; i < 40 && ratio(out, bg) < 4.6; i++) {
+      final l = (hsl.lightness + (darken ? -0.02 : 0.02)).clamp(0.0, 1.0);
+      hsl = hsl.withLightness(l);
+      out = hsl.toColor();
+    }
+    return out;
+  }
 
   static TxColors light(Color accent) => TxColors(
     bg: Tx.lightGrey6,
@@ -93,8 +158,14 @@ class TxColors extends ThemeExtension<TxColors> {
     fab: Tx.fabLight,
     fabFg: Tx.darkGrey1,
     accent: accent,
-    success: Tx.green,
-    danger: Tx.red,
+    success: Tx.greenOnLight,
+    warn: Tx.amberOnLight,
+    danger: Tx.redOnLight,
+    onAccent: Colors.white,
+    accentText: _ensure(accent, Tx.lightGrey5, darken: true),
+    accentStrong: _ensure(accent, Colors.white, darken: true),
+    surfaceVariant: Tx.chipLight,
+    statusStopped: Tx.lightGrey1,
   );
 
   static TxColors dark(Color accent) => TxColors(
@@ -111,7 +182,13 @@ class TxColors extends ThemeExtension<TxColors> {
     fabFg: Colors.white,
     accent: accent,
     success: Tx.green,
+    warn: Tx.amber,
     danger: Tx.red,
+    onAccent: Colors.white,
+    accentText: _ensure(accent, Tx.darkGrey3, darken: false),
+    accentStrong: _ensure(accent, Colors.white, darken: true),
+    surfaceVariant: Tx.darkGrey3,
+    statusStopped: Tx.darkGrey7,
   );
 
   @override
@@ -129,7 +206,13 @@ class TxColors extends ThemeExtension<TxColors> {
     fabFg: fabFg,
     accent: accent ?? this.accent,
     success: success,
+    warn: warn,
     danger: danger,
+    onAccent: onAccent,
+    accentText: accentText,
+    accentStrong: accentStrong,
+    surfaceVariant: surfaceVariant,
+    statusStopped: statusStopped,
   );
 
   @override
@@ -152,7 +235,13 @@ class TxColors extends ThemeExtension<TxColors> {
       fabFg: l(fabFg, other.fabFg),
       accent: l(accent, other.accent),
       success: l(success, other.success),
+      warn: l(warn, other.warn),
       danger: l(danger, other.danger),
+      onAccent: l(onAccent, other.onAccent),
+      accentText: l(accentText, other.accentText),
+      accentStrong: l(accentStrong, other.accentStrong),
+      surfaceVariant: l(surfaceVariant, other.surfaceVariant),
+      statusStopped: l(statusStopped, other.statusStopped),
     );
   }
 }
@@ -184,8 +273,8 @@ ThemeData buildTermiusTheme({
         seedColor: accentColor,
         brightness: brightness,
       ).copyWith(
-        primary: accentColor,
-        onPrimary: Colors.white,
+        primary: c.accentStrong,
+        onPrimary: c.onAccent,
         primaryContainer: c.fab,
         onPrimaryContainer: c.fabFg,
         secondaryContainer: c.fab,
@@ -205,6 +294,7 @@ ThemeData buildTermiusTheme({
   const font = 'Inter';
   final base = ThemeData(
     useMaterial3: true,
+    visualDensity: VisualDensity.compact,
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
@@ -296,7 +386,7 @@ ThemeData buildTermiusTheme({
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
       labelStyle: TextStyle(color: c.muted),
-      floatingLabelStyle: TextStyle(color: accentColor),
+      floatingLabelStyle: TextStyle(color: c.accentText),
       hintStyle: TextStyle(color: c.hint),
       enabledBorder: UnderlineInputBorder(
         borderSide: BorderSide(color: c.border, width: 1.5),
@@ -313,8 +403,8 @@ ThemeData buildTermiusTheme({
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: accentColor,
-        foregroundColor: Colors.white,
+        backgroundColor: c.accentStrong,
+        foregroundColor: c.onAccent,
         minimumSize: const Size(64, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(
@@ -335,7 +425,7 @@ ThemeData buildTermiusTheme({
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: accentColor,
+        foregroundColor: c.accentText,
         textStyle: const TextStyle(
           fontFamily: font,
           fontWeight: FontWeight.w600,
@@ -409,7 +499,7 @@ ThemeData buildTermiusTheme({
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: Tx.darkGrey3,
-      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: font),
+      contentTextStyle: TextStyle(color: c.onAccent, fontFamily: font),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.chip,

@@ -195,9 +195,9 @@ class _EntryListPageState extends State<EntryListPage> {
         chosen.every((e) => e.skipConfirmWhenAllowed);
     final ok = skip
         ? true
-        : await showDialog<bool>(
+        : await showTxDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => TxDialog(
         title: Text('Remove $n $noun?'),
         content: const Text(
           'They go to Recently deleted, where you can restore them for 90 days.',
@@ -373,7 +373,7 @@ class _EntryListPageState extends State<EntryListPage> {
                 child: Text(
                   'Az',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: tx.bg,
                     fontWeight: FontWeight.w600,
                     fontSize: 10,
                     height: 1,

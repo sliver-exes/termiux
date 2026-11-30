@@ -13,6 +13,7 @@ import 'package:termiux/view/transfer/relay.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
 import 'package:termiux/view/transfer/transfers.dart';
 import 'package:termiux/view/transfer/transfers_screen.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 Future<void> openDualSftp(BuildContext context) => Navigator.of(
   context,
@@ -74,7 +75,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   }
 
   Future<void> _chooseHost(int i) async {
-    final host = await showModalBottomSheet<Host>(
+    final host = await showTxSheet<Host>(
       context: context,
       builder: (ctx) => SafeArea(
         child: ListView(
@@ -228,9 +229,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   /// Returns the destination address as the source reaches it, or null.
   Future<String?> _confirm(Host src, Host dst, int count, String to) {
     final addr = TextEditingController(text: dst.address);
-    return showDialog<String>(
+    return showTxDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => TxDialog(
         title: const Text('Transfer to other pane'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -272,9 +273,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     _Pane b,
     List<String> paths,
   ) async {
-    final go = await showDialog<bool>(
+    final go = await showTxDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => TxDialog(
         title: const Text('Direct transfer not possible'),
         content: Text(
           '$why\n\nYou can relay through this phone instead. Every byte then '
@@ -303,10 +304,10 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     final cancel = TransferCancel();
     final note = ValueNotifier<String>('Starting');
     unawaited(
-      showDialog<void>(
+      showTxDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => TxDialog(
           title: const Text('Relaying through this phone'),
           content: ValueListenableBuilder<String>(
             valueListenable: note,
@@ -361,7 +362,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
             icon: Badge(
               isLabelVisible: _transfers.runningCount > 0,
               label: Text('${_transfers.runningCount}'),
-              child: const Icon(Icons.swap_horiz),
+              child: const Icon(Icons.swap_horiz_rounded),
             ),
           ),
         ],
@@ -428,7 +429,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
                 child: FilledButton.icon(
                   key: const Key('transferToOther'),
                   onPressed: _canTransfer ? () => unawaited(_transfer()) : null,
-                  icon: const Icon(Icons.send),
+                  icon: const Icon(Icons.send_rounded),
                   label: const Text(
                     'Transfer to other pane',
                     overflow: TextOverflow.ellipsis,
@@ -453,7 +454,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
           tileColor: scheme.surfaceContainerHighest,
           leading: IconButton(
             key: Key('up$i'),
-            icon: const Icon(Icons.arrow_upward),
+            icon: const Icon(Icons.arrow_upward_rounded),
             onPressed: pane.client == null || pane.path == '/'
                 ? null
                 : () => unawaited(_load(i, parentRemote(pane.path))),
@@ -487,7 +488,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
           key: Key('entry$i-${e.name}'),
           selected: sel,
           leading: Icon(
-            e.isDirectory ? Icons.folder_outlined : Icons.insert_drive_file,
+            e.isDirectory ? Icons.folder_outlined : Icons.insert_drive_file_rounded,
           ),
           title: Text(e.name),
           subtitle: e.isDirectory ? null : Text(_size(e.size)),

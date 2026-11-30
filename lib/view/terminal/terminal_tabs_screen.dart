@@ -18,6 +18,7 @@ import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/terminal/terminal_pane.dart';
 import 'package:termiux/view/vault/snippet_pages.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Opens the tabbed terminal screen on [session]. When it is already open,
 /// just selects the tab; an open SFTP screen is swapped for it.
@@ -89,7 +90,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
       // No recents: plain list.
     }
     if (!mounted) return;
-    final picked = await showModalBottomSheet<Host>(
+    final picked = await showTxSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -114,7 +115,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
   Future<void> _snippets(AppSession s) async {
     final snippets = Services.instance.snippets.list();
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showTxSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => snippets.isEmpty
@@ -149,7 +150,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 for (final sn in snippets)
                   ListTile(
                     key: Key('snippet_${sn.label}'),
-                    leading: const Icon(Icons.code),
+                    leading: const Icon(Icons.code_rounded),
                     title: Text(sn.label),
                     subtitle: Text(
                       sn.command,
@@ -265,9 +266,9 @@ class SessionTabStrip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final light = Theme.of(context).brightness == Brightness.light;
     final tileColor = light
-        ? const Color(0xffdce2e4)
+        ? Tx.chipLightPressed
         : scheme.surfaceContainerHighest;
-    final idleColor = light ? const Color(0xffe1e6e8) : scheme.surfaceContainerHigh;
+    final idleColor = light ? Tx.chipLight : scheme.surfaceContainerHigh;
     final bar = light ? Tx.lightGrey6 : color;
     final fg = context.tx.text;
     final muted = context.tx.muted;
@@ -372,7 +373,7 @@ class SessionTabStrip extends StatelessWidget {
               ),
               const SizedBox(width: 4.9),
               if (dot != null) ...[
-                Icon(Icons.circle, size: 8, color: dot),
+                Icon(Icons.circle_rounded, size: 8, color: dot),
                 const SizedBox(width: 4),
               ],
               Expanded(
@@ -494,7 +495,7 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
                   labelText: 'Type IP address or hostname',
                   suffixIcon: IconButton(
                     key: const Key('tabQuickGo'),
-                    icon: const Icon(Icons.arrow_forward),
+                    icon: const Icon(Icons.arrow_forward_rounded),
                     onPressed: _quick,
                   ),
                 ),

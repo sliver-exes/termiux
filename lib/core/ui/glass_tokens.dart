@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:termiux/core/ui/termius_theme.dart';
+
 /// Accent colour choices. [dynamic] uses Material You when the device has it.
 enum AccentChoice {
   blue(Color(0xff2091f6)),
@@ -48,20 +50,20 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   // GlassBackground) read these, so every screen that still uses them gets the
   // new look; blur and translucency are gone, which makes the legacy
   // "Reduce transparency" switch harmless.
-  Color get bgTop => dark ? const Color(0xff141729) : const Color(0xffedf1f2);
+  Color get bgTop => dark ? Tx.darkGrey1 : Tx.lightGrey6;
   Color get bgBottom => bgTop;
 
-  Color get cardFill => dark ? const Color(0xff1d2033) : Colors.white;
+  Color get cardFill => dark ? Tx.darkGrey2 : Tx.white;
 
   Color get cardBorder =>
-      dark ? const Color(0xff282b3d) : const Color(0xffe6ebed);
+      dark ? Tx.darkGrey3 : Tx.lightGrey5;
 
   Color get cardHighlight => Colors.transparent;
 
   Color get shadow => Colors.transparent;
 
   Color get chromeFill =>
-      dark ? const Color(0xff141729) : const Color(0xffedf1f2);
+      dark ? Tx.darkGrey1 : Tx.lightGrey6;
 
   double get blurSigma => 24;
 

@@ -16,13 +16,13 @@ class HostOsAvatar extends StatelessWidget {
 
   static IconData? iconFor(String? osId) => switch (osId) {
     null || '' => null,
-    'windows' => Icons.window,
-    'apple' => Icons.laptop_mac,
-    'android' => Icons.android,
-    'raspberrypi' => Icons.memory,
+    'windows' => Icons.window_rounded,
+    'apple' => Icons.laptop_mac_rounded,
+    'android' => Icons.android_rounded,
+    'raspberrypi' => Icons.memory_rounded,
     'synology' || 'openwrt' || 'proxmox' => Icons.dns_outlined,
-    'freebsd' || 'openbsd' => Icons.terminal,
-    _ => Icons.computer,
+    'freebsd' || 'openbsd' => Icons.terminal_rounded,
+    _ => Icons.computer_rounded,
   };
 
   @override

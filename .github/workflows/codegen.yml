@@ -1,13 +1,10 @@
 name: Codegen
 
-# Manual, or by pushing a `codegen/**` branch (a dispatch needs the file on the
-# default branch). Regenerates the flutter_rust_bridge bindings (lib/src/rust and
+# Manual only. Regenerates the flutter_rust_bridge bindings (lib/src/rust and
 # rust/src/frb_generated.rs) and runs the crate's unit tests. The generated
 # files come back as the `frb-generated` artifact to commit.
 on:
   workflow_dispatch:
-  push:
-    branches: ['codegen/**']
 
 permissions:
   contents: read

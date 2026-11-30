@@ -43,7 +43,7 @@ def termius_nodes(path):
         if not m:
             continue
         l, t, r, b = [int(x) / D for x in m.groups()]
-        out.append(dict(label=n.get('text') or n.get('content-desc') or '',
+        out.append(dict(cls=n.get('class', '').split('.')[-1], label=n.get('text') or n.get('content-desc') or '',
                         click=n.get('clickable') == 'true', l=l, t=t, w=r - l, h=b - t))
     return out
 
@@ -98,7 +98,14 @@ def compare(base, ours, out, rnd):
         oimg = Image.open(pp).convert('RGB')
         open(f'{tdir}/{scene}-termiux.jpg', 'wb').write(thumb(oimg))
         dump = json.load(open(jp))
-        tn = [n for n in termius_nodes(bx) if n['label']]
+        tn = []
+        for n in termius_nodes(bx):
+            if not n['label']:
+                continue
+            isicon = n['cls'] in ('View', 'ImageView', 'ImageButton') and n['w'] <= 40 and n['h'] <= 40
+            n['icon'] = isicon
+            if n['cls'] in ('TextView', 'EditText', 'Button', 'CheckedTextView') or isicon:
+                tn.append(n)
         # Skip the system bars and the shared bottom navigation duplicates.
         texts = [i for i in dump['items'] if i['k'] == 'text' and i['text'].strip()]
         icons = [i for i in dump['items'] if i['k'] == 'icon']
@@ -106,8 +113,8 @@ def compare(base, ours, out, rnd):
         rows = []
         for n in tn:
             key = norm(n['label'])
-            cand = [(k, i) for k, i in enumerate(texts) if k not in used and norm(i['text']) == key]
-            if not cand and 14 <= n['w'] <= 34 and 14 <= n['h'] <= 34:
+            cand = [] if n['icon'] else [(k, i) for k, i in enumerate(texts) if k not in used and norm(i['text']) == key]
+            if n['icon']:
                 # icon-only control: pair with the nearest icon glyph
                 ic = [(k, i) for k, i in enumerate(icons) if ('i', k) not in used
                       and abs((i['l'] + i['w'] / 2) - (n['l'] + n['w'] / 2)) < 30

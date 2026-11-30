@@ -98,6 +98,8 @@ class _SnippetEditorState extends State<SnippetEditor> {
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.snippet == null ? 'New snippet' : 'Edit snippet'),
         actions: [
           IconButton(

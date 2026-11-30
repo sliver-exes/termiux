@@ -306,7 +306,6 @@ class _EntryListPageState extends State<EntryListPage> {
       leadingWidth: widget.showBack ? 88.8 : null,
       leading: widget.showBack ? const TxBackLabel('Vault') : null,
       title: Text(widget.title),
-      actionsPadding: const EdgeInsets.only(right: 3.8),
       actions: [
         IconButton(
           key: const Key('searchButton'),

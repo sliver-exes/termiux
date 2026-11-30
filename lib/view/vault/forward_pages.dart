@@ -170,6 +170,8 @@ class _ForwardEditorState extends State<ForwardEditor> {
         : (_hostId == null ? null : _services.hosts.get(_hostId!)?.label);
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.forward == null ? 'New rule' : 'Edit rule'),
         actions: [
           IconButton(

@@ -236,6 +236,8 @@ class _HostEditorState extends State<HostEditor> {
     final osId = widget.host?.osId ?? _seed?.osId;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.host == null ? 'New host' : 'Edit host'),
         actions: [
           IconButton(

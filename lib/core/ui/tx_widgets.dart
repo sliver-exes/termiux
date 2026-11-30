@@ -128,7 +128,13 @@ class TxSectionHeader extends StatelessWidget {
       text,
       style: Theme.of(
         context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400),
+      ).textTheme.titleMedium
+          ?.copyWith(
+            fontWeight: FontWeight.w400,
+            color: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xff212121)
+                : null,
+          ),
     ),
   );
 }

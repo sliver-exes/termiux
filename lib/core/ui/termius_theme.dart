@@ -91,7 +91,7 @@ class TxColors extends ThemeExtension<TxColors> {
     tile: Tx.tileBlue,
     tileFg: Colors.white,
     fab: Tx.fabLight,
-    fabFg: Colors.black,
+    fabFg: Tx.darkGrey1,
     accent: accent,
     success: Tx.green,
     danger: Tx.red,
@@ -254,6 +254,7 @@ ThemeData buildTermiusTheme({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
+      actionsPadding: const EdgeInsets.only(right: 3.8),
       toolbarHeight: 48,
       titleTextStyle: TextStyle(
         fontFamily: font,

@@ -166,7 +166,7 @@ class _VaultHomeState extends State<VaultHome> {
                             Icon(
                               Icons.chevron_right_rounded,
                               size: 24,
-                              color: tx.hint,
+                              color: tx.muted,
                             ),
                           ],
                         ),

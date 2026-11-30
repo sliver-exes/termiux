@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/common/host_os_avatar.dart';
@@ -17,6 +20,27 @@ class ConnectionsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manager = SessionManager.instance;
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: Center(
+              child: Text(
+                'Connections',
+                style: Theme.of(context).appBarTheme.titleTextStyle,
+              ),
+            ),
+          ),
+          const _QuickConnectBar(),
+          Expanded(child: _body(context, manager)),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, SessionManager manager) {
     return ListenableBuilder(
       listenable: manager,
       builder: (context, _) {
@@ -54,6 +78,88 @@ class ConnectionsTab extends StatelessWidget {
           itemBuilder: (ctx, i) => _SessionTile(session: sessions[i]),
         );
       },
+    );
+  }
+}
+
+/// "Search or ssh user@hostname -p port" pill with a Connect action.
+class _QuickConnectBar extends StatefulWidget {
+  const _QuickConnectBar();
+
+  @override
+  State<_QuickConnectBar> createState() => _QuickConnectBarState();
+}
+
+class _QuickConnectBarState extends State<_QuickConnectBar> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _connect() {
+    final t = parseQuickConnect(_text.text);
+    if (t == null) {
+      return;
+    }
+    unawaited(
+      startConnect(
+        context,
+        Host(
+          label: t.host,
+          address: t.host,
+          port: t.port,
+          username: t.username,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('quickConnectBar'),
+      height: 44,
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      padding: const EdgeInsets.only(left: 8, right: 16),
+      decoration: BoxDecoration(
+        color: tx.card,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _text,
+              textInputAction: TextInputAction.go,
+              onSubmitted: (_) => _connect(),
+              style: theme.textTheme.bodyMedium,
+              decoration: InputDecoration(
+                hintText: 'Search or "ssh user@hostname -p port"',
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: tx.muted,
+                ),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: _connect,
+            child: Text(
+              'Connect',
+              style: theme.textTheme.bodyMedium?.copyWith(color: tx.muted),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

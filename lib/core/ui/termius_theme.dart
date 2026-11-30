@@ -345,7 +345,10 @@ ThemeData buildTermiusTheme({
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.fab,
       foregroundColor: c.fabFg,
-      elevation: 3,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Tx.radiusTile),
       ),

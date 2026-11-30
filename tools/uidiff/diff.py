@@ -132,7 +132,9 @@ def compare(base, ours, out, rnd):
             ob, of = fg_colour(oimg, o['l'], o['t'], o['w'], o['h'])
             cbad = bool(tf and of and cdist(tf, of) > 48)
             bbad = bool(tb and ob and cdist(tb, ob) > 12)
-            pos_bad = abs(dl) > TOL or abs(dt) > TOL
+            # Text is set in another font, so its width differs: a label that is
+            # centred (or right aligned) in Termius keeps its centre (or right edge).
+            pos_bad = abs(dt) > TOL or (abs(dl) > TOL and abs(dl + dw / 2) > TOL and abs(dl + dw) > TOL)
             row = dict(label=n['label'], status='ok',
                        t=[round(n['l'], 1), round(n['t'], 1), round(n['w'], 1), round(n['h'], 1)],
                        o=[round(o['l'], 1), round(o['t'], 1), round(o['w'], 1), round(o['h'], 1)],

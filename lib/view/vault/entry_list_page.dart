@@ -384,14 +384,19 @@ class _EntryListPageState extends State<EntryListPage> {
   }
 
   Widget _list(BuildContext context, List<ListEntry> visible) {
-    final sections = <String?, List<ListEntry>>{};
+    // Section order follows the entry list (Groups before Hosts), whatever
+    // the sort order inside each section is.
+    final sections = <String?, List<ListEntry>>{
+      for (final e in _entries) e.section: <ListEntry>[],
+    };
     for (final e in visible) {
       sections.putIfAbsent(e.section, () => []).add(e);
     }
     return CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 3)),
-        for (final s in sections.entries) ...[
+        for (final s in sections.entries)
+          if (s.value.isNotEmpty) ...[
           if (s.key != null)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),

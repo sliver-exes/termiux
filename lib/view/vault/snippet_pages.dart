@@ -39,9 +39,7 @@ class SnippetsPage extends StatelessWidget {
       empty: (ctx) => EmptyState(
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
-        text: 'Save a command once and run it on any host.',
-        actionLabel: 'New snippet',
-        onAction: () => pushPage<void>(ctx, const SnippetEditor()),
+        text: 'Save your most used commands as snippets to reuse them in one click.',
       ),
     );
   }

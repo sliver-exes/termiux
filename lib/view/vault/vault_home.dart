@@ -109,15 +109,29 @@ class _VaultHomeState extends State<VaultHome> {
         ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vault'),
-        actions: [
-          IconButton(
-            key: const Key('vaultSync'),
-            tooltip: 'Backup and sync',
-            icon: const Icon(Icons.cloud_off_outlined),
-            onPressed: widget.onOpenSettings,
-          ),
-        ],
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: tx.text,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(Icons.terminal_rounded, size: 15, color: tx.card),
+            ),
+            const SizedBox(width: 8),
+            const Text('Vault'),
+            IconButton(
+              key: const Key('vaultSync'),
+              tooltip: 'Backup and sync',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.cloud_off_outlined),
+              onPressed: widget.onOpenSettings,
+            ),
+          ],
+        ),
       ),
       body: PageFrame(
         child: ListView(

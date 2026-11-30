@@ -241,7 +241,14 @@ void main() {
         ),
       );
       await env.services.hosts.save(
-        const Host(label: 'demo-vm', address: '10.0.0.5', username: 'tester'),
+        const Host(label: 'demo-vm', address: '172.17.0.1', username: 'tester'),
+      );
+      await env.services.knownHosts.save(
+        const KnownHost(
+          hostPort: '172.17.0.1:22',
+          keyType: 'ssh-ed25519',
+          fingerprint: 'SHA256:abc',
+        ),
       );
       await env.services.keys.save(
         const SshKey(
@@ -307,12 +314,11 @@ void main() {
           title: 'demo-vm',
           client: s2.ChmodSftp(
             files: {
-              '/Documents/a.txt': [104, 105],
-              '/notes.txt': [110],
-              '/data/a.bin': [1, 2, 3],
+              '/docs/readme.txt': [104, 105, 10, 104, 105, 10],
+              '/docs/blob.bin': [1, 2, 3],
             },
           ),
-          initialPath: '/',
+          initialPath: '/docs',
         ),
       );
       await _shoot(tester, 'sftp');

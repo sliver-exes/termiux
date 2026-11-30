@@ -14,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/home/home_screen.dart';
@@ -22,7 +24,6 @@ import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/vault/host_editor.dart';
 
 import '../support/ui2_support.dart' as s2;
-import '../support/ui_harness.dart' show themed;
 
 const _dpr = 2.625;
 const _rootKey = Key('uidiffRoot');
@@ -136,7 +137,19 @@ void _surface(WidgetTester tester) {
 
 Future<void> _show(WidgetTester tester, Widget home) async {
   await tester.pumpWidget(
-    RepaintBoundary(key: _rootKey, child: themed(home)),
+    RepaintBoundary(
+      key: _rootKey,
+      child: KeyedSubtree(
+        key: UniqueKey(),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTermiusTheme(brightness: Brightness.light),
+          home: home,
+        ),
+      ),
+    ),
   );
   await s2.settle(tester, 3);
 }
@@ -144,6 +157,40 @@ Future<void> _show(WidgetTester tester, Widget home) async {
 Future<void> _tapKey(WidgetTester tester, String key) async {
   await tester.tap(find.byKey(Key(key)));
   await s2.settle(tester, 4);
+}
+
+/// flutter test only draws with the Ahem placeholder font, so load the real
+/// ones: Inter from the app assets and the Material icon font from the SDK.
+Future<void> _loadFonts() async {
+  Future<ByteData> bytes(String path) async =>
+      ByteData.sublistView(await File(path).readAsBytes());
+  final inter = FontLoader('Inter');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    inter.addFont(bytes('assets/fonts/Inter-$w.ttf'));
+  }
+  await inter.load();
+  Directory? dir = File(Platform.resolvedExecutable).parent;
+  File? icons;
+  while (dir != null && icons == null) {
+    for (final rel in ['artifacts/material_fonts', 'material_fonts']) {
+      final f = File('${dir.path}/$rel/MaterialIcons-Regular.otf');
+      if (f.existsSync()) icons = f;
+    }
+    final parent = dir.parent;
+    dir = parent.path == dir.path ? null : parent;
+  }
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (icons == null && root != null) {
+    final f = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (f.existsSync()) icons = f;
+  }
+  if (icons != null) {
+    final l = FontLoader('MaterialIcons')..addFont(bytes(icons.path));
+    await l.load();
+  } else {
+    // ignore: avoid_print
+    print('MaterialIcons font not found');
+  }
 }
 
 Future<void> _try(String name, Future<void> Function() f) async {
@@ -156,6 +203,7 @@ Future<void> _try(String name, Future<void> Function() f) async {
 }
 
 void main() {
+  setUpAll(_loadFonts);
   testWidgets('termius look scenes', (tester) async {
     _surface(tester);
 

@@ -435,7 +435,7 @@ class _EntryListPageState extends State<EntryListPage> {
               sliver: SliverToBoxAdapter(child: TxSectionHeader(s.key!)),
             )
           else
-            const SliverToBoxAdapter(child: SizedBox(height: 23.1)),
+            const SliverToBoxAdapter(child: SizedBox(height: 25.7)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
             sliver: SliverGrid(

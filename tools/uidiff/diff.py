@@ -49,7 +49,8 @@ def termius_nodes(path):
 
 
 def norm(s):
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    # 'A-z' is the accessibility label of the sort button whose visible text is 'Az'.
+    return re.sub(r'\s+', ' ', s).strip().lower().replace('a-z', 'az')
 
 
 def fg_colour(img, l, t, w, h):
@@ -121,6 +122,8 @@ def compare(base, ours, out, rnd):
                       and abs((i['t'] + i['h'] / 2) - (n['t'] + n['h'] / 2)) < 30]
                 if ic:
                     cand = [(('i', k), i) for k, i in ic]
+                else:  # a text button such as the 'Az' sort toggle
+                    cand = [(k, i) for k, i in enumerate(texts) if k not in used and norm(i['text']) == key]
             if not cand:
                 rows.append(dict(label=n['label'], status='missing', t=[n['l'], n['t'], n['w'], n['h']]))
                 continue
@@ -128,6 +131,11 @@ def compare(base, ours, out, rnd):
             k, o = min(cand, key=lambda c: abs(c[1]['t'] - n['t']))
             used.add(k)
             dl, dt, dh, dw = o['l'] - n['l'], o['t'] - n['t'], o['h'] - n['h'], o['w'] - n['w']
+            if n['h'] - o['h'] > 8:
+                # Termius reports the whole field / row (text centred in it);
+                # ours is the text line, so compare the vertical centres.
+                dt = (o['t'] + o['h'] / 2) - (n['t'] + n['h'] / 2)
+                dh = 0.0
             tb, tf = fg_colour(timg, n['l'], n['t'], n['w'], n['h'])
             ob, of = fg_colour(oimg, o['l'], o['t'], o['w'], o['h'])
             cbad = bool(tf and of and cdist(tf, of) > 48)

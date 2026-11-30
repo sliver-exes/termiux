@@ -152,7 +152,16 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.child,
+    this.lift = 30,
+    this.bodyGap = 10,
   });
+
+  /// Space between the title and the body text (dp).
+  final double bodyGap;
+
+  /// How far the block sits above the centre of the free area (dp). Negative
+  /// values push it below the centre, as Termius does for its vault pages.
+  final double lift;
 
   final IconData icon;
   final String title;
@@ -167,7 +176,7 @@ class EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(31, 0, 31, 60),
+        padding: EdgeInsets.fromLTRB(31, lift < 0 ? -2 * lift : 0, 31, lift > 0 ? 2 * lift : 0),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
@@ -193,7 +202,7 @@ class EmptyState extends StatelessWidget {
                   color: tx.text,
                 ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: bodyGap),
               Text(
                 text,
                 textAlign: TextAlign.center,
@@ -225,7 +234,17 @@ class EmptyState extends StatelessWidget {
 
 /// One row of the "create" bottom sheet.
 class SheetItem {
-  const SheetItem(this.icon, this.label, this.onTap, {this.key});
+  const SheetItem(
+    this.icon,
+    this.label,
+    this.onTap, {
+    this.key,
+    this.dividerBefore = false,
+  });
+
+  /// Draws a hairline and a larger gap above this row (Termius separates the
+  /// create actions from the import action this way).
+  final bool dividerBefore;
 
   final IconData icon;
   final String label;
@@ -257,7 +276,19 @@ Future<void> showActionSheet(
                 ),
               ),
             ),
-          for (final item in items)
+          for (final item in items) ...[
+            if (item.dividerBefore)
+              const SizedBox(
+                height: 11.05,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20.2, 0.8, 20.2, 0),
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Tx.lightGrey5,
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: 9.1),
               child: InkWell(
@@ -291,6 +322,7 @@ Future<void> showActionSheet(
                 ),
               ),
             ),
+          ],
           const SizedBox(height: 8),
         ],
       ),

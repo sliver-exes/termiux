@@ -57,7 +57,7 @@ class HostsPage extends StatelessWidget {
             id: g.id,
             title: g.name,
             subtitle: _count(hosts.where((h) => h.groupId == g.id).length),
-            leading: const TxIconTile(icon: Icons.folder_rounded),
+            leading: const TxIconTile(icon: Icons.dashboard_rounded),
             section: 'Groups',
             updatedAt: updated(g.id),
             onOpen: (ctx) => Navigator.of(ctx).push(
@@ -74,7 +74,7 @@ class HostsPage extends StatelessWidget {
             id: h.id,
             title: h.label.isEmpty ? h.address : h.label,
             subtitle: _subtitle(h),
-            leading: OsTile(osId: h.osId),
+            leading: OsTile(osId: h.osId, size: 40),
             section: 'Hosts',
             searchText: '${h.address} ${h.username} ${h.tags.join(' ')}',
             updatedAt: updated(h.id),
@@ -88,7 +88,7 @@ class HostsPage extends StatelessWidget {
     ];
   }
 
-  static String _count(int n) => '$n ${n == 1 ? 'host' : 'hosts'}';
+  static String _count(int n) => '$n ${n == 1 ? 'Host' : 'Hosts'}';
 
   List<MenuAction> _more(List<ListEntry> selected) {
     final hosts = [
@@ -160,7 +160,7 @@ class HostsPage extends StatelessWidget {
           key: const Key('newHost'),
         ),
         SheetItem(
-          Icons.folder_rounded,
+          Icons.dashboard_rounded,
           'New group',
           () => pushPage<void>(ctx, GroupEditor(parentId: group?.id)),
           key: const Key('newGroup'),
@@ -170,6 +170,7 @@ class HostsPage extends StatelessWidget {
           'New key',
           () => showNewKeySheet(ctx),
           key: const Key('newKey'),
+          dividerBefore: true,
         ),
         SheetItem(
           Icons.data_object_rounded,

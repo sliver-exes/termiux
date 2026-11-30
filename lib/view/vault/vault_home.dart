@@ -24,6 +24,7 @@ class VaultHome extends StatefulWidget {
 }
 
 class _VaultHomeState extends State<VaultHome> {
+  static const _titleLeft = 157.3;
   final _subs = <StreamSubscription<Object?>>[];
 
   @override
@@ -50,10 +51,14 @@ class _VaultHomeState extends State<VaultHome> {
     super.dispose();
   }
 
+  /// Termius hides the count of an empty area.
+  static int? _count(int n) => n == 0 ? null : n;
+
   @override
   Widget build(BuildContext context) {
     final s = Services.instance;
     final tx = context.tx;
+    final light = Theme.of(context).brightness == Brightness.light;
     final rows =
         <
           ({
@@ -65,7 +70,7 @@ class _VaultHomeState extends State<VaultHome> {
           })
         >[
           (
-            icon: Icons.dns_rounded,
+            icon: Icons.storage_rounded,
             label: 'Hosts',
             count: s.hosts.list().length,
             page: () => const HostsPage(),
@@ -81,14 +86,14 @@ class _VaultHomeState extends State<VaultHome> {
           (
             icon: Icons.arrow_forward_rounded,
             label: 'Port forwarding',
-            count: s.forwards.list().length,
+            count: _count(s.forwards.list().length),
             page: () => const ForwardsPage(),
             key: 'forwards',
           ),
           (
             icon: Icons.data_object_rounded,
             label: 'Snippets',
-            count: s.snippets.list().length,
+            count: _count(s.snippets.list().length),
             page: () => const SnippetsPage(),
             key: 'snippets',
           ),
@@ -100,7 +105,7 @@ class _VaultHomeState extends State<VaultHome> {
             key: 'knownhosts',
           ),
           (
-            icon: Icons.history_rounded,
+            icon: Icons.watch_later_rounded,
             label: 'Logs',
             count: null,
             page: () => const LogsPage(),
@@ -109,29 +114,34 @@ class _VaultHomeState extends State<VaultHome> {
         ];
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: tx.text,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(Icons.terminal_rounded, size: 15, color: tx.card),
+        centerTitle: false,
+        titleSpacing: 0,
+        title: Align(
+          alignment: Alignment.centerLeft,
+          // Termius centres the lock-up on the screen: icon at 157 dp, the
+          // title at 187 dp.
+          child: Padding(
+            padding: const EdgeInsets.only(left: _titleLeft),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_rounded, size: 20, color: tx.text),
+                const SizedBox(width: 10),
+                const Text('Vault', style: TextStyle(letterSpacing: -0.9)),
+                IconButton(
+                  key: const Key('vaultSync'),
+                  tooltip: 'Backup and sync',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 30,
+                    height: 36,
+                  ),
+                  icon: const Icon(Icons.cloud_off_outlined),
+                  onPressed: widget.onOpenSettings,
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            const Text('Vault'),
-            IconButton(
-              key: const Key('vaultSync'),
-              tooltip: 'Backup and sync',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 26, height: 36),
-              icon: const Icon(Icons.cloud_off_outlined),
-              onPressed: widget.onOpenSettings,
-            ),
-          ],
+          ),
         ),
       ),
       body: PageFrame(
@@ -142,7 +152,7 @@ class _VaultHomeState extends State<VaultHome> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 1.9),
                 child: Material(
-                  color: tx.card,
+                  color: light ? Tx.lightGrey7 : tx.card,
                   borderRadius: BorderRadius.circular(Tx.radiusRow),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(

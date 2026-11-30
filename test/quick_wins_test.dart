@@ -18,6 +18,7 @@ import 'package:termiux/view/home/welcome_screen.dart';
 import 'package:termiux/view/settings/backup_sync_page.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
 import 'package:termiux/view/settings/settings_screen.dart';
+import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/snippet_pages.dart';
@@ -306,11 +307,11 @@ void main() {
     expect(find.byKey(const Key('backupSyncRow')), findsOneWidget);
     expect(find.text('Sync now'), findsNothing);
     expect(find.byKey(const Key('keepScreenOnSwitch')), findsOneWidget);
-    expect(find.byKey(const Key('terminalOrientationButtons')), findsOneWidget);
+    expect(find.byKey(const Key('terminalOrientationTile')), findsOneWidget);
     expect(find.byKey(const Key('confirmDeleteSwitch')), findsOneWidget);
     expect(
       tester
-          .widget<SwitchListTile>(find.byKey(const Key('keepScreenOnSwitch')))
+          .widget<SettingsSwitchRow>(find.byKey(const Key('keepScreenOnSwitch')))
           .value,
       isFalse,
     );

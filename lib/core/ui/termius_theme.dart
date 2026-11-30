@@ -384,10 +384,11 @@ ThemeData buildTermiusTheme({
       backgroundColor: brightness == Brightness.light ? Tx.lightGrey7 : c.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      dragHandleColor: c.hint,
+      dragHandleColor: brightness == Brightness.light ? Tx.darkGrey1 : c.hint,
+      modalBarrierColor: Colors.black.withValues(alpha: 0.32),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(Tx.radiusCard),
+          top: Radius.circular(Tx.radiusSheet),
         ),
       ),
     ),

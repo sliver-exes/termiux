@@ -57,6 +57,8 @@ class ForwardsPage extends StatelessWidget {
         text:
             'Save port forwarding to access databases, web apps, and other '
             'services.',
+        lift: -8.25,
+        bodyGap: 7.9,
       ),
     );
   }

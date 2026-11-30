@@ -42,6 +42,8 @@ class SnippetsPage extends StatelessWidget {
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
         text: 'Save your most used commands as snippets to reuse them in one click.',
+        lift: -8.25,
+        bodyGap: 7.9,
       ),
     );
   }

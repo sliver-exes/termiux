@@ -19,6 +19,7 @@ import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/data/models/host.dart';
+import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/home/home_screen.dart';
 import 'package:termiux/view/home/welcome_screen.dart';
@@ -43,7 +44,20 @@ void _walk(RenderObject ro, List<Map<String, Object?>> out) {
       'w': r.width,
       'h': r.height,
     };
-    if (ro is RenderParagraph) {
+    if (ro is RenderEditable) {
+      final span = ro.text;
+      final style = span?.style;
+      out.add({
+        'k': 'text',
+        'text': span?.toPlainText(includePlaceholders: false).replaceAll('\n', ' ') ?? '',
+        ...rect(),
+        'size': style?.fontSize,
+        'weight': style?.fontWeight?.value,
+        'color': style?.color == null ? null : _hex(style!.color!),
+        'family': style?.fontFamily,
+        'height': style?.height,
+      });
+    } else if (ro is RenderParagraph) {
       final span = ro.text;
       final style = span.style;
       final plain = span.toPlainText(includePlaceholders: false);
@@ -285,7 +299,9 @@ void main() {
       );
       unawaited(
         Navigator.of(tester.element(find.byType(HomeScreen))).push(
-          MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)),
+          MaterialPageRoute<void>(
+            builder: (_) => HostEditor(host: host.copyWith(groupId: group.id)),
+          ),
         ),
       );
       await s2.settle(tester, 4);
@@ -312,6 +328,10 @@ void main() {
       await _shoot(tester, 'connections');
     });
     await _try('settings', () async {
+      // The baseline device had the 1000 line back buffer.
+      await tester.runAsync(
+        () => AppSettingsRepository.instance.setTerminalScrollback(1000),
+      );
       await tester.tap(find.text('Settings').last);
       await s2.settle(tester, 4);
       await _shoot(tester, 'settings');

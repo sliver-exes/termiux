@@ -10,6 +10,7 @@ import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 import 'package:termiux/core/ui/glass_card.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/view/settings/settings_widgets.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
     switch (c) {
@@ -68,21 +69,19 @@ class TerminalThemePreview extends StatelessWidget {
   }
 }
 
-class TerminalSettingsSection extends StatefulWidget {
-  const TerminalSettingsSection({super.key});
+/// Terminal theme, font and font size: the content of Font & colours.
+class FontColoursSection extends StatefulWidget {
+  const FontColoursSection({super.key});
 
   @override
-  State<TerminalSettingsSection> createState() =>
-      _TerminalSettingsSectionState();
+  State<FontColoursSection> createState() => _FontColoursSectionState();
 }
 
-class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
+class _FontColoursSectionState extends State<FontColoursSection> {
   final _repo = AppSettingsRepository.instance;
   var _choice = TerminalThemeChoice.terminalBlack;
-  var _brightBold = true;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
-  var _scrollback = terminalScrollbackDefault;
 
   @override
   void initState() {
@@ -93,17 +92,13 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   Future<void> _load() async {
     try {
       final choice = await _repo.getTerminalTheme();
-      final brightBold = await _repo.getBrightBold();
       final font = await _repo.getTerminalFont();
       final fontSize = await _repo.getTerminalFontSize();
-      final scrollback = await _repo.getTerminalScrollback();
       if (mounted) {
         setState(() {
           _choice = choice;
-          _brightBold = brightBold;
           _font = font;
           _fontSize = fontSize;
-          _scrollback = scrollback;
         });
       }
     } on Object {
@@ -233,96 +228,179 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: ListTile(
-            leading: const Icon(Icons.history_rounded),
-            title: Text(l10n.terminalScrollbackSetting),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.terminalScrollbackSubtitle),
-                const SizedBox(height: 8),
-                SegmentedButton<int>(
-                  key: const Key('terminalScrollbackButtons'),
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final n in terminalScrollbackOptions)
-                      ButtonSegment(value: n, label: Text('$n')),
-                  ],
-                  selected: {_scrollback},
-                  onSelectionChanged: (v) {
-                    setState(() => _scrollback = v.first);
-                    unawaited(_repo.setTerminalScrollback(v.first));
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        ListenableBuilder(
-          listenable: AppPreferences.instance,
-          builder: (context, _) {
-            final prefs = AppPreferences.instance;
-            return Column(
-              children: [
-                GlassCard(
-                  child: SwitchListTile(
-                    key: const Key('keepScreenOnSwitch'),
-                    secondary: const Icon(Icons.brightness_high_rounded),
-                    title: const Text('Keep screen on'),
-                    subtitle: const Text('While a terminal is open'),
-                    value: prefs.keepScreenOn,
-                    onChanged: prefs.setKeepScreenOn,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                GlassCard(
-                  child: ListTile(
-                    leading: const Icon(Icons.screen_rotation_rounded),
-                    title: const Text('Orientation'),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SegmentedButton<String>(
-                        key: const Key('terminalOrientationButtons'),
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: 'auto', label: Text('Auto')),
-                          ButtonSegment(
-                            value: 'portrait',
-                            label: Text('Portrait'),
-                          ),
-                          ButtonSegment(
-                            value: 'landscape',
-                            label: Text('Landscape'),
-                          ),
-                        ],
-                        selected: {prefs.orientation},
-                        onSelectionChanged: (v) => prefs.setOrientation(v.first),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: SwitchListTile(
-            key: const Key('brightBoldSwitch'),
-            secondary: const Icon(Icons.format_bold_rounded),
-            title: Text(l10n.brightBoldSetting),
-            subtitle: Text(l10n.brightBoldSettingSubtitle),
-            value: _brightBold,
-            onChanged: (v) {
-              setState(() => _brightBold = v);
-              unawaited(_repo.setBrightBold(v));
-            },
-          ),
-        ),
       ],
+    );
+  }
+}
+
+
+String terminalFontLabel(AppLocalizations l10n, TerminalFont f) => switch (f) {
+  TerminalFont.ubuntuMono => 'Ubuntu Mono',
+  TerminalFont.jetBrainsMono => 'JetBrains Mono',
+  TerminalFont.firaCode => 'Fira Code',
+  TerminalFont.sourceCodePro => 'Source Code Pro',
+  TerminalFont.system => l10n.terminalFontSystem,
+};
+
+/// The Terminal block of the settings list: Font & colours (drills in), keep
+/// screen on, orientation, bright bold colours and the scrollback size.
+class TerminalSettingsRows extends StatefulWidget {
+  const TerminalSettingsRows({super.key});
+
+  @override
+  State<TerminalSettingsRows> createState() => _TerminalSettingsRowsState();
+}
+
+class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
+  final _repo = AppSettingsRepository.instance;
+  var _choice = TerminalThemeChoice.terminalBlack;
+  var _brightBold = true;
+  var _font = TerminalFont.defaultFont;
+  var _fontSize = terminalFontSizeDefault;
+  var _scrollback = terminalScrollbackDefault;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final choice = await _repo.getTerminalTheme();
+      final brightBold = await _repo.getBrightBold();
+      final font = await _repo.getTerminalFont();
+      final fontSize = await _repo.getTerminalFontSize();
+      final scrollback = await _repo.getTerminalScrollback();
+      if (mounted) {
+        setState(() {
+          _choice = choice;
+          _brightBold = brightBold;
+          _font = font;
+          _fontSize = fontSize;
+          _scrollback = scrollback;
+        });
+      }
+    } on Object {
+      // Keep the defaults.
+    }
+  }
+
+  Future<void> _openFont() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SettingsSubPage(
+          title: 'Font & colours',
+          child: FontColoursSection(),
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _pickScrollback() async {
+    final picked = await showGlassDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Terminal back buffer size'),
+        children: [
+          for (final n in terminalScrollbackOptions)
+            ListTile(
+              key: Key('scrollback_$n'),
+              title: Text('$n lines'),
+              trailing: n == _scrollback ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop(n),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == _scrollback) {
+      return;
+    }
+    setState(() => _scrollback = picked);
+    await _repo.setTerminalScrollback(picked);
+  }
+
+  static const _orientations = {
+    'auto': 'Auto',
+    'portrait': 'Portrait',
+    'landscape': 'Landscape',
+  };
+
+  Future<void> _pickOrientation(AppPreferences prefs) async {
+    final picked = await showGlassDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Orientation'),
+        children: [
+          for (final e in _orientations.entries)
+            ListTile(
+              key: Key('orientation_${e.key}'),
+              title: Text(e.value),
+              trailing: e.key == prefs.orientation
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.of(context).pop(e.key),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) {
+      prefs.setOrientation(picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: AppPreferences.instance,
+      builder: (context, _) {
+        final prefs = AppPreferences.instance;
+        return Column(
+          children: [
+            SettingsRow(
+              key: const Key('fontColoursRow'),
+              title: 'Font & colours',
+              summary:
+                  '${terminalThemeLabel(l10n, _choice)}/${_fontSize.round()}/'
+                  '${terminalFontLabel(l10n, _font)}',
+              chevron: true,
+              onTap: _openFont,
+            ),
+            SettingsSwitchRow(
+              key: const Key('keepScreenOnSwitch'),
+              title: 'Keep screen on',
+              summary: 'While a terminal is open',
+              value: prefs.keepScreenOn,
+              onChanged: prefs.setKeepScreenOn,
+            ),
+            SettingsRow(
+              key: const Key('terminalOrientationTile'),
+              title: 'Orientation',
+              summary: _orientations[prefs.orientation] ?? 'Auto',
+              onTap: () => _pickOrientation(prefs),
+            ),
+            SettingsSwitchRow(
+              key: const Key('brightBoldSwitch'),
+              title: l10n.brightBoldSetting,
+              value: _brightBold,
+              onChanged: (v) {
+                setState(() => _brightBold = v);
+                unawaited(_repo.setBrightBold(v));
+              },
+            ),
+            SettingsRow(
+              key: const Key('terminalScrollbackTile'),
+              title: 'Terminal back buffer size',
+              summary: '$_scrollback lines',
+              onTap: _pickScrollback,
+            ),
+          ],
+        );
+      },
     );
   }
 }

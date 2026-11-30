@@ -77,6 +77,7 @@ class HostsPage extends StatelessWidget {
             leading: OsTile(osId: h.osId, size: 40),
             section: 'Hosts',
             searchText: '${h.address} ${h.username} ${h.tags.join(' ')}',
+            tags: h.tags,
             updatedAt: updated(h.id),
             onOpen: (ctx) => startConnect(ctx, h),
             onEdit: (ctx) => pushPage<void>(ctx, HostEditor(host: h)),

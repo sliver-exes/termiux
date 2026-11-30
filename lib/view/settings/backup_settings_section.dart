@@ -21,6 +21,20 @@ String scheduleLabel(BackupSchedule s) => switch (s) {
   BackupSchedule.weekly => 'Weekly',
 };
 
+/// "just now", "5 min ago", "3 h ago", "12 days ago" for a backup made at
+/// [last].
+String backupAgeLabel(DateTime last, DateTime now) {
+  final d = now.difference(last);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inHours < 1) return '${d.inMinutes} min ago';
+  if (d.inDays < 1) return '${d.inHours} h ago';
+  return '${d.inDays} ${d.inDays == 1 ? 'day' : 'days'} ago';
+}
+
+/// A backup older than a week is flagged amber.
+bool backupIsStale(DateTime last, DateTime now) =>
+    now.difference(last) > const Duration(days: 7);
+
 /// Backups and Recently deleted. Backups are always encrypted; local-only
 /// users (no sync vault) set a backup password here.
 class BackupSettingsSection extends StatefulWidget {
@@ -190,9 +204,14 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     final s = svc.settings;
     final theme = Theme.of(context);
     final needsPassword = !svc.engine.isConfigured;
-    final last = s.lastBackupAt == null
+    final lastAt = s.lastBackupAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(s.lastBackupAt!);
+    final now = DateTime.now();
+    final stale = lastAt != null && backupIsStale(lastAt, now);
+    final last = lastAt == null
         ? 'No backup yet'
-        : 'Last backup ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(s.lastBackupAt!))}';
+        : 'Last backup ${backupAgeLabel(lastAt, now)}';
     return Column(
       key: const Key('backupSection'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,10 +227,20 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
             leading: Icon(
               s.lastError != null
                   ? Icons.error_outline_rounded
+                  : stale
+                  ? Icons.warning_amber_rounded
                   : Icons.verified_rounded,
+              key: stale ? const Key('backupStale') : null,
+              color: stale && s.lastError == null
+                  ? const Color(0xFFFFB300)
+                  : null,
             ),
             title: Text(last),
-            subtitle: s.lastError == null ? null : Text(s.lastError!),
+            subtitle: s.lastError != null
+                ? Text(s.lastError!)
+                : lastAt == null
+                ? null
+                : Text(formatDateTime(lastAt)),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

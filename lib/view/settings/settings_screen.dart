@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:termiux/app/licenses.dart';
+import 'package:termiux/core/diagnostics.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 import 'package:termiux/view/settings/backup_sync_page.dart';
@@ -75,6 +77,7 @@ class SettingsScreen extends StatelessWidget {
               const SettingsHeader('General'),
               const _ConfirmDeleteRow(),
               const _AboutRow(),
+              const _DiagnosticsRow(),
             ],
           ),
         ),
@@ -97,6 +100,27 @@ class _AboutRow extends StatelessWidget {
         applicationName: kAppName,
         applicationVersion: kAppVersion,
       ),
+    );
+  }
+}
+
+/// Copies version and platform facts for a bug report.
+class _DiagnosticsRow extends StatelessWidget {
+  const _DiagnosticsRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsRow(
+      key: const Key('copyDiagnostics'),
+      title: 'Copy diagnostics',
+      summary: 'App version and platform, no hosts or secrets.',
+      onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        await Clipboard.setData(ClipboardData(text: buildDiagnostics()));
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Diagnostics copied')),
+        );
+      },
     );
   }
 }

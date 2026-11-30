@@ -7,7 +7,9 @@ import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
+import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
+import 'package:termiux/core/terminal/shortcuts.dart';
 import 'package:termiux/core/terminal/terminal_keys.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
@@ -82,7 +84,55 @@ class _TerminalPaneState extends State<TerminalPane> {
       _sizedShell = s.shell;
       s.addListener(_syncShellSize);
     }
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_loadPrefs());
+  }
+
+  // Ctrl+Shift+C / Ctrl+Shift+V from a hardware keyboard.
+  bool _onHardwareKey(KeyEvent e) {
+    if (e is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    final kb = HardwareKeyboard.instance;
+    final hit = terminalShortcutFor(
+      e.logicalKey,
+      ctrl: kb.isControlPressed,
+      shift: kb.isShiftPressed,
+      alt: kb.isAltPressed,
+    );
+    switch (hit?.action) {
+      case ShortcutAction.copy:
+        unawaited(_copySelection());
+      case ShortcutAction.paste:
+        unawaited(_pasteClipboard());
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  Future<void> _copySelection() async {
+    String? text;
+    if (_termux) {
+      text = await _termuxController.copySelection();
+    } else {
+      final sel = _controller.selection;
+      if (sel != null) text = s.terminal.buffer.getText(sel);
+    }
+    if (text != null && text.isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: text));
+    }
+  }
+
+  Future<void> _pasteClipboard() async {
+    if (!_inputEnabled) return;
+    if (_termux) {
+      await _termuxController.paste();
+      return;
+    }
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text != null && text.isNotEmpty) s.terminal.paste(text);
   }
 
   // A new shell (connect, reconnect) opens at the xterm size; tell it the
@@ -98,7 +148,20 @@ class _TerminalPaneState extends State<TerminalPane> {
   // Termux view: the native side already applied sticky Ctrl/Alt and encoded
   // keys with the emulator's own handling, so the bytes go straight out.
   void _onNativeInput(Uint8List bytes) {
-    if (_inputEnabled) s.shell?.write(bytes);
+    if (!_inputEnabled) return;
+    final text = utf8.decode(bytes, allowMalformed: true);
+    if (isRiskyPaste(text)) {
+      unawaited(_confirmPaste(text));
+      return;
+    }
+    s.shell?.write(bytes);
+  }
+
+  // A paste with line breaks would run every line at once: ask first.
+  Future<void> _confirmPaste(String data) async {
+    final choice = await confirmMultiLinePaste(context, data);
+    if (choice == null || !mounted) return;
+    _sendInput(choice == PasteChoice.paste ? data : pasteWithoutEnter(data));
   }
 
   void _onNativeFontSize(double size) {
@@ -137,6 +200,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     if (s.inputFilter == _applyArmedModifiers) s.inputFilter = null;
     if (_termux) {
       s.removeListener(_syncShellSize);
@@ -173,6 +237,10 @@ class _TerminalPaneState extends State<TerminalPane> {
   // Soft-keyboard text and hardware keys: a single typed character picks up
   // the armed Ctrl/Alt of the extra-keys row.
   String _applyArmedModifiers(String data) {
+    if (isRiskyPaste(data)) {
+      unawaited(_confirmPaste(data));
+      return '';
+    }
     if (data.runes.length == 1 && (_ctrl.active || _alt.active)) {
       final ctrl = _ctrl.consume();
       final alt = _alt.consume();
@@ -182,6 +250,9 @@ class _TerminalPaneState extends State<TerminalPane> {
     return data;
   }
 
+  // Light tick for extra-key taps (the bar itself stays unchanged).
+  void _tick() => unawaited(HapticFeedback.selectionClick());
+
   void _sendInput(String data) {
     if (_inputEnabled) {
       s.shell?.write(Uint8List.fromList(utf8.encode(data)));
@@ -190,6 +261,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _sendSpecialKey(TerminalSpecialKey key) {
     if (!_inputEnabled) return;
+    _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
@@ -213,6 +285,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _sendShortcutText(String text) {
     if (!_inputEnabled) return;
+    _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
@@ -223,6 +296,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _tapCtrl() {
     if (_inputEnabled) {
+      _tick();
       setState(_ctrl.tap);
       _syncModifiers();
       _focusKeyboard(clearSelection: false);
@@ -231,6 +305,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _tapAlt() {
     if (_inputEnabled) {
+      _tick();
       setState(_alt.tap);
       _syncModifiers();
       _focusKeyboard(clearSelection: false);

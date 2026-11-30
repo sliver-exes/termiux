@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/core/terminal/shortcuts.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
@@ -42,15 +44,58 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
   final _manager = SessionManager.instance;
   final _behavior = TerminalBehavior();
+  bool _showHint = false;
+
+  // First terminal session only: a dismissible line, never shown again.
+  Future<void> _maybeShowHint() async {
+    try {
+      final repo = AppSettingsRepository.instance;
+      if (await repo.getTerminalHintSeen()) return;
+      await repo.setTerminalHintSeen();
+      if (mounted) setState(() => _showHint = true);
+    } on Object {
+      // No preferences: no hint.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_maybeShowHint());
     _behavior.attach();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  // Bluetooth/ChromeOS keyboards: Alt+1..9 picks a tab, Ctrl+Shift+T opens
+  // one. Copy/paste live in the pane.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    final kb = HardwareKeyboard.instance;
+    final hit = terminalShortcutFor(
+      e.logicalKey,
+      ctrl: kb.isControlPressed,
+      shift: kb.isShiftPressed,
+      alt: kb.isAltPressed,
+    );
+    if (hit == null) return false;
+    switch (hit.action) {
+      case ShortcutAction.newTab:
+        unawaited(_newTab());
+      case ShortcutAction.selectTab:
+        final list = _manager.sessions;
+        if (hit.index >= list.length) return false;
+        unawaited(showSession(context, list[hit.index]));
+      case ShortcutAction.copy || ShortcutAction.paste:
+        return false;
+    }
+    return true;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _behavior.release();
     super.dispose();
   }
@@ -216,11 +261,41 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 SessionTabStrip(
                   sessions: _manager.sessions,
                   selected: current,
-                  onSelect: (s) => unawaited(showSession(context, s)),
+                  onSelect: (s) {
+                    if (s.id != current.id) {
+                      unawaited(HapticFeedback.selectionClick());
+                    }
+                    unawaited(showSession(context, s));
+                  },
                   onClose: _closeTab,
                   onAdd: () => unawaited(_newTab()),
                   color: theme.colorScheme.surfaceContainerHigh,
                 ),
+                if (_showHint)
+                  Material(
+                    key: const Key('terminalHint'),
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Long-press to select text, pinch to zoom.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('terminalHintDismiss'),
+                            tooltip: 'Dismiss',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => setState(() => _showHint = false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: TerminalPane(
                     key: ValueKey(current.id),
@@ -433,21 +508,33 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
     super.dispose();
   }
 
-  void _quick() {
+  Future<void> _quick() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final t = parseQuickConnect(text);
-    Navigator.pop(
-      context,
-      t == null
-          ? Host(label: text, address: text)
-          : Host(
-              label: t.host,
-              address: t.host,
-              port: t.port,
-              username: t.username,
-            ),
+    final host = t == null
+        ? Host(label: text, address: text)
+        : Host(
+            label: t.host,
+            address: t.host,
+            port: t.port,
+            username: t.username,
+          );
+    final dup = findDuplicateHost(
+      widget.hosts,
+      address: host.address,
+      port: host.port,
+      username: host.username,
     );
+    if (dup != null) {
+      final choice = await askDuplicateHost(context, dup);
+      if (!mounted || choice == null) return;
+      if (choice == DuplicateChoice.openExisting) {
+        Navigator.pop(context, dup);
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context, host);
   }
 
   Widget _tile(Host h) => ListTile(

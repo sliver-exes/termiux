@@ -53,6 +53,7 @@ class AppSession extends ChangeNotifier {
         platform: TerminalTargetPlatform.android,
         onOutput: (data) {
           final out = inputFilter?.call(data) ?? data;
+          if (out.isEmpty) return;
           shell?.write(Uint8List.fromList(utf8.encode(out)));
         },
         onResize: (cols, rows, _, _) => shell?.resize(cols, rows),

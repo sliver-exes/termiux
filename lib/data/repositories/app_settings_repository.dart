@@ -177,6 +177,16 @@ class AppSettingsRepository {
   static const _keepScreenOnKey = 'terminal_keep_screen_on';
   static const _orientationKey = 'terminal_orientation';
 
+  static const _terminalHintKey = 'terminal_hint_seen';
+
+  /// The one-time "long-press to select, pinch to zoom" hint was shown.
+  Future<bool> getTerminalHintSeen() async =>
+      (await SharedPreferences.getInstance()).getBool(_terminalHintKey) ??
+      false;
+
+  Future<void> setTerminalHintSeen() async =>
+      (await SharedPreferences.getInstance()).setBool(_terminalHintKey, true);
+
   Future<bool> getKeepScreenOn() async =>
       (await SharedPreferences.getInstance()).getBool(_keepScreenOnKey) ??
       false;

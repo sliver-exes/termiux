@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
@@ -191,7 +193,15 @@ String _toCssColor(Color color) {
   return 'rgba($r, $g, $b, ${a.toStringAsFixed(3)})';
 }
 
-class TerminalShortcutTile extends StatelessWidget {
+/// Keys that repeat while held, as in Termux's extra-keys row (arrows and
+/// paging; not Ctrl/Alt/Tab/Esc).
+const Set<String> kTerminalRepeatLabels = {'↑', '↓', '←', '→', 'PGUP', 'PGDN'};
+
+/// Termux ExtraKeysView: first repeat after 400 ms, then every 80 ms.
+const Duration kTerminalRepeatDelay = Duration(milliseconds: 400);
+const Duration kTerminalRepeatInterval = Duration(milliseconds: 80);
+
+class TerminalShortcutTile extends StatefulWidget {
   const TerminalShortcutTile.button({
     super.key,
     required this.label,
@@ -212,23 +222,77 @@ class TerminalShortcutTile extends StatelessWidget {
   final bool active;
 
   @override
+  State<TerminalShortcutTile> createState() => _TerminalShortcutTileState();
+}
+
+class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
+  Timer? _repeatTimer;
+  bool _repeated = false;
+
+  bool get _repeats =>
+      widget.label != null && kTerminalRepeatLabels.contains(widget.label);
+
+  void _stopRepeat() {
+    _repeatTimer?.cancel();
+    _repeatTimer = null;
+  }
+
+  void _down(TapDownDetails _) {
+    _repeated = false;
+    if (!_repeats || widget.onPressed == null) {
+      return;
+    }
+    _stopRepeat();
+    _repeatTimer = Timer(kTerminalRepeatDelay, () {
+      _repeated = true;
+      widget.onPressed?.call();
+      _repeatTimer = Timer.periodic(kTerminalRepeatInterval, (_) {
+        widget.onPressed?.call();
+      });
+    });
+  }
+
+  void _tap() {
+    _stopRepeat();
+    if (!_repeated) {
+      widget.onPressed?.call();
+    }
+    _repeated = false;
+  }
+
+  @override
+  void dispose() {
+    _stopRepeat();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final foreground = active
+    final foreground = widget.active
         ? colorScheme.primary
-        : terminalShortcutTileForegroundColor(colorScheme, active: active);
+        : terminalShortcutTileForegroundColor(
+            colorScheme,
+            active: widget.active,
+          );
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onPressed,
+        onTap: widget.onPressed == null ? null : _tap,
+        onTapDown: _down,
+        onTapCancel: _stopRepeat,
         child: Center(
-          child: icon != null
-              ? Icon(icon, size: terminalShortcutIconSize, color: foreground)
+          child: widget.icon != null
+              ? Icon(
+                  widget.icon,
+                  size: terminalShortcutIconSize,
+                  color: foreground,
+                )
               : FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    label!,
+                    widget.label!,
                     style: terminalShortcutLabelStyle.copyWith(
                       color: foreground,
                     ),

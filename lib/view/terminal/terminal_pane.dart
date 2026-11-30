@@ -7,6 +7,7 @@ import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:termiux/core/settings/app_preferences.dart';
+import 'package:termiux/view/terminal/settled_keyboard_inset.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
@@ -367,7 +368,17 @@ class _TerminalPaneState extends State<TerminalPane> {
         final dropped = s.status == SessionStatus.dropped;
         return ColoredBox(
           color: theme.background,
-          child: Column(
+          child: SettledKeyboardInset(
+            builder: (context, raw, settled) {
+              // Nav-bar inset (not fullscreen) is the floor of both.
+              final floor = MediaQuery.paddingOf(context).bottom;
+              final rawInset = raw > floor ? raw : floor;
+              final settledInset = settled > floor ? settled : floor;
+              return Padding(
+              // The Scaffold does not resize: the bar rides the live inset,
+              // the terminal is laid out once per keyboard open/close.
+              padding: EdgeInsets.only(bottom: rawInset),
+              child: Column(
             children: [
               if (dropped && s.reconnect.active)
                 Material(
@@ -440,7 +451,16 @@ class _TerminalPaneState extends State<TerminalPane> {
                   ),
                 ),
               Expanded(
-                child: Stack(
+                child: LayoutBuilder(
+                  builder: (context, cons) {
+                    final h = (cons.maxHeight + rawInset - settledInset)
+                        .clamp(0.0, double.infinity);
+                    return ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: h,
+                        maxHeight: h,
+                        child: Stack(
                   children: [
                     IgnorePointer(
                       ignoring: connecting,
@@ -488,6 +508,10 @@ class _TerminalPaneState extends State<TerminalPane> {
                       const Center(child: CircularProgressIndicator()),
                   ],
                 ),
+                      ),
+                    );
+                  },
+                ),
               ),
               if (!connecting)
                 ListenableBuilder(
@@ -517,6 +541,9 @@ class _TerminalPaneState extends State<TerminalPane> {
                   ),
                 ),
             ],
+          ),
+          );
+          },
           ),
         );
       },

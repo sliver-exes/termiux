@@ -229,7 +229,10 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
         }
         final theme = Theme.of(context);
         return Scaffold(
+          // The pane lays the terminal out once per keyboard open/close itself.
+          resizeToAvoidBottomInset: false,
           body: SafeArea(
+            bottom: false,
             child: Column(
               children: [
                 SessionTopBar(

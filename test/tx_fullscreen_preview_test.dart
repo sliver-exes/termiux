@@ -154,6 +154,8 @@ void main() {
     prefs.setExtraKeysBar('never');
     await show(300);
     expect(esc, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 300));
     // Let the debounced PTY resize fire.
     await tester.pump(const Duration(milliseconds: 200));
   });

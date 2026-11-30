@@ -15,6 +15,7 @@ class ListEntry {
     this.subtitle,
     this.section,
     this.searchText = '',
+    this.tags = const [],
     this.updatedAt = 0,
     this.trailing,
     this.onOpen,
@@ -35,6 +36,9 @@ class ListEntry {
 
   /// Extra text matched by the search box (title is always matched).
   final String searchText;
+
+  /// Shown as filter chips above the list when any row has tags.
+  final List<String> tags;
   final int updatedAt;
   final Widget? trailing;
 
@@ -121,6 +125,7 @@ class _EntryListPageState extends State<EntryListPage> {
   var _searching = false;
   var _sort = EntrySort.az;
   final _selected = <String>{};
+  String? _tag;
 
   @override
   void initState() {
@@ -150,13 +155,18 @@ class _EntryListPageState extends State<EntryListPage> {
 
   bool get _selecting => _selected.isNotEmpty;
 
+  List<String> get _allTags =>
+      {for (final e in _entries) ...e.tags}.toList()..sort();
+
   List<ListEntry> get _visible {
     final q = _search.text.trim().toLowerCase();
+    final tag = _allTags.contains(_tag) ? _tag : null;
     final list = [
       for (final e in _entries)
-        if (q.isEmpty ||
-            e.title.toLowerCase().contains(q) ||
-            e.searchText.toLowerCase().contains(q))
+        if ((tag == null || e.tags.contains(tag)) &&
+            (q.isEmpty ||
+                e.title.toLowerCase().contains(q) ||
+                e.searchText.toLowerCase().contains(q)))
           e,
     ];
     int byTitle(ListEntry a, ListEntry b) =>
@@ -405,13 +415,47 @@ class _EntryListPageState extends State<EntryListPage> {
             ),
       body: _entries.isEmpty
           ? widget.empty(context)
-          : visible.isEmpty
-          ? const EmptyState(
-              icon: Icons.search_off_rounded,
-              title: 'No matches',
-              text: 'Nothing matches your search.',
-            )
-          : _list(context, visible),
+          : Column(
+              children: [
+                _tagChips(),
+                Expanded(
+                  child: visible.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: 'No matches',
+                          text: 'Nothing matches your search.',
+                        )
+                      : _list(context, visible),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// One chip per existing tag; tapping filters the list, tapping again
+  /// clears it. Nothing is drawn when no row has tags.
+  Widget _tagChips() {
+    final tags = _allTags;
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        key: const Key('tagChips'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: Tx.gutter, vertical: 4),
+        children: [
+          for (final t in tags)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                key: Key('tagChip_$t'),
+                label: Text(t),
+                selected: _tag == t,
+                onSelected: (on) => setState(() => _tag = on ? t : null),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

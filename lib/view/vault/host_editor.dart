@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
@@ -76,6 +79,25 @@ class _HostEditorState extends State<HostEditor> {
       AuthKind.identity => _refId == null ? null : AuthRef.identity(_refId!),
     };
     final old = widget.host;
+    final dup = findDuplicateHost(
+      _services.hosts.list(),
+      address: _address.text,
+      port: int.parse(_port.text.trim()),
+      username: _username.text,
+      exceptId: old?.id,
+    );
+    if (dup != null) {
+      final choice = await askDuplicateHost(context, dup);
+      if (!mounted || choice == null) return;
+      if (choice == DuplicateChoice.openExisting) {
+        unawaited(
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => HostEditor(host: dup)),
+          ),
+        );
+        return;
+      }
+    }
     final saved = await _services.hosts.save(
       Host(
         id: old?.id ?? '',

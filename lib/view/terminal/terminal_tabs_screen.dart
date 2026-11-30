@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/quick_connect.dart';
@@ -438,21 +438,33 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
     super.dispose();
   }
 
-  void _quick() {
+  Future<void> _quick() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final t = parseQuickConnect(text);
-    Navigator.pop(
-      context,
-      t == null
-          ? Host(label: text, address: text)
-          : Host(
-              label: t.host,
-              address: t.host,
-              port: t.port,
-              username: t.username,
-            ),
+    final host = t == null
+        ? Host(label: text, address: text)
+        : Host(
+            label: t.host,
+            address: t.host,
+            port: t.port,
+            username: t.username,
+          );
+    final dup = findDuplicateHost(
+      widget.hosts,
+      address: host.address,
+      port: host.port,
+      username: host.username,
     );
+    if (dup != null) {
+      final choice = await askDuplicateHost(context, dup);
+      if (!mounted || choice == null) return;
+      if (choice == DuplicateChoice.openExisting) {
+        Navigator.pop(context, dup);
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context, host);
   }
 
   Widget _tile(Host h) => ListTile(

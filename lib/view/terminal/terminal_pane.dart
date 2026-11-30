@@ -9,6 +9,7 @@ import 'package:xterm/xterm.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
+import 'package:termiux/core/terminal/shortcuts.dart';
 import 'package:termiux/core/terminal/terminal_keys.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
@@ -83,7 +84,55 @@ class _TerminalPaneState extends State<TerminalPane> {
       _sizedShell = s.shell;
       s.addListener(_syncShellSize);
     }
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_loadPrefs());
+  }
+
+  // Ctrl+Shift+C / Ctrl+Shift+V from a hardware keyboard.
+  bool _onHardwareKey(KeyEvent e) {
+    if (e is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    final kb = HardwareKeyboard.instance;
+    final hit = terminalShortcutFor(
+      e.logicalKey,
+      ctrl: kb.isControlPressed,
+      shift: kb.isShiftPressed,
+      alt: kb.isAltPressed,
+    );
+    switch (hit?.action) {
+      case ShortcutAction.copy:
+        unawaited(_copySelection());
+      case ShortcutAction.paste:
+        unawaited(_pasteClipboard());
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  Future<void> _copySelection() async {
+    String? text;
+    if (_termux) {
+      text = await _termuxController.copySelection();
+    } else {
+      final sel = _controller.selection;
+      if (sel != null) text = s.terminal.buffer.getText(sel);
+    }
+    if (text != null && text.isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: text));
+    }
+  }
+
+  Future<void> _pasteClipboard() async {
+    if (!_inputEnabled) return;
+    if (_termux) {
+      await _termuxController.paste();
+      return;
+    }
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text != null && text.isNotEmpty) s.terminal.paste(text);
   }
 
   // A new shell (connect, reconnect) opens at the xterm size; tell it the
@@ -151,6 +200,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     if (s.inputFilter == _applyArmedModifiers) s.inputFilter = null;
     if (_termux) {
       s.removeListener(_syncShellSize);

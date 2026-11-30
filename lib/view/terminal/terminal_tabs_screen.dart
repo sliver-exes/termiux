@@ -9,6 +9,7 @@ import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/core/terminal/shortcuts.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
@@ -47,10 +48,39 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
   void initState() {
     super.initState();
     _behavior.attach();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  // Bluetooth/ChromeOS keyboards: Alt+1..9 picks a tab, Ctrl+Shift+T opens
+  // one. Copy/paste live in the pane.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    final kb = HardwareKeyboard.instance;
+    final hit = terminalShortcutFor(
+      e.logicalKey,
+      ctrl: kb.isControlPressed,
+      shift: kb.isShiftPressed,
+      alt: kb.isAltPressed,
+    );
+    if (hit == null) return false;
+    switch (hit.action) {
+      case ShortcutAction.newTab:
+        unawaited(_newTab());
+      case ShortcutAction.selectTab:
+        final list = _manager.sessions;
+        if (hit.index >= list.length) return false;
+        unawaited(showSession(context, list[hit.index]));
+      case ShortcutAction.copy || ShortcutAction.paste:
+        return false;
+    }
+    return true;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _behavior.release();
     super.dispose();
   }

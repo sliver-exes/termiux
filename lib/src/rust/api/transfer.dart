@@ -11,7 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'ssh.dart';
 part 'transfer.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cleanup`, `detached_script`, `marker_removal_cmd`, `preflight`, `put_file`, `remove_marker`, `run_transfer`, `safe_token`, `setup_auth`, `ssh_common_opts`, `start_detached_inner`, `valid_tmp`
+// These functions are ignored because they are not marked as `pub`: `cleanup`, `detached_script`, `marker_removal_cmd`, `preflight`, `put_file`, `remove_marker`, `run_transfer`, `safe_token`, `setup_auth`, `shared`, `ssh_common_opts`, `start_detached_inner`, `valid_tmp`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `parse_log_tail`, `parse_poll_output`, `parse_rsync_progress`, `transfer_core`
 
 /// Runs the transfer. [dest_session] (an SSH connection to the destination,

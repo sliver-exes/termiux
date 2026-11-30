@@ -2821,7 +2821,8 @@ fn wire__crate__api__transfer__transfer_finalize_detached_impl(
             let api_source = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
             >>::sse_decode(&mut deserializer);
-            let api_dest_session = <Option<SshSession>>::sse_decode(&mut deserializer);
+            let api_dest_session =
+                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
             let api_tmp = <String>::sse_decode(&mut deserializer);
             let api_marker = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2949,7 +2950,8 @@ fn wire__crate__api__transfer__transfer_server_to_server_impl(
             let api_source = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
             >>::sse_decode(&mut deserializer);
-            let api_dest_session = <Option<SshSession>>::sse_decode(&mut deserializer);
+            let api_dest_session =
+                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
             let api_request =
                 <crate::api::transfer::TransferRequest>::sse_decode(&mut deserializer);
             let api_sink = <StreamSink<
@@ -3021,7 +3023,8 @@ fn wire__crate__api__transfer__transfer_start_detached_impl(
             let api_source = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
             >>::sse_decode(&mut deserializer);
-            let api_dest_session = <Option<SshSession>>::sse_decode(&mut deserializer);
+            let api_dest_session =
+                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
             let api_request =
                 <crate::api::transfer::DetachedRequest>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -3507,6 +3510,16 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
     }
 }
 
+impl SseDecode for RustAutoOpaqueMoi<SshSession> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_decode(inner);
+    }
+}
+
 impl SseDecode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3974,22 +3987,22 @@ impl SseDecode for Vec<crate::api::ssh::SshHop> {
     }
 }
 
-impl SseDecode for Option<String> {
+impl SseDecode for Option<RustAutoOpaqueMoi<SshSession>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
-            return Some(<String>::sse_decode(deserializer));
+            return Some(<RustAutoOpaqueMoi<SshSession>>::sse_decode(deserializer));
         } else {
             return None;
         }
     }
 }
 
-impl SseDecode for Option<SshSession> {
+impl SseDecode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
-            return Some(<SshSession>::sse_decode(deserializer));
+            return Some(<String>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -5173,6 +5186,13 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     }
 }
 
+impl SseEncode for RustAutoOpaqueMoi<SshSession> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_encode(self), serializer);
+    }
+}
+
 impl SseEncode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5568,22 +5588,22 @@ impl SseEncode for Vec<crate::api::ssh::SshHop> {
     }
 }
 
+impl SseEncode for Option<RustAutoOpaqueMoi<SshSession>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <RustAutoOpaqueMoi<SshSession>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
-        }
-    }
-}
-
-impl SseEncode for Option<SshSession> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.is_some(), serializer);
-        if let Some(value) = self {
-            <SshSession>::sse_encode(value, serializer);
         }
     }
 }

@@ -377,13 +377,13 @@ ThemeData buildTermiusTheme({
       indicatorColor: c.fab,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.card,
+      backgroundColor: brightness == Brightness.light ? Tx.lightGrey7 : c.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: c.hint,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(Tx.radiusSheet),
+          top: Radius.circular(Tx.radiusCard),
         ),
       ),
     ),
@@ -427,6 +427,8 @@ ThemeData buildTermiusTheme({
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
+        textStyle: const TextStyle(fontFamily: font, fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         selectedBackgroundColor: c.fab,
         selectedForegroundColor: c.fabFg,
       ),

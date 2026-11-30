@@ -235,15 +235,38 @@ Future<void> showActionSheet(
               ),
             ),
           for (final item in items)
-            ListTile(
-              key: item.key,
-              leading: Icon(item.icon),
-              title: Text(item.label),
-              minTileHeight: 56,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                item.onTap();
-              },
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9.1),
+              child: InkWell(
+                key: item.key,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  item.onTap();
+                },
+                child: SizedBox(
+                  height: 38.1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 20.2, right: 20.2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 16,
+                          color: Theme.of(sheetContext).extension<TxColors>()!.muted,
+                        ),
+                        const SizedBox(width: 9.9),
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            style: Theme.of(sheetContext).textTheme.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.w400),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           const SizedBox(height: 8),
         ],

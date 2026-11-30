@@ -122,32 +122,57 @@ class _VaultHomeState extends State<VaultHome> {
       ),
       body: PageFrame(
         child: ListView(
-          padding: const EdgeInsets.all(Tx.gutter),
+          padding: const EdgeInsets.fromLTRB(14.9, 22.5, 14.9, 16),
           children: [
             for (final r in rows)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TxTile(
-                  key: Key('vaultRow_${r.key}'),
-                  leading: TxIconTile(icon: r.icon),
-                  title: r.label,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (r.count != null)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Text(
-                            '${r.count}',
-                            style: TextStyle(color: tx.muted),
-                          ),
+                padding: const EdgeInsets.only(bottom: 1.9),
+                child: Material(
+                  color: tx.card,
+                  borderRadius: BorderRadius.circular(Tx.radiusRow),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('vaultRow_${r.key}'),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
+                    child: SizedBox(
+                      height: 60,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Icon(r.icon, size: 20.2, color: tx.text),
+                            const SizedBox(width: 9.9),
+                            Expanded(
+                              child: Text(
+                                r.label,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w400),
+                              ),
+                            ),
+                            if (r.count != null)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: Text(
+                                  '${r.count}',
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: tx.muted,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                ),
+                              ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 24,
+                              color: tx.hint,
+                            ),
+                          ],
                         ),
-                      Icon(Icons.chevron_right_rounded, color: tx.hint),
-                    ],
+                      ),
+                    ),
                   ),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
                 ),
               ),
           ],

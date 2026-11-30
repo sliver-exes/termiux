@@ -20,7 +20,7 @@ TOL = 2.0  # dp
 # Termiux scene -> baseline scene (file stem in raw/ and android/)
 PAIRS = {
     'welcome': '01-first-launch',
-    'vaults': '55-vaults-tab',
+    'vaults': '56-vault-home',
     'hosts': '36-hosts-list-populated',
     'dialog-add-menu': '06-fab-menu',
     'host-editor': '94-host-editor-top',

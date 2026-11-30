@@ -3,6 +3,7 @@ package com.sliverexes.termiux
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,6 +24,36 @@ class MainActivity : FlutterFragmentActivity() {
     private val publisher by lazy { DownloadsPublisher(applicationContext) }
     private var sessionChannel: MethodChannel? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
+
+    // Ask for the panel's top refresh rate at the current resolution (120 Hz
+    // on the S23 Ultra) instead of the system's adaptive default.
+    // Same approach as PVE Manager d7b969f.
+    private fun requestHighRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val display = display ?: return
+        val current = display.mode
+        val best = display.supportedModes
+            .filter {
+                it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate } ?: return
+        val attrs = window.attributes
+        if (attrs.preferredDisplayModeId != best.modeId) {
+            attrs.preferredDisplayModeId = best.modeId
+            window.attributes = attrs
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestHighRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighRefreshRate()
+    }
 
     override fun onRequestPermissionsResult(
         requestCode: Int,

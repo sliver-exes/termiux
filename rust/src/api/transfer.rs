@@ -2,7 +2,8 @@
 //! directly, never through the phone. The app only drives the source over an
 //! SSH exec channel and watches rsync/scp progress.
 
-use flutter_rust_bridge::{frb, RustAutoOpaque};
+use flutter_rust_bridge::frb;
+use crate::frb_generated::RustAutoOpaque;
 
 use super::common::{shell_quote, CancelToken};
 use super::error::{TxError, TxResult};

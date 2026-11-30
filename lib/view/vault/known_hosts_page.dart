@@ -46,6 +46,7 @@ class KnownHostsPage extends StatelessWidget {
             updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, KnownHostDetail(known: k)),
             delete: () => s.knownHosts.delete(k.id),
+            restore: () => s.store.restore(k.id),
           ),
       ],
       changes: [s.knownHosts.watch()],

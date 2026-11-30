@@ -140,10 +140,9 @@ void main() {
     await tester.pump();
     expect(find.text('2 selected'), findsOneWidget);
 
+    // Hosts delete without a dialog by default (Undo covers it).
     await tester.tap(find.byKey(const Key('selectionDelete')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('confirmDelete')));
-    await tester.pump(); // resumes _deleteSelected after the dialog closes
+    await tester.pump();
     // Deletes run sequentially through encrypted writes whose continuations
     // live in the fake-async zone, so alternate real waiting with pumping.
     // The snackbar appears only after every delete (and its write) finished.

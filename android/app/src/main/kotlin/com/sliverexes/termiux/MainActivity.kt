@@ -9,15 +9,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 // Channel layout (see ARCHITECTURE.md):
-//   termiux/privacy        setSecure(secure: bool)   FLAG_SECURE toggle
+//   termiux/privacy        setSecure(secure: bool)   FLAG_SECURE toggle;
+//                          setKeepScreenOn(on: bool) FLAG_KEEP_SCREEN_ON toggle
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
-//   termiux/session_service start(count) / stop()    foreground service
+//   termiux/session_service start(count) / stop()    foreground service;
+//                          native -> Dart notificationAction(openConnections|disconnectAll)
 //   termiux/app_icon       get() / set(icon: 1|2)     launcher activity-alias switch
 //   termiux/downloads      publish(path, name)        temp file -> Downloads/Termiux
 // Privacy and dynamic_color are adapted from PVE Manager (MIT, Canary233).
 class MainActivity : FlutterFragmentActivity() {
     private val publisher by lazy { DownloadsPublisher(applicationContext) }
+    private var sessionChannel: MethodChannel? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
 
     override fun onRequestPermissionsResult(
@@ -34,6 +37,14 @@ class MainActivity : FlutterFragmentActivity() {
                     grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
             )
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Tap or "Disconnect all" on the session notification.
+        val action = intent.getStringExtra(SessionService.EXTRA_ACTION) ?: return
+        intent.removeExtra(SessionService.EXTRA_ACTION)
+        sessionChannel?.invokeMethod("notificationAction", action)
     }
 
     private fun publishDownload(
@@ -64,19 +75,28 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(messenger, "termiux/privacy")
             .setMethodCallHandler { call, result ->
-                if (call.method != "setSecure") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                when (call.method) {
+                    "setSecure" -> {
+                        if (call.argument<Boolean>("secure") == true) {
+                            window.setFlags(
+                                WindowManager.LayoutParams.FLAG_SECURE,
+                                WindowManager.LayoutParams.FLAG_SECURE
+                            )
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        result.success(null)
+                    }
+                    "setKeepScreenOn" -> {
+                        if (call.argument<Boolean>("on") == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
-                if (call.argument<Boolean>("secure") == true) {
-                    window.setFlags(
-                        WindowManager.LayoutParams.FLAG_SECURE,
-                        WindowManager.LayoutParams.FLAG_SECURE
-                    )
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
-                result.success(null)
             }
 
         MethodChannel(messenger, "termiux/dynamic_color")
@@ -88,8 +108,8 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(readSystemCorePalette())
             }
 
-        MethodChannel(messenger, "termiux/session_service")
-            .setMethodCallHandler { call, result ->
+        sessionChannel = MethodChannel(messenger, "termiux/session_service")
+        sessionChannel!!.setMethodCallHandler { call, result ->
                 val intent = android.content.Intent(this, SessionService::class.java)
                 when (call.method) {
                     "start" -> {

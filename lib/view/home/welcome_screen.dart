@@ -17,6 +17,47 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   var _step = 0;
 
+  /// One short sheet before sync setup: the vault passphrase cannot be
+  /// recovered by anyone.
+  Future<void> _syncInfo() async {
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Before you set up sync',
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Your vault is encrypted with a passphrase you choose. '
+              'It cannot be recovered: if you forget it, nobody, including '
+              'us, can read your synced vault. Keep it somewhere safe.',
+              key: Key('syncPassphraseNote'),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('syncInfoContinue'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Continue'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (go == true && mounted) {
+      widget.onDone(openSync: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     const navy = Color(0xff050b1d);
@@ -107,7 +148,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 8),
                       TextButton(
                         key: const Key('setUpSync'),
-                        onPressed: () => widget.onDone(openSync: true),
+                        onPressed: _syncInfo,
                         child: const Text('Set up sync with rclone'),
                       ),
                     ],

@@ -40,6 +40,7 @@ class KeychainPage extends StatelessWidget {
             onOpen: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
             onEdit: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
             delete: () => s.keys.delete(k.id),
+            restore: () => s.store.restore(k.id),
           ),
         for (final i in s.identities.list())
           ListEntry(
@@ -52,6 +53,7 @@ class KeychainPage extends StatelessWidget {
             onOpen: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
             onEdit: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
             delete: () => s.identities.delete(i.id),
+            restore: () => s.store.restore(i.id),
           ),
       ],
       changes: [s.keys.watch(), s.identities.watch()],

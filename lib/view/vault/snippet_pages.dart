@@ -32,6 +32,8 @@ class SnippetsPage extends StatelessWidget {
             onOpen: (ctx) => pushPage<void>(ctx, SnippetEditor(snippet: sn)),
             onEdit: (ctx) => pushPage<void>(ctx, SnippetEditor(snippet: sn)),
             delete: () => s.snippets.delete(sn.id),
+            restore: () => s.store.restore(sn.id),
+            skipConfirmWhenAllowed: true,
           ),
       ],
       changes: [s.snippets.watch()],

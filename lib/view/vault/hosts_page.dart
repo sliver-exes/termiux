@@ -65,6 +65,7 @@ class HostsPage extends StatelessWidget {
             ),
             onEdit: (ctx) => pushPage<void>(ctx, GroupEditor(group: g)),
             delete: () => s.groups.delete(g.id),
+            restore: () => s.store.restore(g.id),
             data: g,
           ),
       for (final h in hosts)
@@ -80,6 +81,8 @@ class HostsPage extends StatelessWidget {
             onOpen: (ctx) => startConnect(ctx, h),
             onEdit: (ctx) => pushPage<void>(ctx, HostEditor(host: h)),
             delete: () => s.hosts.delete(h.id),
+            restore: () => s.store.restore(h.id),
+            skipConfirmWhenAllowed: true,
             data: h,
           ),
     ];

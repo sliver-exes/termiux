@@ -3,6 +3,7 @@ package com.sliverexes.termiux
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -31,7 +32,15 @@ class SessionService : Service() {
         val notification = builder
             .setContentTitle("Termiux")
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setSmallIcon(R.drawable.ic_stat_session)
+            .setContentIntent(activityIntent(ACTION_OPEN_CONNECTIONS, 1))
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    "Disconnect all",
+                    activityIntent(ACTION_DISCONNECT_ALL, 2)
+                ).build()
+            )
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -42,7 +51,22 @@ class SessionService : Service() {
         return START_STICKY
     }
 
+    // Brings MainActivity forward (singleTop -> onNewIntent) with an action
+    // extra that MainActivity forwards to Dart.
+    private fun activityIntent(action: String, code: Int): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(EXTRA_ACTION, action)
+        return PendingIntent.getActivity(
+            this, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     companion object {
+        const val EXTRA_ACTION = "termiux_action"
+        const val ACTION_OPEN_CONNECTIONS = "openConnections"
+        const val ACTION_DISCONNECT_ALL = "disconnectAll"
         const val CHANNEL = "termiux_sessions"
         const val ID = 4201
     }

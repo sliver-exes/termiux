@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/data/models/host.dart';
+import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/view/connect/connect_controller.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
@@ -10,6 +11,11 @@ import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 /// Connects to [host] with the bottom-sheet stepper and, on success, opens
 /// the terminal tab.
 Future<void> startConnect(BuildContext context, Host host) async {
+  unawaited(
+    AppSettingsRepository.instance
+        .pushRecentHost(host.id)
+        .catchError((Object _) {}),
+  );
   final session = await connectSession(context, host, SessionKind.terminal);
   if (session != null && context.mounted) {
     await showTerminalTabs(context, session);

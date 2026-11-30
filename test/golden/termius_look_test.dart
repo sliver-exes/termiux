@@ -223,10 +223,20 @@ void main() {
       );
       await env.services.hosts.save(
         Host(
-          label: 'demo-vm',
-          address: '10.0.0.5',
+          label: 'prod-1',
+          address: '10.0.0.6',
           username: 'tester',
           groupId: group.id,
+        ),
+      );
+      await env.services.hosts.save(
+        const Host(label: 'demo-vm', address: '10.0.0.5', username: 'tester'),
+      );
+      await env.services.keys.save(
+        const SshKey(
+          label: 'SSH Key',
+          privateKeyPem: 'x',
+          algorithm: 'ed25519',
         ),
       );
     });

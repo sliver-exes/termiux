@@ -4,7 +4,7 @@ import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Rounded icon tile used for list rows (hosts, groups, keys, ...).
 class TxIconTile extends StatelessWidget {
-  const TxIconTile({super.key, required this.icon, this.size = 44, this.color});
+  const TxIconTile({super.key, required this.icon, this.size = 40, this.color});
 
   final IconData icon;
   final double size;
@@ -56,31 +56,31 @@ class TxTile extends StatelessWidget {
     final tx = context.tx;
     final shown = selected
         ? Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: tx.accent,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.check_rounded, color: Colors.white),
           )
         : leading;
     return Material(
       color: selected ? tx.fab.withValues(alpha: 0.55) : tx.card,
-      borderRadius: BorderRadius.circular(Tx.radiusCard),
+      borderRadius: BorderRadius.circular(Tx.radiusRow),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10.1),
           child: Row(
             children: [
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 150),
                 child: KeyedSubtree(key: ValueKey(selected), child: shown),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -91,7 +91,7 @@ class TxTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty)
@@ -123,12 +123,12 @@ class TxSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+    padding: const EdgeInsets.fromLTRB(0, 20, 0, 11),
     child: Text(
       text,
       style: Theme.of(
         context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400),
     ),
   );
 }
@@ -352,6 +352,52 @@ class TxChooserRow extends StatelessWidget {
             else
               Icon(Icons.chevron_right_rounded, color: tx.hint),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// App bar back control: arrow plus the parent page title, as Termius draws
+/// it (hit area 84.6 x 48 dp, arrow 24 dp, label 14 sp).
+class TxBackLabel extends StatelessWidget {
+  const TxBackLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4.2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Back',
+          child: InkWell(
+            key: const Key('backLabel'),
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.maybePop(context),
+            child: SizedBox(
+              width: 84.6,
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12.2),
+                child: Row(
+                  children: [
+                    const Icon(Icons.arrow_back_rounded, size: 24),
+                    const SizedBox(width: 4.9),
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

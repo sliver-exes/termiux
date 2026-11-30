@@ -8,6 +8,7 @@ import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
@@ -47,17 +48,25 @@ class ConnectionsTab extends StatelessWidget {
       listenable: manager,
       builder: (context, _) {
         final sessions = manager.sessions;
-        if (sessions.isEmpty) {
-          return const EmptyState(
-            icon: Icons.power_off_rounded,
-            title: 'No open connections',
-            text: 'Open a host from the Vault to start a terminal or SFTP session.',
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.only(top: 26.9, bottom: 16),
-          itemCount: sessions.length,
-          itemBuilder: (ctx, i) => _SessionTile(session: sessions[i]),
+        return AnimatedSwitcher(
+          duration: txDuration(context, 220),
+          child: sessions.isEmpty
+              ? const EmptyState(
+                  key: ValueKey('empty'),
+                  icon: Icons.power_off_rounded,
+                  title: 'No open connections',
+                  text:
+                      'Open a host from the Vault to start a terminal or SFTP session.',
+                )
+              : ListView.builder(
+                  key: const ValueKey('list'),
+                  padding: const EdgeInsets.only(top: 26.9, bottom: 16),
+                  itemCount: sessions.length,
+                  itemBuilder: (ctx, i) => _SessionTile(
+                    key: ValueKey(sessions[i].id),
+                    session: sessions[i],
+                  ),
+                ),
         );
       },
     );
@@ -148,7 +157,7 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
 }
 
 class _SessionTile extends StatefulWidget {
-  const _SessionTile({required this.session});
+  const _SessionTile({super.key, required this.session});
   final AppSession session;
 
   @override

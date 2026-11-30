@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:termiux/core/ui/termius_theme.dart';
@@ -537,40 +538,37 @@ class _SftpScreenState extends State<SftpScreen> {
             child: _Breadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
           ),
           if (!picking)
-            box(
-              InkWell(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: SizedBox(
+                height: 46.1,
+                child: Center(
+              child: InkWell(
                 key: const Key('sftpUpload'),
                 borderRadius: BorderRadius.circular(6),
                 onTap: _upload,
                 child: TxCard(
                   fill: TxFill.variant,
                   radius: 6,
-                  height: 22,
-                  padding: const EdgeInsets.only(left: 5, right: 4),
+                  height: 32,
+                  padding: const EdgeInsets.only(left: 8, right: 8),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.file_upload_outlined, size: 16, color: tx.text),
                       const SizedBox(width: 1.5),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'Upload',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: tx.text,
-                                  fontSize: 12,
-                                  letterSpacing: -0.3,
-                                ),
-                          ),
-                        ),
+                      Text(
+                        'Upload',
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: tx.text),
                       ),
                     ],
                   ),
                 ),
               ),
-              width: 67.8,
+                ),
+              ),
             ),
           _menu(),
           box(
@@ -802,7 +800,15 @@ class _SftpScreenState extends State<SftpScreen> {
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: _loading
+                // Crossfade between folders; a reload of the same folder keeps
+                // its rows (no spinner, no flicker, scroll position kept).
+                child: AnimatedSwitcher(
+                  duration: txDuration(context, 200),
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      '$_path|${_error != null}|${_loading && _entries.isEmpty}',
+                    ),
+                    child: _loading && _entries.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
                     ? Center(
@@ -872,6 +878,8 @@ class _SftpScreenState extends State<SftpScreen> {
                           return _entryRow(ctx, items[i - (atRoot ? 0 : 1)]);
                         },
                       ),
+                  ),
+                ),
               ),
             ),
             if (widget.onPick != null)

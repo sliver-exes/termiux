@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
+import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
@@ -77,7 +78,7 @@ class _TerminalPaneState extends State<TerminalPane> {
       _termuxSubs.addAll([
         s.rawOutput.listen(_termuxController.write),
         _termuxController.onInput.listen(_onNativeInput),
-        _termuxController.onResize.listen((z) => s.shell?.resize(z.cols, z.rows)),
+        _termuxController.onResize.listen((z) => s.resizePty(z.cols, z.rows)),
         _termuxController.onFontSizeChanged.listen(_onNativeFontSize),
         _termuxController.onModifierUsed.listen(_onNativeModifierUsed),
       ]);
@@ -489,7 +490,20 @@ class _TerminalPaneState extends State<TerminalPane> {
                 ),
               ),
               if (!connecting)
-                TerminalExtraKeysBar(
+                ListenableBuilder(
+                  listenable: AppPreferences.instance,
+                  builder: (context, _) => _KeyboardUp(
+                   builder: (context, keyboardUp) {
+                    final mode = AppPreferences.instance.extraKeysBar;
+                    final show = switch (mode) {
+                      'always' => true,
+                      'never' => false,
+                      _ => keyboardUp,
+                    };
+                    // No animation of its own: the bar follows the keyboard
+                    // inset in the same frame, so nothing lags behind it.
+                    if (!show) return const SizedBox.shrink();
+                    return TerminalExtraKeysBar(
                   ctrl: _ctrl.state,
                   alt: _alt.state,
                   onKey: _sendSpecialKey,
@@ -498,6 +512,9 @@ class _TerminalPaneState extends State<TerminalPane> {
                   onToggleAlt: _tapAlt,
                   onFocusKeyboard: _focusKeyboard,
                   onToggleKeyboard: _toggleKeyboard,
+                    );
+                   },
+                  ),
                 ),
             ],
           ),
@@ -505,4 +522,45 @@ class _TerminalPaneState extends State<TerminalPane> {
       },
     );
   }
+}
+
+/// Tells whether the soft keyboard is up. The Scaffold above the pane strips
+/// the bottom inset from MediaQuery, so this reads the raw view insets.
+class _KeyboardUp extends StatefulWidget {
+  const _KeyboardUp({required this.builder});
+  final Widget Function(BuildContext context, bool up) builder;
+
+  @override
+  State<_KeyboardUp> createState() => _KeyboardUpState();
+}
+
+class _KeyboardUpState extends State<_KeyboardUp> with WidgetsBindingObserver {
+  bool _up = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _up = View.of(context).viewInsets.bottom > 0;
+  }
+
+  @override
+  void didChangeMetrics() {
+    final up = View.of(context).viewInsets.bottom > 0;
+    if (up != _up && mounted) setState(() => _up = up);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _up);
 }

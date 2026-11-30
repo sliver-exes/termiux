@@ -385,8 +385,8 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
                 child: SegmentedButton<int>(
                   key: const Key('paneToggle'),
                   segments: [
-                    ButtonSegment(value: 0, label: TxSegmentLabel(_title(0))),
-                    ButtonSegment(value: 1, label: TxSegmentLabel(_title(1))),
+                    ButtonSegment(value: 0, label: Text(_title(0))),
+                    ButtonSegment(value: 1, label: Text(_title(1))),
                   ],
                   selected: {_active},
                   onSelectionChanged: (s) => setState(() => _active = s.first),

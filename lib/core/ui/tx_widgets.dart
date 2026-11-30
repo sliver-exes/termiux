@@ -833,19 +833,6 @@ class TxLeading extends StatelessWidget {
       Icon(icon, size: size, color: color ?? context.tx.muted);
 }
 
-/// Segment label that shrinks instead of wrapping at large text scales.
-class TxSegmentLabel extends StatelessWidget {
-  const TxSegmentLabel(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(text, maxLines: 1, softWrap: false),
-  );
-}
-
 /// Label of a popup-menu entry: 18 dp icon, 12 dp gap, text.
 class TxMenuRow extends StatelessWidget {
   const TxMenuRow(this.icon, this.label, {super.key});

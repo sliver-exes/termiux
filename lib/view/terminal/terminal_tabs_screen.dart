@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/duplicate_host.dart';
-import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/terminal/shortcuts.dart';
@@ -232,7 +232,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
           body: SafeArea(
             child: Column(
               children: [
-                _TerminalTopBar(
+                SessionTopBar(
                   sessions: _manager.sessions,
                   selected: current,
                   onSelect: (s) {
@@ -328,25 +328,26 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
   }
 }
 
-/// One slim (40 dp) top bar for the terminal screen: back, scrollable tab
+/// One slim (40 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
 /// chips (active highlighted, x to close, long-press for a close menu), "+"
 /// and the menu. Replaces the old bottom strip so the terminal gets the
 /// whole remaining height.
-class _TerminalTopBar extends StatelessWidget {
-  const _TerminalTopBar({
+class SessionTopBar extends StatelessWidget {
+  const SessionTopBar({
+    super.key,
     required this.sessions,
     required this.selected,
     required this.onSelect,
     required this.onClose,
     required this.onAdd,
-    required this.menu,
+    this.menu,
   });
   final List<AppSession> sessions;
   final AppSession selected;
   final void Function(AppSession) onSelect;
   final void Function(AppSession) onClose;
   final VoidCallback onAdd;
-  final Widget menu;
+  final Widget? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +387,8 @@ class _TerminalTopBar extends StatelessWidget {
               'New session',
               onAdd,
             ),
-            SizedBox(width: 36, height: 36, child: menu),
+            if (menu != null) SizedBox(width: 36, height: 36, child: menu),
+            if (menu == null) const SizedBox(width: 4),
           ],
         ),
       ),
@@ -401,7 +403,12 @@ class _TerminalTopBar extends StatelessWidget {
       SessionStatus.connecting => scheme.tertiary,
       _ => scheme.error,
     };
-    return Padding(
+    return AnimatedSize(
+      key: ValueKey('chip_${s.id}'),
+      duration: txDuration(context, 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.centerLeft,
+      child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
       child: Material(
         color: on ? scheme.surfaceContainerHighest : Colors.transparent,
@@ -471,176 +478,6 @@ class _TerminalTopBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Strip of session tabs as Termius draws it: a back tile, one chip per
-/// session (the selected one filled darker, the others fading out to the
-/// left) and a "+" tile. The newest tab sits next to the "+" tile.
-class SessionTabStrip extends StatelessWidget {
-  const SessionTabStrip({
-    super.key,
-    required this.sessions,
-    required this.selected,
-    required this.onSelect,
-    required this.onClose,
-    required this.onAdd,
-    required this.color,
-    this.onBack,
-  });
-  final List<AppSession> sessions;
-  final AppSession selected;
-  final void Function(AppSession) onSelect;
-  final void Function(AppSession) onClose;
-  final VoidCallback onAdd;
-  final Color color;
-
-  /// Back tile: leaves the session layer without closing anything.
-  final VoidCallback? onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final light = Theme.of(context).brightness == Brightness.light;
-    final tileColor = light
-        ? Tx.chipLightPressed
-        : scheme.surfaceContainerHighest;
-    final idleColor = light ? Tx.chipLight : scheme.surfaceContainerHigh;
-    final bar = light ? Tx.lightGrey6 : color;
-    final fg = context.tx.text;
-    final muted = context.tx.muted;
-    Widget square(Widget child, {Key? key, VoidCallback? onTap, String? tip}) =>
-        Tooltip(
-          message: tip ?? '',
-          child: Material(
-            key: key,
-            color: tileColor,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: onTap,
-              child: SizedBox(width: 29.7, height: 29.3, child: Center(child: child)),
-            ),
-          ),
-        );
-    return Material(
-      color: bar,
-      child: SizedBox(
-        height: 50.8,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9.9),
-          child: Row(
-            children: [
-              square(
-                Icon(Icons.chevron_left_rounded, size: 14.1, color: fg),
-                key: const Key('tabBack'),
-                tip: 'Back',
-                onTap: onBack ?? () => Navigator.maybePop(context),
-              ),
-              const SizedBox(width: 11.4),
-              Expanded(
-                child: ShaderMask(
-                  shaderCallback: (r) => LinearGradient(
-                    colors: const [
-                      Color(0x00ffffff),
-                      Color(0xffffffff),
-                      Color(0xffffffff),
-                    ],
-                    stops: [0, 28 / r.width, 1],
-                  ).createShader(r),
-                  blendMode: BlendMode.dstIn,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    children: [
-                      for (final s in sessions.reversed)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 10.7),
-                          child: _tab(context, s, idleColor, tileColor, fg, muted),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              square(
-                Icon(Icons.add_rounded, size: 20, color: fg),
-                key: const Key('tabAdd'),
-                tip: 'New session',
-                onTap: onAdd,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _tab(
-    BuildContext context,
-    AppSession s,
-    Color idle,
-    Color active,
-    Color fg,
-    Color muted,
-  ) {
-    final on = s == selected;
-    final dot = switch (s.status) {
-      SessionStatus.connected => null,
-      SessionStatus.connecting => Theme.of(context).colorScheme.tertiary,
-      _ => Theme.of(context).colorScheme.error,
-    };
-    return Material(
-      color: on ? active : idle,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        key: Key('tab_${s.id}'),
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => onSelect(s),
-        child: SizedBox(
-          width: 179,
-          height: 29.3,
-          child: Row(
-            children: [
-              const SizedBox(width: 5.3),
-              OsTile(
-                osId: s.host.osId,
-                size: 20,
-                fallbackColor: s.isTerminal ? Tx.darkGrey3 : Tx.red,
-              ),
-              const SizedBox(width: 4.9),
-              if (dot != null) ...[
-                Icon(Icons.circle_rounded, size: 8, color: dot),
-                const SizedBox(width: 4),
-              ],
-              Expanded(
-                child: Text(
-                  s.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: on ? fg : muted,
-                  ),
-                ),
-              ),
-              InkWell(
-                key: Key('tabClose_${s.id}'),
-                onTap: () => onClose(s),
-                child: Tooltip(
-                  message: 'Close tab',
-                  child: SizedBox(
-                    width: 28,
-                    height: 29.3,
-                    child: Icon(Icons.close_rounded, size: 14, color: on ? fg : muted),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-            ],
-          ),
-        ),
       ),
     );
   }

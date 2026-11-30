@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:termiux/core/ui/glass_page_transitions.dart';
 
 import 'package:termiux/core/ui/glass_tokens.dart';
 
@@ -298,6 +299,15 @@ ThemeData buildTermiusTheme({
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: TxFadeThroughBuilder(),
+        TargetPlatform.iOS: TxFadeThroughBuilder(),
+        TargetPlatform.linux: TxFadeThroughBuilder(),
+        TargetPlatform.macOS: TxFadeThroughBuilder(),
+        TargetPlatform.windows: TxFadeThroughBuilder(),
+      },
+    ),
   );
   TextStyle? flat(TextStyle? s, {double? size, FontWeight? weight}) =>
       s?.copyWith(height: 1.21, fontSize: size, fontWeight: weight);
@@ -405,32 +415,18 @@ ThemeData buildTermiusTheme({
       style: FilledButton.styleFrom(
         backgroundColor: c.accentStrong,
         foregroundColor: c.onAccent,
-        minimumSize: const Size(64, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(
-          fontFamily: font,
-          fontSize: 14,
-          height: 1.25,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      ).merge(_buttonBox(font)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: c.text,
-        minimumSize: const Size(64, 48),
         side: BorderSide(color: c.border),
-        shape: const StadiumBorder(),
-      ),
+      ).merge(_buttonBox(font)),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.accentText,
-        textStyle: const TextStyle(
-          fontFamily: font,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      ).merge(_buttonBox(font)),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.fab,
@@ -505,7 +501,9 @@ ThemeData buildTermiusTheme({
       backgroundColor: c.chip,
       side: BorderSide.none,
       shape: const StadiumBorder(),
-      labelStyle: TextStyle(color: c.text, fontFamily: font),
+      labelStyle: _label(font).copyWith(color: c.text),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
@@ -522,11 +520,34 @@ ThemeData buildTermiusTheme({
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
-        textStyle: const TextStyle(fontFamily: font, fontSize: 13),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        textStyle: _label(font),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         selectedBackgroundColor: c.fab,
         selectedForegroundColor: c.fabFg,
       ),
     ),
   );
 }
+
+/// The one label style of every button, segment and chip.
+TextStyle _label(String font) => TextStyle(
+  fontFamily: font,
+  fontSize: 14,
+  height: 1.25,
+  fontWeight: FontWeight.w600,
+);
+
+/// The one button box: 40 dp minimum height, 16 dp side padding, radius 12.
+/// A label that does not fit wraps to a second centred line and the button
+/// grows taller; the text never shrinks.
+ButtonStyle _buttonBox(String font) => ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
+  padding: const WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+  ),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+  textStyle: WidgetStatePropertyAll(_label(font)),
+);

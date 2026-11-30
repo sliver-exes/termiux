@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
@@ -30,6 +31,8 @@ void main() {
       ),
     );
     await buildEnv(tester);
+    AppPreferences.instance.setExtraKeysBar('always');
+    addTearDown(() => AppPreferences.instance.setExtraKeysBar('auto'));
     late AppSession a;
     late AppSession b;
     await tester.runAsync(() async {

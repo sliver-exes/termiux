@@ -192,14 +192,14 @@ class _ForwardEditorState extends State<ForwardEditor> {
               SegmentedButton<ForwardKind>(
                 key: const Key('forwardKind'),
                 segments: const [
-                  ButtonSegment(value: ForwardKind.local, label: TxSegmentLabel('Local')),
+                  ButtonSegment(value: ForwardKind.local, label: Text('Local')),
                   ButtonSegment(
                     value: ForwardKind.remote,
-                    label: TxSegmentLabel('Remote'),
+                    label: Text('Remote'),
                   ),
                   ButtonSegment(
                     value: ForwardKind.dynamic,
-                    label: TxSegmentLabel('Dynamic'),
+                    label: Text('Dynamic'),
                   ),
                 ],
                 selected: {_kind},

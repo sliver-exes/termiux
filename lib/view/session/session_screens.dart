@@ -21,7 +21,8 @@ Future<void> showSession(BuildContext context, AppSession session) async {
         ? const TerminalTabsScreen()
         : const SftpTabsScreen(),
   );
-  final nav = Navigator.of(context);
+  // Root navigator: the screen covers the shell's bottom navigation.
+  final nav = Navigator.of(context, rootNavigator: true);
   if (manager.openScreen != null) {
     await nav.pushReplacement(route);
   } else {

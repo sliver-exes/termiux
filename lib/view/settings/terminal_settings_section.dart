@@ -317,6 +317,35 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
     'landscape': 'Landscape',
   };
 
+  static const _extraKeys = {
+    'auto': 'Auto (with on-screen keyboard)',
+    'always': 'Always',
+    'never': 'Never',
+  };
+
+  Future<void> _pickExtraKeys(AppPreferences prefs) async {
+    final picked = await showGlassDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Extra keys bar'),
+        children: [
+          for (final e in _extraKeys.entries)
+            ListTile(
+              key: Key('extraKeys_${e.key}'),
+              title: Text(e.value),
+              trailing: e.key == prefs.extraKeysBar
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.of(context).pop(e.key),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) {
+      prefs.setExtraKeysBar(picked);
+    }
+  }
+
   Future<void> _pickOrientation(AppPreferences prefs) async {
     final picked = await showGlassDialog<String>(
       context: context,
@@ -375,6 +404,13 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               summary: 'While a terminal is open',
               value: prefs.keepScreenOn,
               onChanged: prefs.setKeepScreenOn,
+            ),
+            SettingsRow(
+              key: const Key('extraKeysBarTile'),
+              icon: Icons.keyboard_rounded,
+              title: 'Extra keys bar',
+              summary: _extraKeys[prefs.extraKeysBar] ?? 'Auto',
+              onTap: () => _pickExtraKeys(prefs),
             ),
             SettingsRow(
               key: const Key('terminalOrientationTile'),

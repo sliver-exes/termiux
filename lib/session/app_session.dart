@@ -56,13 +56,34 @@ class AppSession extends ChangeNotifier {
           if (out.isEmpty) return;
           shell?.write(Uint8List.fromList(utf8.encode(out)));
         },
-        onResize: (cols, rows, _, _) => shell?.resize(cols, rows),
+        onResize: (cols, rows, _, _) => resizePty(cols, rows),
       );
     }
   }
 
   final String id;
   Host host;
+
+  @override
+  void dispose() {
+    _resizeTimer?.cancel();
+    super.dispose();
+  }
+
+  Timer? _resizeTimer;
+  (int, int)? _sentSize;
+
+  /// Sends the SSH window-change once the view size has settled (about
+  /// 120 ms), not on every frame of the keyboard animation. The same size is
+  /// never sent twice.
+  void resizePty(int cols, int rows) {
+    _resizeTimer?.cancel();
+    _resizeTimer = Timer(const Duration(milliseconds: 120), () {
+      if (_sentSize == (cols, rows)) return;
+      _sentSize = (cols, rows);
+      shell?.resize(cols, rows);
+    });
+  }
   final SessionKind kind;
 
   /// Set by the visible terminal pane to apply armed Ctrl/Alt to typed text.
@@ -135,6 +156,7 @@ class AppSession extends ChangeNotifier {
     final gen = ++_generation;
     connection = conn;
     shell = shellSession;
+    _sentSize = null;
     sftp = sftpClient;
     lastError = null;
     lastDrop = null;

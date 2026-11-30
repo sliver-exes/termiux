@@ -413,12 +413,12 @@ class _HostEditorState extends State<HostEditor> {
                     segments: const [
                       ButtonSegment(
                         value: AuthKind.password,
-                        label: TxSegmentLabel('Password'),
+                        label: Text('Password'),
                       ),
-                      ButtonSegment(value: AuthKind.key, label: TxSegmentLabel('Key')),
+                      ButtonSegment(value: AuthKind.key, label: Text('Key')),
                       ButtonSegment(
                         value: AuthKind.identity,
-                        label: TxSegmentLabel('Identity'),
+                        label: Text('Identity'),
                       ),
                     ],
                     selected: {_authKind},

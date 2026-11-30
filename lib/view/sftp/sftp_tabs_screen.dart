@@ -140,21 +140,31 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
             top: false,
             child: Column(
               children: [
+                ColoredBox(
+                  color: theme.colorScheme.surfaceContainerHigh,
+                  child: SafeArea(
+                    bottom: false,
+                    child: SessionTopBar(
+                      sessions: _manager.sessions,
+                      selected: current,
+                      onSelect: (s) => unawaited(showSession(context, s)),
+                      onClose: _closeTab,
+                      onAdd: () => unawaited(_newTab()),
+                    ),
+                  ),
+                ),
                 Expanded(
-                  child: IndexedStack(
+                  // The bar already covers the status bar inset.
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: IndexedStack(
                     index: sessions.indexOf(current),
                     children: [
                       for (final s in sessions) _tabBody(s, s == current),
                     ],
                   ),
-                ),
-                SessionTabStrip(
-                  sessions: _manager.sessions,
-                  selected: current,
-                  onSelect: (s) => unawaited(showSession(context, s)),
-                  onClose: _closeTab,
-                  onAdd: () => unawaited(_newTab()),
-                  color: theme.colorScheme.surfaceContainerHigh,
+                  ),
                 ),
               ],
             ),

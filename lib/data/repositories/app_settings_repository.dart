@@ -176,6 +176,7 @@ class AppSettingsRepository {
   // Terminal screen behaviour.
   static const _fullscreenTerminalKey = 'terminal_fullscreen';
   static const _keepScreenOnKey = 'terminal_keep_screen_on';
+  static const _extraKeysBarKey = 'terminal_extra_keys_bar';
   static const _orientationKey = 'terminal_orientation';
 
   static const _terminalHintKey = 'terminal_hint_seen';
@@ -204,6 +205,13 @@ class AppSettingsRepository {
       (await SharedPreferences.getInstance()).setBool(_keepScreenOnKey, value);
 
   /// 'auto' (default), 'portrait' or 'landscape'.
+  Future<String> getExtraKeysBar() async =>
+      (await SharedPreferences.getInstance()).getString(_extraKeysBarKey) ??
+      'auto';
+
+  Future<void> setExtraKeysBar(String value) async =>
+      (await SharedPreferences.getInstance()).setString(_extraKeysBarKey, value);
+
   Future<String> getTerminalOrientation() async =>
       (await SharedPreferences.getInstance()).getString(_orientationKey) ??
       'auto';

@@ -24,6 +24,7 @@ class AppPreferences extends ChangeNotifier {
   bool _keepScreenOn = false;
   bool _fullscreenTerminal = true;
   String _orientation = 'auto';
+  String _extraKeysBar = 'auto';
 
   /// Ask before deleting hosts and snippets (Undo is offered either way).
   /// Keys and identities always ask.
@@ -34,6 +35,10 @@ class AppPreferences extends ChangeNotifier {
 
   /// Keep the screen awake while a terminal is open.
   bool get keepScreenOn => _keepScreenOn;
+
+  /// Extra keys bar: 'auto' (only with the on-screen keyboard), 'always'
+  /// or 'never'.
+  String get extraKeysBar => _extraKeysBar;
 
   /// Terminal orientation: 'auto' (follow the device), 'portrait' or
   /// 'landscape'.
@@ -56,6 +61,7 @@ class AppPreferences extends ChangeNotifier {
       _keepScreenOn = await _repo.getKeepScreenOn();
       _fullscreenTerminal = await _repo.getFullscreenTerminal();
       _orientation = await _repo.getTerminalOrientation();
+      _extraKeysBar = await _repo.getExtraKeysBar();
     } on Object {
       // Keep the defaults.
     }
@@ -115,6 +121,15 @@ class AppPreferences extends ChangeNotifier {
     _keepScreenOn = value;
     notifyListeners();
     unawaited(_repo.setKeepScreenOn(value).catchError((Object _) {}));
+  }
+
+  void setExtraKeysBar(String value) {
+    if (value == _extraKeysBar) {
+      return;
+    }
+    _extraKeysBar = value;
+    notifyListeners();
+    unawaited(_repo.setExtraKeysBar(value).catchError((Object _) {}));
   }
 
   void setOrientation(String value) {

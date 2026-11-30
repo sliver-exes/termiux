@@ -1,19 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
-
 import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/core/ui/glass_page_transitions.dart';
+import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
 
 /// Open sessions (terminal and SFTP): tap to go back to one, close it, or
 /// reconnect a dropped one.

@@ -37,8 +37,6 @@ class TransferQueue extends ChangeNotifier {
   final List<TransferJob> jobs = [];
   bool _running = false;
 
-  bool get hasActive => jobs.any((j) => j.active);
-
   TransferJob add(TransferJob job) {
     jobs.add(job);
     job.addListener(notifyListeners);

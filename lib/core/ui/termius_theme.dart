@@ -12,7 +12,6 @@ class Tx {
   static const darkGrey1 = Color(0xff141729);
   static const darkGrey2 = Color(0xff1d2033);
   static const darkGrey3 = Color(0xff282b3d);
-  static const darkGrey4 = Color(0xff32364a);
   static const darkGrey6 = Color(0xff7a7e94);
   static const darkGrey7 = Color(0xff9498ab);
   // Light muted/hint are the Termius greys darkened to AA (4.5:1 text, 3:1 hint).
@@ -40,7 +39,6 @@ class Tx {
 
   // Fills one step off the page/card for chips, search bars and buttons.
   static const chipLight = Color(0xffe3e8ea);
-  static const chipLightPressed = Color(0xffdce2e4);
   static const formHintLight = Color(0xff7a8b92);
 
   // Radii.

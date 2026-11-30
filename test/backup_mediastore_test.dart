@@ -176,7 +176,7 @@ void main() {
 
   group('friendlyBackupError', () {
     test('the scoped-storage failure from the phone', () {
-      final e = PathAccessException(
+      const e = PathAccessException(
         '/storage/emulated/0/Termiux/termiux-auto-x.tvault.part',
         OSError('Operation not permitted', 1),
         'Cannot open file',

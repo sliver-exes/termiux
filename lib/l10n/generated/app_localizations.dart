@@ -106,24 +106,6 @@ abstract class AppLocalizations {
   /// **'Stop'**
   String get stop;
 
-  /// No description provided for @terminalScrollbackSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.'**
-  String get terminalScrollbackSubtitle;
-
-  /// No description provided for @storageType.
-  ///
-  /// In en, this message translates to:
-  /// **'Storage'**
-  String get storageType;
-
-  /// No description provided for @online.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get online;
-
   /// No description provided for @accentSetting.
   ///
   /// In en, this message translates to:
@@ -190,23 +172,11 @@ abstract class AppLocalizations {
   /// **'System monospace'**
   String get terminalFontSystem;
 
-  /// No description provided for @socketError.
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot connect to the Proxmox host. Check the address and network.'**
-  String get socketError;
-
   /// No description provided for @accentDynamic.
   ///
   /// In en, this message translates to:
   /// **'Dynamic (Material You)'**
   String get accentDynamic;
-
-  /// No description provided for @timeoutError.
-  ///
-  /// In en, this message translates to:
-  /// **'Request timed out. Check whether the Proxmox API is reachable.'**
-  String get timeoutError;
 
   /// No description provided for @terminalThemeSetting.
   ///
@@ -220,53 +190,17 @@ abstract class AppLocalizations {
   /// **'Purple'**
   String get accentPurple;
 
-  /// No description provided for @formatError.
-  ///
-  /// In en, this message translates to:
-  /// **'The response is not valid JSON. Check that the address points to the Proxmox API.'**
-  String get formatError;
-
   /// No description provided for @appLockImmediately.
   ///
   /// In en, this message translates to:
   /// **'Immediately'**
   String get appLockImmediately;
 
-  /// No description provided for @noPermission.
-  ///
-  /// In en, this message translates to:
-  /// **'No permission'**
-  String get noPermission;
-
-  /// No description provided for @rebootNode.
-  ///
-  /// In en, this message translates to:
-  /// **'Reboot node'**
-  String get rebootNode;
-
-  /// No description provided for @node.
-  ///
-  /// In en, this message translates to:
-  /// **'Node'**
-  String get node;
-
-  /// No description provided for @handshakeError.
-  ///
-  /// In en, this message translates to:
-  /// **'TLS certificate verification failed. Enable the self-signed certificate option and retry.'**
-  String get handshakeError;
-
   /// No description provided for @reduceTransparencySettingSubtitle.
   ///
   /// In en, this message translates to:
   /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
   String get reduceTransparencySettingSubtitle;
-
-  /// No description provided for @shutdownNode.
-  ///
-  /// In en, this message translates to:
-  /// **'Shutdown node'**
-  String get shutdownNode;
 
   /// No description provided for @unlock.
   ///
@@ -279,12 +213,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask for the device PIN, pattern, password or biometrics when opening the app. Stays on this device.'**
   String get appLockSubtitle;
-
-  /// No description provided for @reboot.
-  ///
-  /// In en, this message translates to:
-  /// **'Reboot'**
-  String get reboot;
 
   /// No description provided for @accentCyan.
   ///
@@ -334,12 +262,6 @@ abstract class AppLocalizations {
   /// **'Reduce transparency'**
   String get reduceTransparencySetting;
 
-  /// No description provided for @ubuntuPromptSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Ubuntu-style prompt'**
-  String get ubuntuPromptSetting;
-
   /// No description provided for @terminalThemeBlack.
   ///
   /// In en, this message translates to:
@@ -376,18 +298,6 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get terminalThemeDark;
 
-  /// No description provided for @shutdown.
-  ///
-  /// In en, this message translates to:
-  /// **'Shutdown'**
-  String get shutdown;
-
-  /// No description provided for @terminalScrollbackSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Scrollback'**
-  String get terminalScrollbackSetting;
-
   /// No description provided for @hideInRecents.
   ///
   /// In en, this message translates to:
@@ -423,18 +333,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bright bold colours'**
   String get brightBoldSetting;
-
-  /// No description provided for @ubuntuPromptSettingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.'**
-  String get ubuntuPromptSettingSubtitle;
-
-  /// No description provided for @brightBoldSettingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.'**
-  String get brightBoldSettingSubtitle;
 
   /// No description provided for @appTitle.
   ///

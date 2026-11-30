@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
-import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
-import 'package:termiux/view/sftp/dual_sftp_screen.dart';
 import 'package:termiux/view/session/session_screens.dart';
+import 'package:termiux/view/session/session_top_bar.dart';
+import 'package:termiux/view/sftp/dual_sftp_screen.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/sftp/sftp_send.dart';
-import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
+import 'package:termiux/view/terminal/host_picker_sheet.dart';
 import 'package:termiux/view/transfer/transfers.dart';
 import 'package:termiux/view/transfer/transfers_screen.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Opens the tabbed SFTP screen on [session]. When it is already open, just
 /// selects the tab; an open terminal screen is swapped for it.

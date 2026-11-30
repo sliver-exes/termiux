@@ -77,12 +77,12 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               const TerminalSettingsRows(),
-              TxListGroup(
+              const TxListGroup(
                 title: 'General',
                 children: [
-                  const _ConfirmDeleteRow(),
-                  const _AboutRow(),
-                  const _DiagnosticsRow(),
+                  _ConfirmDeleteRow(),
+                  _AboutRow(),
+                  _DiagnosticsRow(),
                 ],
               ),
             ],

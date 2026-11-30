@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
-import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';

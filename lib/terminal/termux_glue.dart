@@ -1,11 +1,10 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
-import 'package:termux_terminal_view/termux_terminal_view.dart';
-import 'package:xterm/xterm.dart' show TerminalTheme;
-
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/terminal/terminal_keys.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
+import 'package:xterm/xterm.dart' show TerminalTheme;
 
 /// Android uses Termux's own terminal view (packages/termux_terminal_view);
 /// every other platform keeps xterm.dart.

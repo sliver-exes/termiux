@@ -36,7 +36,7 @@ FriendlyBackupError friendlyBackupError(Object e, {bool android = false}) {
   if (e is PlatformException) {
     final m = '${e.code} ${e.message}'.toLowerCase();
     if (m.contains('permission')) {
-      return FriendlyBackupError(
+      return const FriendlyBackupError(
         'Termiux has no permission to save to Downloads.',
         BackupFix.useDefaultFolder,
       );

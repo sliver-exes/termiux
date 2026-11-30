@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/ssh/remote_ops.dart';
 import 'package:termiux/view/transfer/host_session.dart';

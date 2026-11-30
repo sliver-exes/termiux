@@ -2,14 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:xterm/xterm.dart';
-
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/reconnect_policy.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/terminal/terminal_session.dart';
+import 'package:xterm/xterm.dart';
 
 enum SessionKind { terminal, sftp }
 
@@ -220,15 +219,6 @@ class AppSession extends ChangeNotifier {
   void setReconnect(ReconnectState state, {String? error}) {
     reconnect = state;
     if (error != null) lastError = error;
-    notifyListeners();
-  }
-
-  /// Marks the session as dropped (used when an operation finds it dead).
-  void markDropped(String why) =>
-      _drop(_generation, why, DisconnectReason.transport);
-
-  void markConnecting() {
-    status = SessionStatus.connecting;
     notifyListeners();
   }
 

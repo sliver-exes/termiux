@@ -31,6 +31,7 @@ class ChmodSftp extends InMemorySftpClient implements SftpChmod {
 }
 
 class FakeServerTransfer implements ServerTransfer {
+  // ignore: close_sinks
   final progressCtl = StreamController<ServerTransferProgress>.broadcast();
   final resultCompleter = Completer<ServerTransferResult>();
   bool cancelled = false;

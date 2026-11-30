@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
-import 'package:termiux/view/hosts/open_host_terminal.dart';
+import 'package:termiux/view/hosts/host_dialogs.dart';
 
 const _info = HostKeyInfo(
   host: 'h',

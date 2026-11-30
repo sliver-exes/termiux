@@ -3,11 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:termux_terminal_view/termux_terminal_view.dart';
-import 'package:xterm/xterm.dart';
-
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/view/terminal/settled_keyboard_inset.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/terminal/paste_guard.dart';
 import 'package:termiux/core/terminal/pinch_zoom.dart';
@@ -18,7 +14,11 @@ import 'package:termiux/session/app_session.dart';
 import 'package:termiux/terminal/extra_keys_bar.dart';
 import 'package:termiux/terminal/terminal_session.dart';
 import 'package:termiux/terminal/termux_glue.dart';
+import 'package:termiux/view/terminal/keyboard_up.dart';
+import 'package:termiux/view/terminal/settled_keyboard_inset.dart';
 import 'package:termiux/view/terminal_visuals.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
+import 'package:xterm/xterm.dart';
 
 /// The xterm view of one [AppSession] with the two-row extra-keys bar
 /// (`lib/terminal/extra_keys_bar.dart`, used unchanged), pinch zoom, the
@@ -519,7 +519,7 @@ class _TerminalPaneState extends State<TerminalPane> {
               if (!connecting)
                 ListenableBuilder(
                   listenable: AppPreferences.instance,
-                  builder: (context, _) => _KeyboardUp(
+                  builder: (context, _) => KeyboardUp(
                    builder: (context, keyboardUp) {
                     final mode = AppPreferences.instance.extraKeysBar;
                     final show = switch (mode) {
@@ -552,45 +552,4 @@ class _TerminalPaneState extends State<TerminalPane> {
       },
     );
   }
-}
-
-/// Tells whether the soft keyboard is up. The Scaffold above the pane strips
-/// the bottom inset from MediaQuery, so this reads the raw view insets.
-class _KeyboardUp extends StatefulWidget {
-  const _KeyboardUp({required this.builder});
-  final Widget Function(BuildContext context, bool up) builder;
-
-  @override
-  State<_KeyboardUp> createState() => _KeyboardUpState();
-}
-
-class _KeyboardUpState extends State<_KeyboardUp> with WidgetsBindingObserver {
-  bool _up = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _up = View.of(context).viewInsets.bottom > 0;
-  }
-
-  @override
-  void didChangeMetrics() {
-    final up = View.of(context).viewInsets.bottom > 0;
-    if (up != _up && mounted) setState(() => _up = up);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(context, _up);
 }

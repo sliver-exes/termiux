@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termiux/app/app_gate.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/app/termiux_app.dart';
@@ -11,8 +10,8 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/home/home_screen.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
-import 'package:termiux/view/vault/hosts_page.dart';
 import 'package:termiux/view/vault/host_editor.dart';
+import 'package:termiux/view/vault/hosts_page.dart';
 import 'package:termiux/view/vault/key_pages.dart';
 import 'package:termiux/view/vault/known_hosts_page.dart';
 import 'package:termiux/view/vault/logs_page.dart';

@@ -50,57 +50,6 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// Drop-in for [AppBar]: translucent, blurred, with a hairline at the bottom.
-class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const GlassAppBar({
-    super.key,
-    this.title,
-    this.actions,
-    this.leading,
-    this.automaticallyImplyLeading = true,
-    this.centerTitle = false,
-    this.bottom,
-    this.backgroundColor,
-  });
-
-  final Widget? title;
-  final List<Widget>? actions;
-  final Widget? leading;
-  final bool automaticallyImplyLeading;
-  final bool centerTitle;
-  final PreferredSizeWidget? bottom;
-
-  /// Opaque override (the terminal screen keeps its own background).
-  final Color? backgroundColor;
-
-  @override
-  Size get preferredSize =>
-      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = context.glass;
-    return AppBar(
-      title: title,
-      actions: actions,
-      leading: leading,
-      automaticallyImplyLeading: automaticallyImplyLeading,
-      centerTitle: centerTitle,
-      bottom: bottom,
-      backgroundColor: backgroundColor ?? Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      flexibleSpace: backgroundColor != null
-          ? null
-          : GlassSurface(
-              border: Border(bottom: BorderSide(color: glass.cardBorder)),
-              child: const SizedBox.expand(),
-            ),
-    );
-  }
-}
-
 /// Bottom sheet with a blurred, translucent surface and rounded top.
 Future<T?> showGlassSheet<T>({
   required BuildContext context,

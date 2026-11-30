@@ -6,12 +6,12 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/testing/fakes.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
-import 'package:termiux/view/hosts/open_host_terminal.dart';
+import 'package:termiux/view/hosts/host_dialogs.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 
 import 'support/ui2_support.dart';
 
-Host _host() => Host(
+Host _host() => const Host(
   label: 'web-1',
   address: '10.0.0.1',
   username: 'root',

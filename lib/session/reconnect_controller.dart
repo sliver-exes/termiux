@@ -56,9 +56,6 @@ class ReconnectController {
   int _attempt = 0;
   DateTime? _dropStart;
 
-  /// True while a backoff timer is pending (tests).
-  bool get timerPending => _timer?.isActive ?? false;
-
   /// Stops everything: cancels the timer, ignores an attempt in flight.
   void dispose() {
     if (_disposed) return;

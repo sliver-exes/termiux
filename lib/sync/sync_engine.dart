@@ -1,4 +1,3 @@
-import 'package:termiux/data/records/sync_record.dart';
 
 enum SyncPhase { disabled, idle, syncing, error }
 
@@ -68,6 +67,3 @@ abstract interface class SyncEngine {
 
   Future<SyncResult> syncNow();
 }
-
-/// Optional hook so a UI can show what a sync merged.
-typedef SyncRecordListener = void Function(SyncRecord record);

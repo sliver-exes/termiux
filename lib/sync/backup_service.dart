@@ -238,9 +238,6 @@ class BackupService {
   /// Where local backups are written, for display.
   Future<String> localDirPath() async => (await _folder()).label;
 
-  /// True when local backups use the default place (not a chosen folder).
-  bool get usesDefaultFolder => settings.localDir == null;
-
   /// Back to the default place: Downloads/Termiux/backups on Android.
   Future<void> useDefaultFolder() => update((s) {
     s.localDir = null;

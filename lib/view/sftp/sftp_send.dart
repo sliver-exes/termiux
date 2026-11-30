@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/sftp/sftp_client.dart';
@@ -12,7 +12,6 @@ import 'package:termiux/view/transfer/relay.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
 import 'package:termiux/view/transfer/transfers.dart';
 import 'package:termiux/view/transfer/transfers_screen.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 
 String _name(Host h) => h.label.isEmpty ? h.address : h.label;
 

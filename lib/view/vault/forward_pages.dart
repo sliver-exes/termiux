@@ -52,7 +52,7 @@ class ForwardsPage extends StatelessWidget {
       ],
       changes: [s.forwards.watch(), s.hosts.watch()],
       onAdd: (ctx) => pushPage<void>(ctx, const ForwardEditor()),
-      empty: (ctx) => EmptyState(
+      empty: (ctx) => const EmptyState(
         icon: Icons.arrow_forward_rounded,
         title: 'Set up port forwarding',
         text:

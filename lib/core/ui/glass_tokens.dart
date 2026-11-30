@@ -51,14 +51,8 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   // new look; blur and translucency are gone, which makes the legacy
   // "Reduce transparency" switch harmless.
   Color get bgTop => dark ? Tx.darkGrey1 : Tx.lightGrey6;
-  Color get bgBottom => bgTop;
-
-  Color get cardFill => dark ? Tx.darkGrey2 : Tx.white;
-
   Color get cardBorder =>
       dark ? Tx.darkGrey3 : Tx.lightGrey5;
-
-  Color get cardHighlight => Colors.transparent;
 
   Color get shadow => Colors.transparent;
 

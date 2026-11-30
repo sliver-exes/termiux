@@ -1,16 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
+import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
-import 'package:termiux/view/terminal_visuals.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
+import 'package:termiux/view/terminal_visuals.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
     switch (c) {

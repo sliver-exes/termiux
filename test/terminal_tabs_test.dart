@@ -63,11 +63,11 @@ void main() {
     final env = await buildEnv(
       tester,
       hosts: [
-        Host(
+        const Host(
           label: 'web',
           address: 'w',
           username: 'root',
-          auth: const AuthRef.password('hunter2'),
+          auth: AuthRef.password('hunter2'),
         ),
       ],
     );

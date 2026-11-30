@@ -137,7 +137,7 @@ void main() {
 
     testWidgets('cold start locks, unlock reveals the app', (tester) async {
       final c = _FakeController(authResult: false);
-      var now = DateTime(2026, 11, 29, 9);
+      final now = DateTime(2026, 11, 29, 9);
       await tester.pumpWidget(host(c, () => now));
       await tester.pumpAndSettle();
       expect(c.prompts, 1);

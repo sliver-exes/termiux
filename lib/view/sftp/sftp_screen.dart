@@ -1,15 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:path/path.dart' as p;
-
+import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/sftp/download_sink.dart';
+import 'package:termiux/view/sftp/sftp_breadcrumb.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
+import 'package:termiux/view/sftp/sftp_queue_panel.dart';
+import 'package:termiux/view/sftp/sftp_text_editor.dart';
 import 'package:termiux/view/sftp/transfer_queue.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 
 enum SftpSort { name, size, modified }
 
@@ -328,7 +330,7 @@ class _SftpScreenState extends State<SftpScreen> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _TextEditor(
+          builder: (_) => SftpTextEditor(
             name: e.name,
             initial: text,
             onSave: (t) => _ops.writeText(full, t),
@@ -557,7 +559,7 @@ class _SftpScreenState extends State<SftpScreen> {
       child: Row(
         children: [
           Expanded(
-            child: _Breadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
+            child: SftpBreadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
           ),
           if (!picking)
             Padding(
@@ -918,7 +920,7 @@ class _SftpScreenState extends State<SftpScreen> {
             if (widget.onPick == null)
               ListenableBuilder(
                 listenable: _queue,
-                builder: (_, _) => _QueuePanel(
+                builder: (_, _) => SftpQueuePanel(
                   queue: _queue,
                   open: _queueOpen,
                   onToggle: () => setState(() => _queueOpen = !_queueOpen),
@@ -929,271 +931,6 @@ class _SftpScreenState extends State<SftpScreen> {
       ),
     );
   }
-}
-
-/// Path crumbs: the last two folders, "..." for what is above them.
-class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.path, required this.onGo});
-  final String path;
-  final void Function(String) onGo;
-
-  @override
-  Widget build(BuildContext context) {
-    final tx = context.tx;
-    final parts = path.split('/').where((s) => s.isNotEmpty).toList();
-    final targets = <String>[];
-    var acc = '';
-    for (final part in parts) {
-      acc = '$acc/$part';
-      targets.add(acc);
-    }
-    final crumbs = <(String, String, Key)>[];
-    if (parts.length > 2) {
-      crumbs.add((
-        '...',
-        targets[parts.length - 3],
-        const Key('crumb_ellipsis'),
-      ));
-    } else {
-      crumbs.add(('/', '/', const Key('crumb_root')));
-    }
-    for (var i = parts.length > 2 ? parts.length - 2 : 0; i < parts.length; i++) {
-      crumbs.add((parts[i], targets[i], Key('crumb_${targets[i]}')));
-    }
-    if (parts.isEmpty) {
-      // Only the root: nothing else to show.
-    }
-    final children = <Widget>[];
-    for (var i = 0; i < crumbs.length; i++) {
-      final (label, target, key) = crumbs[i];
-      final current = i == crumbs.length - 1;
-      if (i > 0) {
-        children.add(
-          SizedBox(
-            width: 4,
-            child: OverflowBox(
-              maxWidth: 20,
-              child: Icon(Icons.chevron_right_rounded, size: 20, color: tx.muted),
-            ),
-          ),
-        );
-      }
-      children.add(
-        InkWell(
-          key: key,
-          onTap: () => onGo(target),
-          child: SizedBox(
-            height: 46.1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 11),
-              child: Center(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: current ? tx.text : tx.muted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        reverse: true,
-        child: Row(children: children),
-        ),
-      ),
-    );
-  }
-}
-
-class _QueuePanel extends StatelessWidget {
-  const _QueuePanel({
-    required this.queue,
-    required this.open,
-    required this.onToggle,
-  });
-  final TransferQueue queue;
-  final bool open;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    if (queue.jobs.isEmpty) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final active = queue.jobs.where((j) => j.active).length;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const Key('queueHeader'),
-              dense: true,
-              leading: const TxLeading(Icons.swap_vert_rounded),
-              title: Text(
-                active > 0
-                    ? '$active transfer${active == 1 ? '' : 's'} running'
-                    : 'Transfers finished',
-              ),
-              trailing: Icon(open ? Icons.expand_more_rounded : Icons.expand_less_rounded),
-              onTap: onToggle,
-            ),
-            if (open)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final j in queue.jobs)
-                      ListenableBuilder(
-                        listenable: j,
-                        builder: (_, _) => ListTile(
-                          key: Key('job_${j.name}'),
-                          dense: true,
-                          leading: TxLeading(
-                            j.upload ? Icons.upload_rounded : Icons.download_rounded,
-                          ),
-                          title: Text(j.name),
-                          subtitle: j.state == JobState.running
-                              ? LinearProgressIndicator(value: j.fraction)
-                              : Text(
-                                  j.error ?? j.state.name,
-                                  style: TextStyle(
-                                    color: j.state == JobState.failed
-                                        ? scheme.error
-                                        : null,
-                                  ),
-                                ),
-                          trailing: j.active
-                              ? IconButton(
-                                  key: Key('jobCancel_${j.name}'),
-                                  tooltip: 'Cancel',
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => queue.cancel(j),
-                                )
-                              : null,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TextEditor extends StatefulWidget {
-  const _TextEditor({
-    required this.name,
-    required this.initial,
-    required this.onSave,
-  });
-  final String name;
-  final String initial;
-  final Future<void> Function(String) onSave;
-
-  @override
-  State<_TextEditor> createState() => _TextEditorState();
-}
-
-class _TextEditorState extends State<_TextEditor> {
-  late final _text = TextEditingController(text: widget.initial);
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await widget.onSave(_text.text);
-      if (mounted) Navigator.of(context).pop();
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
-      }
-    }
-  }
-
-  bool get _dirty => _text.text != widget.initial;
-
-  Future<void> _confirmDiscard() async {
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        key: const Key('editorDiscard'),
-        title: const Text('Discard changes?'),
-        content: Text('${widget.name} has unsaved changes.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            key: const Key('editorDiscardYes'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    if (discard == true && mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _text,
-    builder: (context, _) => PopScope(
-      canPop: !_dirty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_confirmDiscard());
-      },
-      child: _scaffold(context),
-    ),
-  );
-
-  Widget _scaffold(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.name),
-      actions: [
-        TextButton(
-          key: const Key('editorSave'),
-          onPressed: _saving ? null : _save,
-          child: const Text('Save'),
-        ),
-      ],
-    ),
-    body: Padding(
-      padding: const EdgeInsets.all(8),
-      child: TextField(
-        controller: _text,
-        expands: true,
-        maxLines: null,
-        minLines: null,
-        textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-        decoration: const InputDecoration(border: InputBorder.none),
-      ),
-    ),
-  );
 }
 
 String _size(int b) {

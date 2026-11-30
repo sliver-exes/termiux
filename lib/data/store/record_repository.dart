@@ -34,6 +34,8 @@ class RecordRepository<T extends RecordModel> {
 
   /// Emits the current list now and again after every change of this type.
   Stream<List<T>> watch() {
+    // Closed in onCancel below.
+    // ignore: close_sinks
     late final StreamController<List<T>> controller;
     StreamSubscription<RecordChange>? sub;
     controller = StreamController<List<T>>(

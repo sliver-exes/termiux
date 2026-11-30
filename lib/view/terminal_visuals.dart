@@ -13,10 +13,6 @@ const TextStyle terminalShortcutLabelStyle = TextStyle(
   height: 1.0,
 );
 
-Color terminalScreenBackgroundColor(ColorScheme colorScheme) {
-  return colorScheme.surfaceContainerLow;
-}
-
 Color terminalConsoleBackgroundColor(ColorScheme colorScheme) {
   return colorScheme.surfaceContainerLowest;
 }
@@ -38,10 +34,6 @@ Color terminalStatusBannerBackgroundColor(ColorScheme colorScheme) {
 
 Color terminalStatusBannerForegroundColor(ColorScheme colorScheme) {
   return colorScheme.onSurface;
-}
-
-String terminalBackgroundCssColor(ColorScheme colorScheme) {
-  return _toCssColor(terminalConsoleBackgroundColor(colorScheme));
 }
 
 /// Follows the app colour scheme (the original behaviour).
@@ -178,19 +170,6 @@ TerminalTheme buildTerminalThemeFor(
     ),
     TerminalThemeChoice.app => buildAppTerminalTheme(colorScheme),
   };
-}
-
-String _toCssColor(Color color) {
-  int component(double value) => (value * 255).round().clamp(0, 255).toInt();
-
-  final r = component(color.r);
-  final g = component(color.g);
-  final b = component(color.b);
-  final a = color.a;
-  if (a >= 0.999) {
-    return '#${r.toRadixString(16).padLeft(2, '0')}${g.toRadixString(16).padLeft(2, '0')}${b.toRadixString(16).padLeft(2, '0')}';
-  }
-  return 'rgba($r, $g, $b, ${a.toStringAsFixed(3)})';
 }
 
 /// Keys that repeat while held, as in Termux's extra-keys row (arrows and

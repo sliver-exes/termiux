@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-
 import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/passphrase_strength.dart';
 import 'package:termiux/sync/rclone_remote.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 
 class NewPassphrase {
   const NewPassphrase({this.current, required this.next});

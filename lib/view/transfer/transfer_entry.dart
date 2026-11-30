@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_status.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/ssh/remote_ops.dart';
@@ -12,9 +14,6 @@ import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/transfer/relay.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
-import 'package:termiux/core/ui/tx_status.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Opens the server-to-server transfer screen.
 Future<void> openServerToServerTransfer(BuildContext context) => Navigator.of(

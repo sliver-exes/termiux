@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
@@ -12,6 +11,7 @@ import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/session/session_screens.dart';
+import 'package:termiux/view/session/session_top_bar.dart';
 import 'package:termiux/view/sftp/sftp_tabs_screen.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 

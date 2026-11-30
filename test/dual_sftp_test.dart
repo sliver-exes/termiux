@@ -108,7 +108,7 @@ void main() {
     final conn =
         await tester.runAsync(
               () => env.ssh.connect(
-                SshTarget(host: '10.0.0.1'),
+                const SshTarget(host: '10.0.0.1'),
                 const SshCredentials(username: 'root', password: 'secret'),
                 verifyHostKey: (_) => true,
               ),

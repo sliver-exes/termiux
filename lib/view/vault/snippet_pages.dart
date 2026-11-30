@@ -39,7 +39,7 @@ class SnippetsPage extends StatelessWidget {
       ],
       changes: [s.snippets.watch()],
       onAdd: (ctx) => pushPage<void>(ctx, const SnippetEditor()),
-      empty: (ctx) => EmptyState(
+      empty: (ctx) => const EmptyState(
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
         text: 'Save your most used commands as snippets to reuse them in one click.',

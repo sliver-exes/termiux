@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
+import 'package:termiux/app/app_gate.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/theme/platform_dynamic_color.dart';
-import 'package:termiux/app/app_gate.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';

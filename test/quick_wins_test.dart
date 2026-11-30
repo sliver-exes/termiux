@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
@@ -19,6 +18,7 @@ import 'package:termiux/view/settings/backup_sync_page.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
 import 'package:termiux/view/settings/settings_screen.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
+import 'package:termiux/view/terminal/host_picker_sheet.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/snippet_pages.dart';

@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_models.dart';
@@ -353,14 +353,14 @@ void main() {
     test('garbage is rejected', () async {
       final a = await device('a', remote: false);
       await expectLater(
-        a.backup.importBackup(utf8.encode('hello') as dynamic),
+        a.backup.importBackup(Uint8List.fromList(utf8.encode('hello'))),
         throwsA(isA<SyncException>()),
       );
     });
   });
 
   group('merge vs replace', () {
-    Future<(SyncDevice, dynamic)> setup() async {
+    Future<(SyncDevice, Uint8List)> setup() async {
       final a = await device('a', remote: false);
       await a.backup.setBackupPassword('local backup pw');
       await a.host('x', 'x-old');

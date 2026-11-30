@@ -4,12 +4,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/store/record_store.dart';
-import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/data/store/secret_store.dart';
+import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/testing/fakes.dart';
 

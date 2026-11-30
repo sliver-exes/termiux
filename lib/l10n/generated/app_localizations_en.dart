@@ -15,16 +15,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stop => 'Stop';
 
   @override
-  String get terminalScrollbackSubtitle =>
-      'Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.';
-
-  @override
-  String get storageType => 'Storage';
-
-  @override
-  String get online => 'Online';
-
-  @override
   String get accentSetting => 'Accent colour';
 
   @override
@@ -59,15 +49,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terminalFontSystem => 'System monospace';
 
   @override
-  String get socketError =>
-      'Cannot connect to the Proxmox host. Check the address and network.';
-
-  @override
   String get accentDynamic => 'Dynamic (Material You)';
-
-  @override
-  String get timeoutError =>
-      'Request timed out. Check whether the Proxmox API is reachable.';
 
   @override
   String get terminalThemeSetting => 'Terminal theme';
@@ -76,31 +58,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentPurple => 'Purple';
 
   @override
-  String get formatError =>
-      'The response is not valid JSON. Check that the address points to the Proxmox API.';
-
-  @override
   String get appLockImmediately => 'Immediately';
-
-  @override
-  String get noPermission => 'No permission';
-
-  @override
-  String get rebootNode => 'Reboot node';
-
-  @override
-  String get node => 'Node';
-
-  @override
-  String get handshakeError =>
-      'TLS certificate verification failed. Enable the self-signed certificate option and retry.';
 
   @override
   String get reduceTransparencySettingSubtitle =>
       'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.';
-
-  @override
-  String get shutdownNode => 'Shutdown node';
 
   @override
   String get unlock => 'Unlock';
@@ -108,9 +70,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appLockSubtitle =>
       'Ask for the device PIN, pattern, password or biometrics when opening the app. Stays on this device.';
-
-  @override
-  String get reboot => 'Reboot';
 
   @override
   String get accentCyan => 'Cyan';
@@ -139,9 +98,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reduceTransparencySetting => 'Reduce transparency';
 
   @override
-  String get ubuntuPromptSetting => 'Ubuntu-style prompt';
-
-  @override
   String get terminalThemeBlack => 'Terminal (black)';
 
   @override
@@ -160,12 +116,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalThemeDark => 'Dark';
-
-  @override
-  String get shutdown => 'Shutdown';
-
-  @override
-  String get terminalScrollbackSetting => 'Scrollback';
 
   @override
   String get hideInRecents => 'Hide content in recent apps';
@@ -187,14 +137,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get brightBoldSetting => 'Bright bold colours';
-
-  @override
-  String get ubuntuPromptSettingSubtitle =>
-      'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.';
-
-  @override
-  String get brightBoldSettingSubtitle =>
-      'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.';
 
   @override
   String get appTitle => 'Termiux';

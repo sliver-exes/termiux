@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
-import 'package:termiux/l10n/generated/app_localizations.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/l10n/generated/app_localizations.dart';
 
 String appLockTimeoutLabel(AppLocalizations l10n, AppLockTimeout t) =>
     switch (t) {

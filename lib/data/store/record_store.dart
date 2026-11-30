@@ -3,12 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:uuid/uuid.dart';
-
 import 'package:termiux/core/offload.dart';
 import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/secret_store.dart';
+import 'package:uuid/uuid.dart';
 
 /// What changed in the store; [record] is the new state (a tombstone for a
 /// delete). Emitted after the change is durable on disk.

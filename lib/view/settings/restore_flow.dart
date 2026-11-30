@@ -1,14 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-
 import 'package:termiux/core/ui/glass_chrome.dart';
-import 'package:termiux/sync/backup_service.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_codec.dart';
+import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 
 enum RestoreMode { merge, replace }
 

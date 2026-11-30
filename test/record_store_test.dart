@@ -182,7 +182,7 @@ void main() {
     await s.merge([remote(5000, 'a', 'new')]);
     await s.merge([remote(6000, 'a', '', del: true)]);
     await s.merge([
-      SyncRecord(
+      const SyncRecord(
         id: 'brand-new',
         type: RecordType.group,
         updatedAt: 1,

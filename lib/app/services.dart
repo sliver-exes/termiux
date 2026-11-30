@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-
+import 'package:termiux/crypto/rust_vault_crypto.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/data/records/sync_record.dart';
@@ -14,7 +14,6 @@ import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/session/services_reconnect_connector.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/ssh/credential_resolver.dart';
-import 'package:termiux/crypto/rust_vault_crypto.dart';
 import 'package:termiux/ssh/rust_ssh_connector.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/sync/backup_service.dart';

@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_status.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/view/connect/connect_controller.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
-import 'package:termiux/core/ui/tx_status.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Connects to [host] with the bottom-sheet stepper and, on success, opens
 /// the terminal tab.
@@ -243,9 +242,9 @@ class _PromptView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (prompt) {
-    HostKeyPrompt p => _HostKeyView(c: c, p: p),
-    SecretPrompt p => _SecretView(c: c, p: p),
-    KbdIntPrompt p => _KbdView(key: ObjectKey(p), c: c, p: p),
+    final HostKeyPrompt p => _HostKeyView(c: c, p: p),
+    final SecretPrompt p => _SecretView(c: c, p: p),
+    final KbdIntPrompt p => _KbdView(key: ObjectKey(p), c: c, p: p),
   };
 }
 

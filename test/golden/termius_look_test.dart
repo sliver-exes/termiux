@@ -14,18 +14,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/data/models/host.dart';
-import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/data/models/other_models.dart';
-import 'package:termiux/view/home/home_screen.dart';
-import 'package:termiux/view/home/welcome_screen.dart';
+import 'package:termiux/data/repositories/app_settings_repository.dart';
+import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/view/home/home_screen.dart';
+import 'package:termiux/view/home/welcome_screen.dart';
 import 'package:termiux/view/sftp/sftp_tabs_screen.dart';
 import 'package:termiux/view/vault/host_editor.dart';
 

@@ -602,6 +602,16 @@ class _SftpScreenState extends State<SftpScreen> {
             setState(() => _showHidden = !_showHidden);
           case 'refresh':
             unawaited(_load());
+          case 'selectAll':
+            setState(() => _selected.addAll([for (final e in _visible) e.name]));
+          case 'invert':
+            setState(() {
+              final all = {for (final e in _visible) e.name};
+              final next = all.difference(_selected);
+              _selected
+                ..clear()
+                ..addAll(next);
+            });
           default:
             if (v.startsWith('extra:')) {
               widget.extraActions[int.parse(v.substring(6))].onTap();
@@ -610,6 +620,17 @@ class _SftpScreenState extends State<SftpScreen> {
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'mkdir', child: Text('New folder')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          key: Key('sftpSelectAll'),
+          value: 'selectAll',
+          child: Text('Select all'),
+        ),
+        const PopupMenuItem(
+          key: Key('sftpInvertSelection'),
+          value: 'invert',
+          child: Text('Invert selection'),
+        ),
         const PopupMenuDivider(),
         CheckedPopupMenuItem(
           value: 'name',

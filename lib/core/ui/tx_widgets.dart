@@ -34,6 +34,7 @@ class TxTile extends StatelessWidget {
     required this.leading,
     required this.title,
     this.subtitle,
+    this.subtitleIcon,
     this.trailing,
     this.selected = false,
     this.selecting = false,
@@ -44,6 +45,9 @@ class TxTile extends StatelessWidget {
   final Widget leading;
   final String title;
   final String? subtitle;
+
+  /// Small (14 dp) icon in front of the subtitle metadata.
+  final IconData? subtitleIcon;
   final Widget? trailing;
   final bool selected;
 
@@ -74,7 +78,7 @@ class TxTile extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10.1),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           child: Row(
             children: [
               AnimatedSwitcher(
@@ -97,13 +101,23 @@ class TxTile extends StatelessWidget {
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 5.2),
-                      Text(
-                        subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyMedium?.copyWith(color: tx.muted),
+                      Row(
+                        children: [
+                          if (subtitleIcon != null) ...[
+                            TxLeading(subtitleIcon!, size: 14),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(color: tx.muted),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],
@@ -466,16 +480,16 @@ class TxBackLabel extends StatelessWidget {
             key: const Key('backLabel'),
             borderRadius: BorderRadius.circular(24),
             onTap: () => Navigator.maybePop(context),
-            child: SizedBox(
-              width: 84.6,
-              height: 48,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 84.6, minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.only(left: 12.2),
+                padding: const EdgeInsets.only(left: 12.2, right: 8),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.arrow_back_rounded, size: 24),
                     const SizedBox(width: 4.9),
-                    Expanded(
+                    Flexible(
                       child: Text(
                         label,
                         maxLines: 1,
@@ -746,9 +760,14 @@ class TxCard extends StatelessWidget {
     this.tint,
     this.outlined = false,
     this.alignment,
+    this.clip = Clip.none,
   });
 
   final Widget child;
+
+  /// Clip the content to the rounded corners. Needed for rows that fill the
+  /// card edge to edge; off by default so field labels at the corner survive.
+  final Clip clip;
   final TxFill fill;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
@@ -787,9 +806,61 @@ class TxCard extends StatelessWidget {
               )
             : null,
       ),
-      child: child,
+      // Ink from ListTile/InkWell children paints on this, inside the card.
+      child: Material(
+        type: MaterialType.transparency,
+        clipBehavior: clip,
+        borderRadius: BorderRadius.circular(radius),
+        child: child,
+      ),
     );
   }
+}
+
+/// Leading icon of a list row: 20 dp, muted. Menus use [TxLeading.menuSize].
+class TxLeading extends StatelessWidget {
+  const TxLeading(this.icon, {super.key, this.size = listSize, this.color});
+
+  static const listSize = 20.0;
+  static const menuSize = 18.0;
+
+  final IconData icon;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(icon, size: size, color: color ?? context.tx.muted);
+}
+
+/// Segment label that shrinks instead of wrapping at large text scales.
+class TxSegmentLabel extends StatelessWidget {
+  const TxSegmentLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false),
+  );
+}
+
+/// Label of a popup-menu entry: 18 dp icon, 12 dp gap, text.
+class TxMenuRow extends StatelessWidget {
+  const TxMenuRow(this.icon, this.label, {super.key});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      TxLeading(icon, size: TxLeading.menuSize),
+      const SizedBox(width: 12),
+      Flexible(child: Text(label)),
+    ],
+  );
 }
 
 /// A notice (info, warning, error) on a tinted [TxCard].
@@ -840,6 +911,7 @@ class TxListGroup extends StatelessWidget {
       children: [
         if (title != null) TxSectionHeader(title!),
         TxCard(
+          clip: Clip.antiAlias,
           margin: const EdgeInsets.only(bottom: Tx.s12),
           child: Column(
             children: [

@@ -373,7 +373,7 @@ class _SftpScreenState extends State<SftpScreen> {
       builder: (ctx) {
         Widget tile(IconData icon, String label, VoidCallback f) => ListTile(
           key: Key('action_$label'),
-          leading: Icon(icon),
+          leading: TxLeading(icon),
           title: Text(label),
           onTap: () {
             Navigator.pop(ctx);
@@ -386,6 +386,11 @@ class _SftpScreenState extends State<SftpScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
+                  leading: TxLeading(
+                    e.isDirectory
+                        ? Icons.folder_rounded
+                        : Icons.insert_drive_file_rounded,
+                  ),
                   title: Text(
                     e.name,
                     style: Theme.of(ctx).textTheme.titleMedium,
@@ -618,17 +623,17 @@ class _SftpScreenState extends State<SftpScreen> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'mkdir', child: Text('New folder')),
+        const PopupMenuItem(value: 'mkdir', child: TxMenuRow(Icons.create_new_folder_rounded, 'New folder')),
         const PopupMenuDivider(),
         const PopupMenuItem(
           key: Key('sftpSelectAll'),
           value: 'selectAll',
-          child: Text('Select all'),
+          child: TxMenuRow(Icons.select_all_rounded, 'Select all'),
         ),
         const PopupMenuItem(
           key: Key('sftpInvertSelection'),
           value: 'invert',
-          child: Text('Invert selection'),
+          child: TxMenuRow(Icons.flip_rounded, 'Invert selection'),
         ),
         const PopupMenuDivider(),
         CheckedPopupMenuItem(
@@ -652,7 +657,7 @@ class _SftpScreenState extends State<SftpScreen> {
           checked: _showHidden,
           child: const Text('Show hidden files'),
         ),
-        const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+        const PopupMenuItem(value: 'refresh', child: TxMenuRow(Icons.refresh_rounded, 'Refresh')),
         if (widget.extraActions.isNotEmpty) const PopupMenuDivider(),
         for (var i = 0; i < widget.extraActions.length; i++)
           PopupMenuItem(
@@ -692,7 +697,7 @@ class _SftpScreenState extends State<SftpScreen> {
           ? () => _toggleSelect(e)
           : () => _actions(e),
       child: SizedBox(
-        height: 54.9,
+        height: 52,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(7.5, 0, 9.9, 0),
           child: Row(
@@ -732,13 +737,24 @@ class _SftpScreenState extends State<SftpScreen> {
                             ),
                           ),
                         ),
-                        if (!e.isDirectory) Text(_size(e.size), style: mono),
+                        if (!e.isDirectory) ...[
+                          const SizedBox(width: 8),
+                          Text(_size(e.size), style: mono),
+                        ],
                       ],
                     ),
                     if (perm.isNotEmpty || date.isNotEmpty)
                       Row(
                         children: [
+                          if (perm.isNotEmpty) ...[
+                            TxLeading(Icons.lock_rounded, size: 12, color: tx.muted),
+                            const SizedBox(width: 3),
+                          ],
                           Expanded(child: Text(perm, style: mono)),
+                          if (date.isNotEmpty) ...[
+                            TxLeading(Icons.schedule_rounded, size: 12, color: tx.muted),
+                            const SizedBox(width: 3),
+                          ],
                           Text(date, style: mono),
                         ],
                       ),
@@ -993,7 +1009,7 @@ class _QueuePanel extends StatelessWidget {
             ListTile(
               key: const Key('queueHeader'),
               dense: true,
-              leading: const Icon(Icons.swap_vert_rounded),
+              leading: const TxLeading(Icons.swap_vert_rounded),
               title: Text(
                 active > 0
                     ? '$active transfer${active == 1 ? '' : 's'} running'
@@ -1014,7 +1030,7 @@ class _QueuePanel extends StatelessWidget {
                         builder: (_, _) => ListTile(
                           key: Key('job_${j.name}'),
                           dense: true,
-                          leading: Icon(
+                          leading: TxLeading(
                             j.upload ? Icons.upload_rounded : Icons.download_rounded,
                           ),
                           title: Text(j.name),

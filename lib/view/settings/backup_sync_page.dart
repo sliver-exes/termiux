@@ -16,7 +16,7 @@ class BackupSyncPage extends StatelessWidget {
         child: PageFrame(
           maxWidth: 640,
           child: ListView(
-            padding: const EdgeInsets.only(top: 8, bottom: 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: const [SyncSettingsSection(), BackupSettingsSection()],
           ),
         ),

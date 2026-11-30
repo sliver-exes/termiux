@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Native side: launcher activity-alias switch (MainActivity.kt).
 const appIconChannel = MethodChannel('termiux/app_icon');
@@ -52,7 +54,8 @@ class _AppIconPickerState extends State<AppIconPicker> {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const SizedBox.shrink();
     }
-    return GlassCard(
+    return TxCard(
+      margin: const EdgeInsets.only(bottom: Tx.s12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
@@ -60,7 +63,7 @@ class _AppIconPickerState extends State<AppIconPicker> {
           children: [
             Row(
               children: [
-                const Icon(Icons.apps_rounded),
+                const TxLeading(Icons.apps_rounded),
                 const SizedBox(width: 16),
                 Text(
                   'App icon',

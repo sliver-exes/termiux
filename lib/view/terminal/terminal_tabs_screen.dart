@@ -195,7 +195,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 for (final sn in snippets)
                   ListTile(
                     key: Key('snippet_${sn.label}'),
-                    leading: const Icon(Icons.code_rounded),
+                    leading: const TxLeading(Icons.code_rounded),
                     title: Text(sn.label),
                     subtitle: Text(
                       sn.command,
@@ -219,7 +219,13 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
       builder: (context, _) {
         final current = _current;
         if (current == null) {
-          return const Scaffold(body: Center(child: Text('No open terminals')));
+          return const Scaffold(
+            body: EmptyState(
+              icon: Icons.terminal_rounded,
+              title: 'No open terminals',
+              text: 'Open a host from the Vault to start one.',
+            ),
+          );
         }
         final theme = Theme.of(context);
         return Scaffold(
@@ -243,14 +249,14 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 itemBuilder: (_) => const [
                   PopupMenuItem(
                     value: 'password',
-                    child: Text('Paste saved password'),
+                    child: TxMenuRow(Icons.key_rounded, 'Paste saved password'),
                   ),
-                  PopupMenuItem(value: 'snippets', child: Text('Snippets')),
+                  PopupMenuItem(value: 'snippets', child: TxMenuRow(Icons.code_rounded, 'Snippets')),
                   PopupMenuItem(
                     value: 'sftp',
-                    child: Text('SFTP for this host'),
+                    child: TxMenuRow(Icons.folder_rounded, 'SFTP for this host'),
                   ),
-                  PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
+                  PopupMenuItem(value: 'disconnect', child: TxMenuRow(Icons.link_off_rounded, 'Disconnect')),
                 ],
               ),
             ],
@@ -539,7 +545,7 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
 
   Widget _tile(Host h) => ListTile(
     key: Key('tabHost_${h.id}'),
-    leading: const Icon(Icons.dns_rounded),
+    leading: const TxLeading(Icons.dns_rounded),
     title: Text(h.label),
     subtitle: Text(
       '${h.username.isEmpty ? '' : '${h.username}@'}'

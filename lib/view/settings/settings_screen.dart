@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:termiux/app/licenses.dart';
 import 'package:termiux/core/diagnostics.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 import 'package:termiux/view/settings/backup_sync_page.dart';
 import 'package:termiux/view/settings/security_settings_section.dart';
@@ -32,52 +33,58 @@ class SettingsScreen extends StatelessWidget {
         child: PageFrame(
           maxWidth: 640,
           child: ListView(
-            padding: const EdgeInsets.only(top: 30.5, bottom: 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: [
-              const SettingsHeader('Account'),
-              SettingsRow(
-                key: const Key('backupSyncRow'),
-                title: 'Backup & sync',
-                minHeight: 56,
-                chevron: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const BackupSyncPage(),
+              TxListGroup(
+                title: 'Account',
+                children: [
+                  SettingsRow(
+                    key: const Key('backupSyncRow'),
+                    icon: Icons.cloud_sync_rounded,
+                    title: 'Backup & sync',
+                    chevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BackupSyncPage(),
+                      ),
+                    ),
                   ),
-                ),
+                  SettingsRow(
+                    key: const Key('appearanceRow'),
+                    icon: Icons.palette_rounded,
+                    title: 'Appearance',
+                    chevron: true,
+                    onTap: () => _open(
+                      context,
+                      'Appearance',
+                      const AppearanceSettingsSection(),
+                    ),
+                  ),
+                  SettingsRow(
+                    key: const Key('securityRow'),
+                    icon: Icons.lock_rounded,
+                    title: 'Security',
+                    summary:
+                        'App lock, how long it waits before asking again, and '
+                        'hiding the app in the recent apps list.',
+                    chevron: true,
+                    onTap: () => _open(
+                      context,
+                      'Security',
+                      const SecuritySettingsSection(),
+                    ),
+                  ),
+                ],
               ),
-              SettingsRow(
-                key: const Key('appearanceRow'),
-                title: 'Appearance',
-                chevron: true,
-                onTap: () => _open(
-                  context,
-                  'Appearance',
-                  const AppearanceSettingsSection(),
-                ),
-              ),
-              SettingsRow(
-                key: const Key('securityRow'),
-                title: 'Security',
-                summary:
-                    'App lock, how long it waits before asking again, and '
-                    'hiding the app in the recent apps list.',
-                minHeight: 83.4,
-                chevron: true,
-                onTap: () => _open(
-                  context,
-                  'Security',
-                  const SecuritySettingsSection(),
-                ),
-              ),
-              const SettingsSectionBreak(),
-              const SettingsHeader('Terminal'),
               const TerminalSettingsRows(),
-              const SettingsSectionBreak(),
-              const SettingsHeader('General'),
-              const _ConfirmDeleteRow(),
-              const _AboutRow(),
-              const _DiagnosticsRow(),
+              TxListGroup(
+                title: 'General',
+                children: [
+                  const _ConfirmDeleteRow(),
+                  const _AboutRow(),
+                  const _DiagnosticsRow(),
+                ],
+              ),
             ],
           ),
         ),
@@ -93,6 +100,7 @@ class _AboutRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsRow(
       key: const Key('aboutLicences'),
+      icon: Icons.info_rounded,
       title: 'About & licences',
       summary: '$kAppName $kAppVersion',
       onTap: () => showLicensePage(
@@ -112,6 +120,7 @@ class _DiagnosticsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsRow(
       key: const Key('copyDiagnostics'),
+      icon: Icons.content_copy_rounded,
       title: 'Copy diagnostics',
       summary: 'App version and platform, no hosts or secrets.',
       onTap: () async {
@@ -136,6 +145,7 @@ class _ConfirmDeleteRow extends StatelessWidget {
       listenable: AppPreferences.instance,
       builder: (context, _) => SettingsSwitchRow(
         key: const Key('confirmDeleteSwitch'),
+        icon: Icons.delete_sweep_rounded,
         title: 'Confirm before deleting',
         summary: 'Hosts and snippets. Keys always ask.',
         value: AppPreferences.instance.confirmDelete,

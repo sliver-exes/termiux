@@ -413,12 +413,12 @@ class _HostEditorState extends State<HostEditor> {
                     segments: const [
                       ButtonSegment(
                         value: AuthKind.password,
-                        label: Text('Password'),
+                        label: TxSegmentLabel('Password'),
                       ),
-                      ButtonSegment(value: AuthKind.key, label: Text('Key')),
+                      ButtonSegment(value: AuthKind.key, label: TxSegmentLabel('Key')),
                       ButtonSegment(
                         value: AuthKind.identity,
-                        label: Text('Identity'),
+                        label: TxSegmentLabel('Identity'),
                       ),
                     ],
                     selected: {_authKind},
@@ -492,7 +492,7 @@ class _HostEditorState extends State<HostEditor> {
                     ListTile(
                       key: Key('rule_$i'),
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.arrow_forward_rounded),
+                      leading: const TxLeading(Icons.arrow_forward_rounded),
                       title: Text(
                         _rules[i].label.isEmpty
                             ? describeForward(_rules[i])

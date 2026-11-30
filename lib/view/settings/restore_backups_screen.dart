@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/glass_card.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/view/records/record_display.dart';
@@ -41,8 +40,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: const GlassAppBar(title: Text('Restore from backup')),
+      appBar: AppBar(title: const Text('Restore from backup')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -56,9 +54,11 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                 }
                 final list = snap.data!;
                 if (list.isEmpty) {
-                  return const Center(
+                  return const EmptyState(
                     key: Key('noBackups'),
-                    child: Text('No backups found'),
+                    icon: Icons.cloud_off_rounded,
+                    title: 'No backups found',
+                    text: 'Backups you create will show up here.',
                   );
                 }
                 return RefreshIndicator(
@@ -70,10 +70,10 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                       for (final b in list)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: GlassCard(
+                          child: TxCard(
                             child: ListTile(
                               key: Key('backup_${b.source.name}_${b.name}'),
-                              leading: Icon(
+                              leading: TxLeading(
                                 b.source == BackupSource.cloud
                                     ? Icons.cloud_rounded
                                     : Icons.folder_rounded,

@@ -99,7 +99,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
                   for (final s in others)
                     ListTile(
                       key: Key('sendTo_${s.id}'),
-                      leading: const Icon(Icons.dns_rounded),
+                      leading: const TxLeading(Icons.dns_rounded),
                       title: Text('${s.title}:${s.sftpPath}'),
                       onTap: () => Navigator.pop(ctx, s),
                     ),
@@ -125,7 +125,13 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
         final sessions = _manager.sftps;
         final current = _current;
         if (current == null) {
-          return const Scaffold(body: Center(child: Text('No open SFTP tabs')));
+          return const Scaffold(
+            body: EmptyState(
+              icon: Icons.folder_rounded,
+              title: 'No open SFTP tabs',
+              text: 'Open a host from the Vault to browse its files.',
+            ),
+          );
         }
         final theme = Theme.of(context);
         return Scaffold(

@@ -26,6 +26,7 @@ class SnippetsPage extends StatelessWidget {
             id: sn.id,
             title: sn.label,
             subtitle: sn.command.split('\n').first,
+            subtitleIcon: Icons.code_rounded,
             searchText: '${sn.command} ${sn.tags.join(' ')}',
             leading: const TxIconTile(icon: Icons.data_object_rounded),
             updatedAt: s.store.get(sn.id)?.updatedAt ?? 0,
@@ -42,7 +43,6 @@ class SnippetsPage extends StatelessWidget {
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
         text: 'Save your most used commands as snippets to reuse them in one click.',
-        lift: -8.25,
         bodyGap: 7.9,
       ),
     );

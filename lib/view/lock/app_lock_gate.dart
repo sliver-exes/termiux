@@ -4,7 +4,8 @@ import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
 import 'package:termiux/core/ui/glass_background.dart';
-import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 
 /// Covers the app with a lock screen on cold start and when it returns from
 /// the background after the chosen timeout. The app below stays mounted, so
@@ -154,7 +155,8 @@ class _LockScreen extends StatelessWidget {
         type: MaterialType.transparency,
         child: Center(
           child: ready
-              ? GlassCard(
+              ? TxCard(
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
                   padding: const EdgeInsets.all(32),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -169,13 +171,13 @@ class _LockScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           l10n.appLockFailed,
-                          style: TextStyle(color: scheme.error),
+                          style: TextStyle(color: context.tx.danger),
                         ),
                       ],
                       const SizedBox(height: 24),
                       FilledButton.icon(
                         onPressed: onUnlock,
-                        icon: const Icon(Icons.lock_open_rounded),
+                        icon: const Icon(Icons.lock_open_rounded, size: 20),
                         label: Text(l10n.unlock),
                       ),
                     ],

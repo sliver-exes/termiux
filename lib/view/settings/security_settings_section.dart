@@ -4,7 +4,7 @@ import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
-import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
 
 String appLockTimeoutLabel(AppLocalizations l10n, AppLockTimeout t) =>
@@ -69,41 +69,32 @@ class SecuritySettingsSection extends StatelessWidget {
     final l10n = context.l10n;
     return ListenableBuilder(
       listenable: c,
-      builder: (context, _) => Column(
+      builder: (context, _) => TxListGroup(
         children: [
-          GlassCard(
-            child: SwitchListTile(
-              key: const Key('appLockSwitch'),
-              secondary: const Icon(Icons.lock_rounded),
-              title: Text(l10n.appLock),
-              subtitle: Text(l10n.appLockSubtitle),
-              value: c.enabled,
-              onChanged: (v) => _setLock(context, c, v),
-            ),
+          SwitchListTile(
+            key: const Key('appLockSwitch'),
+            secondary: const TxLeading(Icons.lock_rounded),
+            title: Text(l10n.appLock),
+            subtitle: Text(l10n.appLockSubtitle),
+            value: c.enabled,
+            onChanged: (v) => _setLock(context, c, v),
           ),
-          if (c.enabled) ...[
-            const SizedBox(height: 8),
-            GlassCard(
-              child: ListTile(
-                key: const Key('appLockTimeoutTile'),
-                leading: const Icon(Icons.timer_outlined),
-                title: Text(l10n.appLockTimeout),
-                subtitle: Text(appLockTimeoutLabel(l10n, c.timeout)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _pickTimeout(context, c),
-              ),
+          if (c.enabled)
+            ListTile(
+              key: const Key('appLockTimeoutTile'),
+              leading: const TxLeading(Icons.timer_rounded),
+              title: Text(l10n.appLockTimeout),
+              subtitle: Text(appLockTimeoutLabel(l10n, c.timeout)),
+              trailing: const TxLeading(Icons.chevron_right_rounded, size: 24),
+              onTap: () => _pickTimeout(context, c),
             ),
-          ],
-          const SizedBox(height: 8),
-          GlassCard(
-            child: SwitchListTile(
-              key: const Key('hideInRecentsSwitch'),
-              secondary: const Icon(Icons.visibility_off_rounded),
-              title: Text(l10n.hideInRecents),
-              subtitle: Text(l10n.hideInRecentsSubtitle),
-              value: c.hideInRecents,
-              onChanged: c.setHideInRecents,
-            ),
+          SwitchListTile(
+            key: const Key('hideInRecentsSwitch'),
+            secondary: const TxLeading(Icons.visibility_off_rounded),
+            title: Text(l10n.hideInRecents),
+            subtitle: Text(l10n.hideInRecentsSubtitle),
+            value: c.hideInRecents,
+            onChanged: c.setHideInRecents,
           ),
         ],
       ),

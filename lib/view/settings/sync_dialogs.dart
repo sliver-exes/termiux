@@ -345,7 +345,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                 children: [
                   if (_parts.isNotEmpty)
                     ListTile(
-                      leading: const Icon(Icons.arrow_upward_rounded),
+                      leading: const TxLeading(Icons.arrow_upward_rounded),
                       title: const Text('..'),
                       onTap: () {
                         _parts = _parts.sublist(0, _parts.length - 1);
@@ -354,7 +354,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                     ),
                   for (final d in _dirs!)
                     ListTile(
-                      leading: const Icon(Icons.folder_rounded),
+                      leading: const TxLeading(Icons.folder_rounded),
                       title: Text(d),
                       onTap: () {
                         _parts = [..._parts, d];
@@ -362,7 +362,10 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                       },
                     ),
                   if (_dirs!.isEmpty)
-                    const ListTile(title: Text('No sub-folders')),
+                    const ListTile(
+                      leading: TxLeading(Icons.folder_open_rounded),
+                      title: Text('No sub-folders'),
+                    ),
                 ],
               ),
       ),

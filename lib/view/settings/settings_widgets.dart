@@ -4,55 +4,22 @@ import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
-/// Section title of the settings list ("Account", "Terminal").
-class SettingsHeader extends StatelessWidget {
-  const SettingsHeader(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 7.9),
-    child: SizedBox(
-      height: 22.9,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          text,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Full-width hairline between two settings sections, with the section gap.
-class SettingsSectionBreak extends StatelessWidget {
-  const SettingsSectionBreak({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(bottom: 23),
-    child: Divider(height: 1, thickness: 1, color: Tx.lightGrey4),
-  );
-}
-
-/// One flat settings row: title (16 sp), optional summary (14 sp) and a
-/// trailing widget (chevron or switch). A one-line row is 50.3 dp high and a
-/// title plus summary row 65.9 dp, as in Termius.
+/// One settings row: 20 dp leading icon, title (16 sp), optional summary
+/// (14 sp) and a trailing widget (chevron or switch). A one-line row is 48 dp
+/// high. Rows sit inside a [TxListGroup].
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
     required this.title,
+    this.icon,
     this.summary,
     this.trailing,
     this.onTap,
-    this.minHeight = 0,
+    this.minHeight = 48,
     this.chevron = false,
   });
 
+  final IconData? icon;
   final String title;
   final String? summary;
   final Widget? trailing;
@@ -69,9 +36,13 @@ class SettingsRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
+              if (icon != null) ...[
+                TxLeading(icon!),
+                const SizedBox(width: 16),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,11 +92,13 @@ class SettingsSwitchRow extends StatelessWidget {
   const SettingsSwitchRow({
     super.key,
     required this.title,
+    this.icon,
     this.summary,
     required this.value,
     required this.onChanged,
   });
 
+  final IconData? icon;
   final String title;
   final String? summary;
   final bool value;
@@ -134,6 +107,7 @@ class SettingsSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsRow(
     title: title,
+    icon: icon,
     summary: summary,
     onTap: onChanged == null ? null : () => onChanged!(!value),
     trailing: SizedBox(
@@ -159,14 +133,14 @@ class SettingsSubPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       automaticallyImplyLeading: false,
-      leadingWidth: 88.8,
+      leadingWidth: 136,
       leading: const TxBackLabel('Settings'),
       title: Text(title),
     ),
     body: PageFrame(
       maxWidth: 640,
       child: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [child],
       ),
     ),

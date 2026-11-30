@@ -8,7 +8,7 @@ import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/terminal_visuals.dart';
-import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
 
@@ -175,57 +175,45 @@ class _FontColoursSectionState extends State<FontColoursSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return TxListGroup(
       children: [
-        GlassCard(
-          child: ListTile(
-            key: const Key('terminalThemeTile'),
-            leading: const Icon(Icons.terminal_rounded),
-            title: Text(l10n.terminalThemeSetting),
-            subtitle: Text(terminalThemeLabel(l10n, _choice)),
-            trailing: TerminalThemePreview(choice: _choice),
-            onTap: _pick,
-          ),
+        ListTile(
+          key: const Key('terminalThemeTile'),
+          leading: const TxLeading(Icons.terminal_rounded),
+          title: Text(l10n.terminalThemeSetting),
+          subtitle: Text(terminalThemeLabel(l10n, _choice)),
+          trailing: TerminalThemePreview(choice: _choice),
+          onTap: _pick,
         ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: ListTile(
-            key: const Key('terminalFontTile'),
-            leading: const Icon(Icons.font_download_outlined),
-            title: Text(l10n.terminalFontSetting),
-            subtitle: Text(_fontLabel(_font)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _pickFont,
-          ),
+        ListTile(
+          key: const Key('terminalFontTile'),
+          leading: const TxLeading(Icons.font_download_rounded),
+          title: Text(l10n.terminalFontSetting),
+          subtitle: Text(_fontLabel(_font)),
+          trailing: const TxLeading(Icons.chevron_right_rounded, size: 24),
+          onTap: _pickFont,
         ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: ListTile(
-            leading: const Icon(Icons.format_size_rounded),
-            title: Text(l10n.terminalFontSizeSetting),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.terminalFontSizeSubtitle),
-                Slider(
-                  key: const Key('terminalFontSizeSlider'),
-                  min: terminalFontSizeMin,
-                  max: terminalFontSizeMax,
-                  divisions: (terminalFontSizeMax - terminalFontSizeMin)
-                      .round(),
-                  value: _fontSize,
-                  label: l10n.terminalFontSizeValue(
-                    _fontSize.round().toString(),
-                  ),
-                  onChanged: (v) => setState(() => _fontSize = v),
-                  onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
-                ),
-              ],
-            ),
-            trailing: Text(
-              l10n.terminalFontSizeValue(_fontSize.round().toString()),
-            ),
+        ListTile(
+          leading: const TxLeading(Icons.format_size_rounded),
+          title: Text(l10n.terminalFontSizeSetting),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.terminalFontSizeSubtitle),
+              Slider(
+                key: const Key('terminalFontSizeSlider'),
+                min: terminalFontSizeMin,
+                max: terminalFontSizeMax,
+                divisions: (terminalFontSizeMax - terminalFontSizeMin).round(),
+                value: _fontSize,
+                label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
+                onChanged: (v) => setState(() => _fontSize = v),
+                onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
+              ),
+            ],
+          ),
+          trailing: Text(
+            l10n.terminalFontSizeValue(_fontSize.round().toString()),
           ),
         ),
       ],
@@ -359,10 +347,12 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
       listenable: AppPreferences.instance,
       builder: (context, _) {
         final prefs = AppPreferences.instance;
-        return Column(
+        return TxListGroup(
+          title: 'Terminal',
           children: [
             SettingsRow(
               key: const Key('fontColoursRow'),
+              icon: Icons.text_fields_rounded,
               title: 'Font & colours',
               summary:
                   '${terminalThemeLabel(l10n, _choice)}/${_fontSize.round()}/'
@@ -372,6 +362,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
             ),
             SettingsSwitchRow(
               key: const Key('keepScreenOnSwitch'),
+              icon: Icons.light_mode_rounded,
               title: 'Keep screen on',
               summary: 'While a terminal is open',
               value: prefs.keepScreenOn,
@@ -379,12 +370,14 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
             ),
             SettingsRow(
               key: const Key('terminalOrientationTile'),
+              icon: Icons.screen_rotation_rounded,
               title: 'Orientation',
               summary: _orientations[prefs.orientation] ?? 'Auto',
               onTap: () => _pickOrientation(prefs),
             ),
             SettingsSwitchRow(
               key: const Key('brightBoldSwitch'),
+              icon: Icons.format_bold_rounded,
               title: l10n.brightBoldSetting,
               value: _brightBold,
               onChanged: (v) {
@@ -394,6 +387,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
             ),
             SettingsRow(
               key: const Key('terminalScrollbackTile'),
+              icon: Icons.history_rounded,
               title: 'Terminal back buffer size',
               summary: '$_scrollback lines',
               onTap: _pickScrollback,

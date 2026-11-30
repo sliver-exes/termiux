@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -13,6 +14,7 @@ class ListEntry {
     required this.title,
     required this.leading,
     this.subtitle,
+    this.subtitleIcon,
     this.section,
     this.searchText = '',
     this.tags = const [],
@@ -29,6 +31,7 @@ class ListEntry {
   final String id;
   final String title;
   final String? subtitle;
+  final IconData? subtitleIcon;
   final Widget leading;
 
   /// Rows are grouped under a header per distinct section, in first-seen order.
@@ -296,7 +299,10 @@ class _EntryListPageState extends State<EntryListPage> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: -1, child: Text('Select all')),
+              const PopupMenuItem(
+                value: -1,
+                child: TxMenuRow(Icons.select_all_rounded, 'Select all'),
+              ),
               for (var i = 0; i < more.length; i++)
                 PopupMenuItem(value: i, child: Text(more[i].label)),
             ],
@@ -345,7 +351,7 @@ class _EntryListPageState extends State<EntryListPage> {
     final tx = context.tx;
     return AppBar(
       automaticallyImplyLeading: false,
-      leadingWidth: widget.showBack ? 88.8 : null,
+      leadingWidth: widget.showBack ? 120 : null,
       leading: widget.showBack ? const TxBackLabel('Vault') : null,
       title: Text(widget.title),
       actions: [
@@ -483,9 +489,13 @@ class _EntryListPageState extends State<EntryListPage> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 460,
-                mainAxisExtent: Tx.rowHeight,
+                // Grows with the text scale so two-line rows never clip.
+                mainAxisExtent: math.max(
+                  Tx.rowHeight,
+                  16 + MediaQuery.textScalerOf(context).scale(19.4 + 17) + 5.2,
+                ),
                 mainAxisSpacing: 9.9,
                 crossAxisSpacing: 9.9,
               ),
@@ -507,6 +517,7 @@ class _EntryListPageState extends State<EntryListPage> {
       leading: e.leading,
       title: e.title,
       subtitle: e.subtitle,
+      subtitleIcon: e.subtitleIcon,
       trailing: e.trailing,
       selected: _selected.contains(e.id),
       selecting: _selecting,

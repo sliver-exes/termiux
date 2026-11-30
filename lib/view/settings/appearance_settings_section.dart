@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/core/ui/glass_card.dart';
-import 'package:termiux/core/ui/glass_tokens.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/settings/app_icon_picker.dart';
 
@@ -31,7 +33,8 @@ class AppearanceSettingsSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GlassCard(
+            TxCard(
+              margin: const EdgeInsets.only(bottom: Tx.s12),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
@@ -39,7 +42,7 @@ class AppearanceSettingsSection extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.palette_outlined),
+                        const TxLeading(Icons.palette_rounded),
                         const SizedBox(width: 16),
                         Text(
                           l10n.accentSetting,
@@ -74,41 +77,38 @@ class AppearanceSettingsSection extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
             const AppIconPicker(),
-            const SizedBox(height: 8),
-            GlassCard(
-              child: SwitchListTile(
-                key: const Key('reduceTransparencySwitch'),
-                secondary: const Icon(Icons.blur_off_rounded),
-                title: Text(l10n.reduceTransparencySetting),
-                subtitle: Text(l10n.reduceTransparencySettingSubtitle),
-                value: prefs.reduceTransparency,
-                onChanged: prefs.setReduceTransparency,
-              ),
-            ),
-            const SizedBox(height: 8),
-            GlassCard(
-              child: ListTile(
-                leading: const Icon(Icons.zoom_in_rounded),
-                title: Text(l10n.displaySizeSetting),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.displaySizeSubtitle),
-                    Slider(
-                      key: const Key('displaySizeSlider'),
-                      min: displayScaleMin,
-                      max: displayScaleMax,
-                      divisions: 9,
-                      value: prefs.displayScale,
-                      label: l10n.displaySizeValue('$percent'),
-                      onChanged: prefs.setDisplayScale,
-                    ),
-                  ],
+            TxListGroup(
+              children: [
+                SwitchListTile(
+                  key: const Key('reduceTransparencySwitch'),
+                  secondary: const TxLeading(Icons.blur_off_rounded),
+                  title: Text(l10n.reduceTransparencySetting),
+                  subtitle: Text(l10n.reduceTransparencySettingSubtitle),
+                  value: prefs.reduceTransparency,
+                  onChanged: prefs.setReduceTransparency,
                 ),
-                trailing: Text(l10n.displaySizeValue('$percent')),
-              ),
+                ListTile(
+                  leading: const TxLeading(Icons.zoom_in_rounded),
+                  title: Text(l10n.displaySizeSetting),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.displaySizeSubtitle),
+                      Slider(
+                        key: const Key('displaySizeSlider'),
+                        min: displayScaleMin,
+                        max: displayScaleMax,
+                        divisions: 9,
+                        value: prefs.displayScale,
+                        label: l10n.displaySizeValue('$percent'),
+                        onChanged: prefs.setDisplayScale,
+                      ),
+                    ],
+                  ),
+                  trailing: Text(l10n.displaySizeValue('$percent')),
+                ),
+              ],
             ),
           ],
         );

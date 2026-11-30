@@ -84,7 +84,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
             for (final h in _hosts)
               ListTile(
                 key: Key('host-${h.label}'),
-                leading: const Icon(Icons.dns_outlined),
+                leading: const TxLeading(Icons.dns_outlined),
                 title: Text(h.label.isEmpty ? h.address : h.label),
                 subtitle: Text(h.address),
                 onTap: () => Navigator.of(ctx).pop(h),
@@ -385,8 +385,8 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
                 child: SegmentedButton<int>(
                   key: const Key('paneToggle'),
                   segments: [
-                    ButtonSegment(value: 0, label: Text(_title(0))),
-                    ButtonSegment(value: 1, label: Text(_title(1))),
+                    ButtonSegment(value: 0, label: TxSegmentLabel(_title(0))),
+                    ButtonSegment(value: 1, label: TxSegmentLabel(_title(1))),
                   ],
                   selected: {_active},
                   onSelectionChanged: (s) => setState(() => _active = s.first),
@@ -474,11 +474,27 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
 
   Widget _list(int i, _Pane pane) {
     if (pane.client == null) {
-      return const Center(child: Text('Pick a host for this pane'));
+      return const EmptyState(
+        icon: Icons.dns_rounded,
+        title: 'Pick a host for this pane',
+        text: 'Use the Host button above to choose a server.',
+      );
     }
     if (pane.loading) return const Center(child: CircularProgressIndicator());
-    if (pane.error != null) return Center(child: Text(pane.error!));
-    if (pane.entries.isEmpty) return const Center(child: Text('Empty folder'));
+    if (pane.error != null) {
+      return EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Could not open this folder',
+        text: pane.error!,
+      );
+    }
+    if (pane.entries.isEmpty) {
+      return const EmptyState(
+      icon: Icons.folder_open_rounded,
+      title: 'Empty folder',
+      text: 'There are no files here.',
+    );
+    }
     return ListView.builder(
       itemCount: pane.entries.length,
       itemBuilder: (_, n) {
@@ -487,7 +503,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         return ListTile(
           key: Key('entry$i-${e.name}'),
           selected: sel,
-          leading: Icon(
+          leading: TxLeading(
             e.isDirectory ? Icons.folder_outlined : Icons.insert_drive_file_rounded,
           ),
           title: Text(e.name),

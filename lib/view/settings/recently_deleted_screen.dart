@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/glass_card.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/sync/sync_models.dart';
@@ -57,19 +56,18 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     final items = _store.trash();
     final retention = tombstoneRetention.inDays;
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: const GlassAppBar(title: Text('Recently deleted')),
+      appBar: AppBar(title: const Text('Recently deleted')),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: items.isEmpty
-                ? Center(
+                ? EmptyState(
                     key: const Key('trashEmpty'),
-                    child: Text(
-                      'Nothing here. Deleted items stay $retention days.',
-                    ),
+                    icon: Icons.delete_outline_rounded,
+                    title: 'Nothing here',
+                    text: 'Deleted items stay $retention days.',
                   )
                 : ListView(
                     padding: const EdgeInsets.all(16),
@@ -77,10 +75,10 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
                       for (final r in items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: GlassCard(
+                          child: TxCard(
                             child: ListTile(
                               key: Key('trash_${r.id}'),
-                              leading: Icon(recordTypeIcon(r.type)),
+                              leading: TxLeading(recordTypeIcon(r.type)),
                               title: Text(recordTitle(r)),
                               subtitle: Text(
                                 'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'

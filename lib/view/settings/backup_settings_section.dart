@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
@@ -220,11 +221,11 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
           child: Text('Backups', style: theme.textTheme.titleMedium),
         ),
-        GlassCard(
-          color: s.lastError != null ? theme.colorScheme.error : null,
+        TxCard(
+          tint: s.lastError != null ? context.tx.danger : null,
           child: ListTile(
             key: const Key('backupStatus'),
-            leading: Icon(
+            leading: TxLeading(
               s.lastError != null
                   ? Icons.error_outline_rounded
                   : stale
@@ -266,13 +267,12 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: Column(
-            children: [
+        const SizedBox(height: 12),
+        TxListGroup(
+          children: [
               ListTile(
                 key: const Key('backupSchedule'),
-                leading: const Icon(Icons.schedule_rounded),
+                leading: const TxLeading(Icons.schedule_rounded),
                 title: const Text('Automatic backups'),
                 subtitle: Text(
                   '${scheduleLabel(s.schedule)}, checked at app start and resume',
@@ -281,14 +281,14 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
               ),
               ListTile(
                 key: const Key('backupKeep'),
-                leading: const Icon(Icons.history_rounded),
+                leading: const TxLeading(Icons.history_rounded),
                 title: const Text('Keep the last'),
                 subtitle: Text('${s.keep} automatic backups per destination'),
                 onTap: _pickKeep,
               ),
               SwitchListTile(
                 key: const Key('backupLocal'),
-                secondary: const Icon(Icons.folder_rounded),
+                secondary: const TxLeading(Icons.folder_rounded),
                 title: const Text('Local folder'),
                 subtitle: Text(_localPath ?? ''),
                 value: s.localEnabled,
@@ -297,13 +297,13 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
               if (s.localEnabled)
                 ListTile(
                   key: const Key('backupFolder'),
-                  leading: const SizedBox(width: 24),
+                  leading: const TxLeading(Icons.folder_open_rounded),
                   title: const Text('Choose folder'),
                   onTap: _chooseFolder,
                 ),
               SwitchListTile(
                 key: const Key('backupCloud'),
-                secondary: const Icon(Icons.cloud_rounded),
+                secondary: const TxLeading(Icons.cloud_rounded),
                 title: const Text('Cloud'),
                 subtitle: Text(
                   svc.cloudAvailable
@@ -318,7 +318,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
               if (needsPassword)
                 ListTile(
                   key: const Key('backupPassword'),
-                  leading: const Icon(Icons.password_rounded),
+                  leading: const TxLeading(Icons.password_rounded),
                   title: Text(
                     svc.hasBackupPassword
                         ? 'Change backup password'
@@ -331,15 +331,12 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                   onTap: _setPassword,
                 ),
             ],
-          ),
         ),
-        const SizedBox(height: 8),
-        GlassCard(
-          child: Column(
-            children: [
+        TxListGroup(
+          children: [
               ListTile(
                 key: const Key('backupRestore'),
-                leading: const Icon(Icons.settings_backup_restore_rounded),
+                leading: const TxLeading(Icons.settings_backup_restore_rounded),
                 title: const Text('Restore from backup'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
@@ -350,21 +347,21 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
               ),
               ListTile(
                 key: const Key('backupExportFile'),
-                leading: const Icon(Icons.save_alt_rounded),
+                leading: const TxLeading(Icons.save_alt_rounded),
                 title: const Text('Export now to a file'),
                 enabled: !_busy,
                 onTap: _exportFile,
               ),
               ListTile(
                 key: const Key('backupImportFile'),
-                leading: const Icon(Icons.file_open_rounded),
+                leading: const TxLeading(Icons.file_open_rounded),
                 title: const Text('Import file'),
                 enabled: !_busy,
                 onTap: _importFile,
               ),
               ListTile(
                 key: const Key('recentlyDeleted'),
-                leading: const Icon(Icons.delete_outline_rounded),
+                leading: const TxLeading(Icons.delete_outline_rounded),
                 title: const Text('Recently deleted'),
                 subtitle: Text(
                   '${svc.store.trash().length} item(s), kept '
@@ -378,7 +375,6 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                 ),
               ),
             ],
-          ),
         ),
       ],
     );

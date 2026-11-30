@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/ssh/remote_ops.dart';
@@ -135,7 +136,11 @@ class _TransfersScreenState extends State<TransfersScreen> {
         ],
       ),
       body: _c.records.isEmpty
-          ? const Center(child: Text('No transfers yet'))
+          ? const EmptyState(
+              icon: Icons.swap_vert_rounded,
+              title: 'No transfers yet',
+              text: 'Uploads and downloads show up here.',
+            )
           : ListView.separated(
               itemCount: _c.records.length,
               separatorBuilder: (_, _) => const Divider(height: 1),

@@ -41,6 +41,7 @@ class KnownHostsPage extends StatelessWidget {
             id: k.id,
             title: k.hostPort,
             subtitle: _hostLabel(k),
+            subtitleIcon: Icons.fingerprint_rounded,
             searchText: k.fingerprint,
             leading: const TxIconTile(icon: Icons.fingerprint_rounded),
             updatedAt: s.store.get(k.id)?.updatedAt ?? 0,

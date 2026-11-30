@@ -41,6 +41,7 @@ class ForwardsPage extends StatelessWidget {
             title: f.label.isEmpty ? describeForward(f) : f.label,
             subtitle:
                 '${s.hosts.get(f.hostId)?.label ?? 'No host'}  ${describeForward(f)}',
+            subtitleIcon: Icons.swap_horiz_rounded,
             leading: const TxIconTile(icon: Icons.arrow_forward_rounded),
             updatedAt: s.store.get(f.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
@@ -57,7 +58,6 @@ class ForwardsPage extends StatelessWidget {
         text:
             'Save port forwarding to access databases, web apps, and other '
             'services.',
-        lift: -8.25,
         bodyGap: 7.9,
       ),
     );
@@ -192,14 +192,14 @@ class _ForwardEditorState extends State<ForwardEditor> {
               SegmentedButton<ForwardKind>(
                 key: const Key('forwardKind'),
                 segments: const [
-                  ButtonSegment(value: ForwardKind.local, label: Text('Local')),
+                  ButtonSegment(value: ForwardKind.local, label: TxSegmentLabel('Local')),
                   ButtonSegment(
                     value: ForwardKind.remote,
-                    label: Text('Remote'),
+                    label: TxSegmentLabel('Remote'),
                   ),
                   ButtonSegment(
                     value: ForwardKind.dynamic,
-                    label: Text('Dynamic'),
+                    label: TxSegmentLabel('Dynamic'),
                   ),
                 ],
                 selected: {_kind},

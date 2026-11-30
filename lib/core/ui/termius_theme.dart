@@ -58,7 +58,7 @@ class Tx {
   static const s12 = 12.0;
   static const s16 = 16.0;
   static const gutter = 10.0;
-  static const rowHeight = 60.2;
+  static const rowHeight = 56.0;
   static const sidebarWidth = 220.0;
 
   /// Width from which the shell switches from bottom navigation to a sidebar.
@@ -367,8 +367,8 @@ ThemeData buildTermiusTheme({
     listTileTheme: ListTileThemeData(
       iconColor: c.muted,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      minTileHeight: 50,
-      minVerticalPadding: 15.5,
+      minTileHeight: 48,
+      minVerticalPadding: 14,
       titleTextStyle: TextStyle(
         fontFamily: font,
         fontSize: 15,

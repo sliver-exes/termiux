@@ -47,30 +47,10 @@ class ConnectionsTab extends StatelessWidget {
       builder: (context, _) {
         final sessions = manager.sessions;
         if (sessions.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.power_off_outlined,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'No open connections',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Open a host from the Vault to start a terminal or SFTP session.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
+          return const EmptyState(
+            icon: Icons.power_off_rounded,
+            title: 'No open connections',
+            text: 'Open a host from the Vault to start a terminal or SFTP session.',
           );
         }
         return ListView.builder(

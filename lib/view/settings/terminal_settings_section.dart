@@ -361,6 +361,14 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               onTap: _openFont,
             ),
             SettingsSwitchRow(
+              key: const Key('fullscreenTerminalSwitch'),
+              icon: Icons.fullscreen_rounded,
+              title: 'Fullscreen terminal',
+              summary: 'Hide the status and navigation bars',
+              value: prefs.fullscreenTerminal,
+              onChanged: prefs.setFullscreenTerminal,
+            ),
+            SettingsSwitchRow(
               key: const Key('keepScreenOnSwitch'),
               icon: Icons.light_mode_rounded,
               title: 'Keep screen on',

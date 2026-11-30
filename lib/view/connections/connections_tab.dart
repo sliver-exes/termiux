@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
 
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
@@ -146,9 +147,54 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
   }
 }
 
-class _SessionTile extends StatelessWidget {
+class _SessionTile extends StatefulWidget {
   const _SessionTile({required this.session});
   final AppSession session;
+
+  @override
+  State<_SessionTile> createState() => _SessionTileState();
+}
+
+class _SessionTileState extends State<_SessionTile> {
+  AppSession get session => widget.session;
+  Timer? _throttle;
+  bool _dirty = false;
+  String _text = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _text = _snapshot();
+    if (session.isTerminal) session.terminal.addListener(_onOutput);
+  }
+
+  @override
+  void dispose() {
+    if (session.isTerminal) session.terminal.removeListener(_onOutput);
+    _throttle?.cancel();
+    super.dispose();
+  }
+
+  // Output arrives in bursts: refresh the text at most 4 times a second.
+  void _onOutput() {
+    if (_throttle?.isActive ?? false) {
+      _dirty = true;
+      return;
+    }
+    _refresh();
+    _throttle = Timer(const Duration(milliseconds: 250), () {
+      if (_dirty) {
+        _dirty = false;
+        _refresh();
+      }
+    });
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    final t = _snapshot();
+    if (t != _text) setState(() => _text = t);
+  }
 
   Future<void> _open(BuildContext context) async {
     if (session.isTerminal) {
@@ -158,10 +204,19 @@ class _SessionTile extends StatelessWidget {
     }
   }
 
-  /// The last lines of the terminal, as the card's live preview.
-  String _preview() {
-    final lines = session.terminal.buffer
-        .getText()
+  /// The last non-empty lines of the screen, read from the session's own
+  /// buffer: no platform view, works while the pane is not mounted.
+  String _snapshot() {
+    if (!session.isTerminal) return '';
+    final b = session.terminal.buffer;
+    final start = b.height > 40 ? b.height - 40 : 0;
+    final lines = b
+        .getText(
+          BufferRangeLine(
+            CellOffset(0, start),
+            CellOffset(b.viewWidth - 1, b.height - 1),
+          ),
+        )
         .split('\n')
         .map((l) => l.trimRight())
         .toList();
@@ -209,7 +264,7 @@ class _SessionTile extends StatelessWidget {
                         child: Align(
                           alignment: Alignment.bottomLeft,
                           child: Text(
-                            _preview(),
+                            _text,
                             maxLines: 9,
                             overflow: TextOverflow.clip,
                             style: TextStyle(

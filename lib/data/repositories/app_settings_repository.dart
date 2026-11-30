@@ -174,6 +174,7 @@ class AppSettingsRepository {
       (await SharedPreferences.getInstance()).setBool(_confirmDeleteKey, value);
 
   // Terminal screen behaviour.
+  static const _fullscreenTerminalKey = 'terminal_fullscreen';
   static const _keepScreenOnKey = 'terminal_keep_screen_on';
   static const _orientationKey = 'terminal_orientation';
 
@@ -186,6 +187,14 @@ class AppSettingsRepository {
 
   Future<void> setTerminalHintSeen() async =>
       (await SharedPreferences.getInstance()).setBool(_terminalHintKey, true);
+
+  Future<bool> getFullscreenTerminal() async =>
+      (await SharedPreferences.getInstance()).getBool(_fullscreenTerminalKey) ??
+      true;
+
+  Future<void> setFullscreenTerminal(bool value) async =>
+      (await SharedPreferences.getInstance())
+          .setBool(_fullscreenTerminalKey, value);
 
   Future<bool> getKeepScreenOn() async =>
       (await SharedPreferences.getInstance()).getBool(_keepScreenOnKey) ??

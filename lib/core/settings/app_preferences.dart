@@ -22,11 +22,15 @@ class AppPreferences extends ChangeNotifier {
 
   bool _confirmDelete = false;
   bool _keepScreenOn = false;
+  bool _fullscreenTerminal = true;
   String _orientation = 'auto';
 
   /// Ask before deleting hosts and snippets (Undo is offered either way).
   /// Keys and identities always ask.
   bool get confirmDelete => _confirmDelete;
+
+  /// Hide the status and navigation bars while a terminal is open.
+  bool get fullscreenTerminal => _fullscreenTerminal;
 
   /// Keep the screen awake while a terminal is open.
   bool get keepScreenOn => _keepScreenOn;
@@ -50,6 +54,7 @@ class AppPreferences extends ChangeNotifier {
       _reduceTransparency = await _repo.getReduceTransparency();
       _confirmDelete = await _repo.getConfirmDelete();
       _keepScreenOn = await _repo.getKeepScreenOn();
+      _fullscreenTerminal = await _repo.getFullscreenTerminal();
       _orientation = await _repo.getTerminalOrientation();
     } on Object {
       // Keep the defaults.
@@ -92,6 +97,15 @@ class AppPreferences extends ChangeNotifier {
     _confirmDelete = value;
     notifyListeners();
     unawaited(_repo.setConfirmDelete(value).catchError((Object _) {}));
+  }
+
+  void setFullscreenTerminal(bool value) {
+    if (value == _fullscreenTerminal) {
+      return;
+    }
+    _fullscreenTerminal = value;
+    notifyListeners();
+    unawaited(_repo.setFullscreenTerminal(value).catchError((Object _) {}));
   }
 
   void setKeepScreenOn(bool value) {

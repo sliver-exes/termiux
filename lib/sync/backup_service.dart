@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -11,6 +12,8 @@ import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/sync/backup_codec.dart';
+import 'package:termiux/sync/backup_errors.dart';
+import 'package:termiux/sync/backup_folder.dart';
 import 'package:termiux/sync/rclone_remote.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/sync/vault_sync_engine.dart';
@@ -32,11 +35,15 @@ class BackupSettings {
   int keep = 30;
   bool localEnabled = true;
 
-  /// Chosen folder; null means [BackupService.defaultLocalDir].
+  /// Chosen folder; null means the default place: Downloads/Termiux/backups
+  /// on Android (MediaStore), [BackupService.defaultLocalDir] elsewhere.
   String? localDir;
   bool cloudEnabled = true;
   int? lastBackupAt;
   String? lastError;
+
+  /// [BackupFix] name offered next to [lastError], if any.
+  String? lastFix;
   String deviceName = '';
 
   /// Public data of the backup password (the key itself is in the
@@ -54,6 +61,7 @@ class BackupSettings {
     'cloudEnabled': cloudEnabled,
     'lastBackupAt': lastBackupAt,
     'lastError': lastError,
+    'lastFix': lastFix,
     'deviceName': deviceName,
     'pwKdf': pwKdf,
     'pwSalt': pwSalt,
@@ -73,6 +81,7 @@ class BackupSettings {
     s.cloudEnabled = j['cloudEnabled'] as bool? ?? true;
     s.lastBackupAt = (j['lastBackupAt'] as num?)?.toInt();
     s.lastError = j['lastError'] as String?;
+    s.lastFix = j['lastFix'] as String?;
     s.deviceName = j['deviceName'] as String? ?? '';
     s.pwKdf = j['pwKdf'] as String?;
     s.pwSalt = j['pwSalt'] as String?;
@@ -123,7 +132,7 @@ class BackupInfo {
   final String name;
   final BackupHeader header;
 
-  /// Local file path (local source only).
+  /// Local file path or content URI (local source only).
   final String? path;
   DateTime get created => DateTime.fromMillisecondsSinceEpoch(header.createdAt);
 }
@@ -163,10 +172,16 @@ class BackupService {
     Future<String> Function()? defaultLocalDir,
     VaultCrypto? crypto,
     int Function()? clock,
+    bool? useMediaStore,
+    MethodChannel? mediaStoreChannel,
+    Future<Directory> Function()? mediaStoreTemp,
   }) : _secrets = secrets,
        _crypto = crypto ?? DartVaultCrypto(),
        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
-       defaultLocalDir = defaultLocalDir ?? defaultLocalBackupDir {
+       defaultLocalDir = defaultLocalDir ?? defaultLocalBackupDir,
+       _useMediaStore = useMediaStore ?? Platform.isAndroid,
+       _mediaStoreChannel = mediaStoreChannel,
+       _mediaStoreTemp = mediaStoreTemp {
     _codec = BackupCodec(_crypto);
   }
 
@@ -182,6 +197,9 @@ class BackupService {
   final SecretStore _secrets;
   final VaultCrypto _crypto;
   final int Function() _clock;
+  final bool _useMediaStore;
+  final MethodChannel? _mediaStoreChannel;
+  final Future<Directory> Function()? _mediaStoreTemp;
   late final BackupCodec _codec;
 
   BackupSettings settings = BackupSettings();
@@ -193,6 +211,16 @@ class BackupService {
 
   Future<void> init() async {
     settings = await settingsStore.load();
+    // Shared storage is not writable with dart:io under scoped storage: an
+    // old "/storage/emulated/..." folder moves to the MediaStore default.
+    // The app's own external folder (Android/data/...) stays valid.
+    final dir = settings.localDir;
+    if (_useMediaStore && dir != null && isSharedStoragePath(dir)) {
+      settings.localDir = null;
+      settings.lastError = null;
+      settings.lastFix = null;
+      await settingsStore.save(settings);
+    }
     // A passphrase change makes a backup first, so it can never be lost.
     engine.beforePassphraseChange = () => runNow(forceLocal: true);
     _changes.add(null);
@@ -208,8 +236,43 @@ class BackupService {
       ? settings.deviceName
       : (Platform.isAndroid ? 'Android' : Platform.localHostname);
 
-  Future<String> localDirPath() async =>
-      settings.localDir ?? await defaultLocalDir();
+  /// Where local backups are written, for display.
+  Future<String> localDirPath() async => (await _folder()).label;
+
+  /// True when local backups use the default place (not a chosen folder).
+  bool get usesDefaultFolder => settings.localDir == null;
+
+  /// Back to the default place: Downloads/Termiux/backups on Android.
+  Future<void> useDefaultFolder() => update((s) {
+    s.localDir = null;
+    s.lastError = null;
+    s.lastFix = null;
+  });
+
+  /// The app-private folder (Android: app external files `/backups`).
+  Future<void> usePrivateFolder() async {
+    final dir = await privateLocalBackupDir();
+    await update((s) {
+      s.localDir = dir;
+      s.lastError = null;
+      s.lastFix = null;
+    });
+  }
+
+  Future<BackupFolder> _folder() async {
+    if (_useMediaStore && settings.localDir == null) {
+      return MediaStoreBackupFolder(
+        channel: _mediaStoreChannel,
+        tempRoot: _mediaStoreTemp,
+      );
+    }
+    return DirBackupFolder(
+      Directory(settings.localDir ?? await defaultLocalDir()),
+    );
+  }
+
+  FriendlyBackupError _friendly(Object e) =>
+      friendlyBackupError(e, android: _useMediaStore);
 
   bool get cloudAvailable => engine.hasRemote;
 
@@ -327,7 +390,7 @@ class BackupService {
     try {
       bytes = await build();
     } on SyncException catch (e) {
-      await _fail(e.message);
+      await _fail(e.message, fix: _friendly(e).fix?.name);
     }
     final stamp = _stamp(_clock());
     final dev = engine.store.deviceId.replaceAll('-', '');
@@ -338,23 +401,22 @@ class BackupService {
     String? localPath;
     String? cloudPath;
 
+    String? fix;
     if (toLocal) {
       try {
-        final dir = Directory(await localDirPath());
-        await dir.create(recursive: true);
+        final folder = await _folder();
         final name = _unique(
           base,
-          dir.listSync().map((e) => p.basename(e.path)).toSet(),
+          {for (final f in await folder.list()) f.name},
         );
-        final tmp = File(p.join(dir.path, '$name.part'));
-        await tmp.writeAsBytes(bytes, flush: true);
-        await tmp.rename(p.join(dir.path, name));
-        localPath = p.join(dir.path, name);
+        localPath = await folder.write(name, bytes);
         if (!manual) {
-          await _rotateLocal(dir);
+          await _rotate(folder);
         }
       } on Object catch (e) {
-        errors.add('Local: $e');
+        final f = _friendly(e);
+        fix = f.fix?.name;
+        errors.add('Local: ${f.message}');
       }
     }
     if (toCloud) {
@@ -387,11 +449,12 @@ class BackupService {
       }
     }
     if (localPath == null && cloudPath == null) {
-      await _fail(errors.join('; '));
+      await _fail(errors.join('; '), fix: fix);
     }
     await update((s) {
       s.lastBackupAt = _clock();
       s.lastError = errors.isEmpty ? null : errors.join('; ');
+      s.lastFix = errors.isEmpty ? null : fix;
     });
     return BackupRunResult(
       localPath: localPath,
@@ -400,21 +463,27 @@ class BackupService {
     );
   }
 
-  Future<Never> _fail(String message) async {
-    await update((s) => s.lastError = message);
+  Future<Never> _fail(String message, {String? fix}) async {
+    await update((s) {
+      s.lastError = message;
+      s.lastFix = fix;
+    });
     throw SyncException(message);
   }
 
   static bool _isAuto(String name) =>
       name.startsWith('termiux-auto-') && name.endsWith('.tvault');
 
-  Future<void> _rotateLocal(Directory dir) async {
-    final names = [
-      for (final e in dir.listSync())
-        if (e is File && _isAuto(p.basename(e.path))) p.basename(e.path),
-    ]..sort();
-    for (final n in _oldest(names)) {
-      await File(p.join(dir.path, n)).delete();
+  /// Deletes the oldest `termiux-auto-*` backups beyond `keep`. Only the
+  /// folder's own automatic files are listed, so manual ones stay.
+  Future<void> _rotate(BackupFolder folder) async {
+    final files = [
+      for (final f in await folder.list(prefix: 'termiux-auto-'))
+        if (_isAuto(f.name)) f,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final doomed = _oldest([for (final f in files) f.name]).toSet();
+    for (final f in files) {
+      if (doomed.contains(f.name)) await folder.delete(f);
     }
   }
 
@@ -459,24 +528,25 @@ class BackupService {
   /// read without decrypting anything.
   Future<List<BackupInfo>> list() async {
     final out = <BackupInfo>[];
-    final dir = Directory(await localDirPath());
-    if (dir.existsSync()) {
-      for (final e in dir.listSync()) {
-        if (e is File && e.path.endsWith('.tvault')) {
-          try {
-            out.add(
-              BackupInfo(
-                source: BackupSource.local,
-                name: p.basename(e.path),
-                path: e.path,
-                header: _codec.parse(await e.readAsBytes()).$1,
-              ),
-            );
-          } on Object {
-            continue; // not a readable backup
-          }
+    try {
+      final folder = await _folder();
+      for (final f in await folder.list(prefix: 'termiux-')) {
+        if (!f.name.endsWith('.tvault')) continue;
+        try {
+          out.add(
+            BackupInfo(
+              source: BackupSource.local,
+              name: f.name,
+              path: f.ref,
+              header: _codec.parse(await folder.read(f)).$1,
+            ),
+          );
+        } on Object {
+          continue; // not a readable backup
         }
       }
+    } on Object {
+      // Local folder unreadable: cloud ones are still listed.
     }
     if (cloudAvailable) {
       try {
@@ -511,7 +581,7 @@ class BackupService {
 
   Future<Uint8List> read(BackupInfo info) async {
     if (info.source == BackupSource.local) {
-      return File(info.path!).readAsBytes();
+      return (await _folder()).read(BackupFile(info.name, info.path!));
     }
     final text = await engine.remote.cat(
       '${engine.config!.base}/backups/${info.name}',
@@ -620,15 +690,26 @@ class BackupService {
   Future<void> dispose() => _changes.close();
 }
 
-/// Where local backups go when no folder was chosen: Android app external
-/// files `/backups`, Linux `~/Documents/Termiux/backups`.
+/// Shared storage paths (`/storage/emulated/0/...`, `/sdcard/...`) that
+/// dart:io cannot write on Android 10+. The app's own `Android/data` folder
+/// is not one of them.
+bool isSharedStoragePath(String path) =>
+    (path.startsWith('/storage/emulated/') || path.startsWith('/sdcard')) &&
+    !path.contains('/Android/data/');
+
+/// The app-private backup folder: Android app external files `/backups`.
+Future<String> privateLocalBackupDir() async {
+  final dir =
+      await getExternalStorageDirectory() ??
+      await getApplicationDocumentsDirectory();
+  return p.join(dir.path, 'backups');
+}
+
+/// Where local backups go when no folder was chosen and MediaStore is not
+/// used: Linux `~/Documents/Termiux/backups` (Android falls back to the
+/// app-private folder).
 Future<String> defaultLocalBackupDir() async {
-  if (Platform.isAndroid) {
-    final dir =
-        await getExternalStorageDirectory() ??
-        await getApplicationDocumentsDirectory();
-    return p.join(dir.path, 'backups');
-  }
+  if (Platform.isAndroid) return privateLocalBackupDir();
   final home = Platform.environment['HOME'] ?? '.';
   return p.join(home, 'Documents', 'Termiux', 'backups');
 }

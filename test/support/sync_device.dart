@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:path/path.dart' as p;
 
 import 'package:termiux/crypto/vault_crypto.dart';
@@ -37,6 +39,7 @@ class SyncDevice {
     Directory root, {
     required int Function() clock,
     SyncConfig? config,
+    MethodChannel? mediaStore,
   }) async {
     final dir = Directory(p.join(root.path, name))..createSync(recursive: true);
     final secrets = MemorySecretStore()
@@ -73,6 +76,9 @@ class SyncDevice {
       defaultLocalDir: () async => p.join(dir.path, 'backups'),
       crypto: crypto,
       clock: clock,
+      useMediaStore: mediaStore != null,
+      mediaStoreChannel: mediaStore,
+      mediaStoreTemp: () async => Directory(p.join(dir.path, 'cache')),
     );
     await backup.init();
     return SyncDevice._(name, dir, store, engine, secrets, backup);

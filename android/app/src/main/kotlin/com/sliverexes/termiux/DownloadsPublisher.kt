@@ -25,12 +25,14 @@ import java.util.concurrent.Executors
  */
 class DownloadsPublisher(private val context: Context) {
     class Published(val name: String, val uri: String, val location: String)
+    class Entry(val name: String, val uri: String)
 
     private val executor = Executors.newSingleThreadExecutor()
 
     fun publish(
         tempPath: String,
         name: String,
+        subdir: String = "",
         onDone: (Published?, Throwable?) -> Unit
     ) {
         executor.execute {
@@ -39,9 +41,9 @@ class DownloadsPublisher(private val context: Context) {
                 require(src.isFile) { "Temp file missing" }
                 val safe = sanitize(name)
                 val out = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    viaMediaStore(src, safe)
+                    viaMediaStore(src, safe, subdir)
                 } else {
-                    viaLegacyFile(src, safe)
+                    viaLegacyFile(src, safe, subdir)
                 }
                 onDone(out, null)
             } catch (t: Throwable) {
@@ -50,18 +52,87 @@ class DownloadsPublisher(private val context: Context) {
         }
     }
 
+    /** Runs [block] on the I/O thread; [onDone] gets the value or the error. */
+    fun <T> async(block: () -> T, onDone: (T?, Throwable?) -> Unit) {
+        executor.execute {
+            try {
+                onDone(block(), null)
+            } catch (t: Throwable) {
+                onDone(null, t)
+            }
+        }
+    }
+
+    private fun relDir(subdir: String): String {
+        val clean = subdir.trim('/').split('/').filter { it.isNotEmpty() && it != ".." }
+        return (listOf("Termiux") + clean).joinToString("/")
+    }
+
+    /**
+     * This app's own files in Downloads/Termiux[/subdir] whose name starts
+     * with [prefix]. MediaStore only shows an app the rows it created.
+     */
+    @Suppress("DEPRECATION")
+    fun list(subdir: String, prefix: String): List<Entry> {
+        val rel = relDir(subdir)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                rel
+            )
+            return (dir.listFiles() ?: emptyArray())
+                .filter { it.isFile && it.name.startsWith(prefix) && !it.name.endsWith(".part") }
+                .map { Entry(it.name, android.net.Uri.fromFile(it).toString()) }
+        }
+        val out = ArrayList<Entry>()
+        val like = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        context.contentResolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME),
+            MediaStore.Downloads.RELATIVE_PATH + " = ? AND " +
+                MediaStore.Downloads.DISPLAY_NAME + " LIKE ? ESCAPE '\\'",
+            arrayOf(Environment.DIRECTORY_DOWNLOADS + "/" + rel + "/", like),
+            null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val uri = android.content.ContentUris.withAppendedId(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)
+                )
+                out.add(Entry(c.getString(1), uri.toString()))
+            }
+        }
+        return out
+    }
+
+    fun delete(uri: String) {
+        val u = android.net.Uri.parse(uri)
+        if (u.scheme == "file") {
+            File(u.path!!).delete()
+        } else {
+            context.contentResolver.delete(u, null, null)
+        }
+    }
+
+    fun read(uri: String): ByteArray {
+        val u = android.net.Uri.parse(uri)
+        if (u.scheme == "file") return File(u.path!!).readBytes()
+        val s = context.contentResolver.openInputStream(u)
+            ?: throw IOException("Cannot open input stream")
+        return s.use { it.readBytes() }
+    }
+
     private fun sanitize(name: String): String {
         val base = name.substringAfterLast('/').substringAfterLast('\\').trim()
         return if (base.isEmpty() || base == "." || base == "..") "download" else base
     }
 
-    private fun viaMediaStore(src: File, name: String): Published {
+    private fun viaMediaStore(src: File, name: String, subdir: String): Published {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(
                 MediaStore.Downloads.RELATIVE_PATH,
-                Environment.DIRECTORY_DOWNLOADS + "/Termiux"
+                Environment.DIRECTORY_DOWNLOADS + "/" + relDir(subdir)
             )
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
@@ -91,14 +162,14 @@ class DownloadsPublisher(private val context: Context) {
             null,
             null
         )?.use { c -> if (c.moveToFirst()) finalName = c.getString(0) ?: name }
-        return Published(finalName, uri.toString(), "Downloads/Termiux/$finalName")
+        return Published(finalName, uri.toString(), "Downloads/${relDir(subdir)}/$finalName")
     }
 
     @Suppress("DEPRECATION")
-    private fun viaLegacyFile(src: File, name: String): Published {
+    private fun viaLegacyFile(src: File, name: String, subdir: String): Published {
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "Termiux"
+            relDir(subdir)
         )
         if (!dir.isDirectory && !dir.mkdirs()) {
             throw IOException("Cannot create ${dir.path}")
@@ -121,7 +192,7 @@ class DownloadsPublisher(private val context: Context) {
         return Published(
             target.name,
             android.net.Uri.fromFile(target).toString(),
-            "Downloads/Termiux/${target.name}"
+            "Downloads/${relDir(subdir)}/${target.name}"
         )
     }
 }

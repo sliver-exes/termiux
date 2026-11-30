@@ -5,6 +5,7 @@
 // Termius uiautomator dumps by tools/uidiff/diff.py.
 //
 // Run: flutter test test/golden/termius_look_test.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -278,7 +279,16 @@ void main() {
     });
 
     await _try('host-editor', () async {
-      await _show(tester, const HostEditor());
+      await _show(tester, const HomeScreen());
+      final host = env.services.hosts.list().firstWhere(
+        (h) => h.label == 'demo-vm',
+      );
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomeScreen))).push(
+          MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)),
+        ),
+      );
+      await s2.settle(tester, 4);
       await _shoot(tester, 'host-editor');
     });
 

@@ -257,10 +257,10 @@ class _HostEditorState extends State<HostEditor> {
               Center(
                 child: Container(
                   height: 36,
-                  margin: const EdgeInsets.only(bottom: 12),
+                  margin: const EdgeInsets.only(top: 9, bottom: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: tx.border,
+                    color: const Color(0xffe6ebed),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(

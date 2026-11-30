@@ -94,7 +94,8 @@ class TxTile extends StatelessWidget {
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    if (subtitle != null && subtitle!.isNotEmpty)
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 5.2),
                       Text(
                         subtitle!,
                         maxLines: 1,
@@ -103,6 +104,7 @@ class TxTile extends StatelessWidget {
                           context,
                         ).textTheme.bodyMedium?.copyWith(color: tx.muted),
                       ),
+                    ],
                   ],
                 ),
               ),

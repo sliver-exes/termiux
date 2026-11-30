@@ -125,9 +125,9 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
       key: const Key('quickConnectBar'),
       height: 44,
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      padding: const EdgeInsets.only(left: 8, right: 16),
+      padding: const EdgeInsets.only(left: 1, right: 9),
       decoration: BoxDecoration(
-        color: tx.card,
+        color: const Color(0xffe6ebed),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
@@ -153,9 +153,12 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
           ),
           GestureDetector(
             onTap: _connect,
-            child: Text(
-              'Connect',
-              style: theme.textTheme.bodyMedium?.copyWith(color: tx.muted),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Connect',
+                style: theme.textTheme.bodyMedium?.copyWith(color: tx.muted),
+              ),
             ),
           ),
         ],

@@ -126,7 +126,8 @@ class _VaultHomeState extends State<VaultHome> {
             IconButton(
               key: const Key('vaultSync'),
               tooltip: 'Backup and sync',
-              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 36),
               icon: const Icon(Icons.cloud_off_outlined),
               onPressed: widget.onOpenSettings,
             ),

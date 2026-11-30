@@ -51,6 +51,40 @@ jobs:
           flutter analyze
           flutter test
 
+  rust-lint:
+    if: ${{ inputs.target != 'ui-diff' }}
+    name: rust fmt and clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Cache cargo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: cargo-lint-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-lint-${{ runner.os }}-
+
+      - name: Toolchain components
+        run: rustup component add rustfmt clippy
+
+      - name: Format
+        working-directory: rust
+        run: cargo fmt --check
+
+      - name: Clippy (library, warnings are errors)
+        working-directory: rust
+        run: cargo clippy --lib -- -D warnings
+
+      - name: Clippy (tests and pedantic, informational)
+        continue-on-error: true
+        working-directory: rust
+        run: cargo clippy --all-targets -- -W clippy::pedantic
+
   android-unit:
     if: ${{ inputs.target != 'ui-diff' }}
     name: termux_terminal_view JUnit

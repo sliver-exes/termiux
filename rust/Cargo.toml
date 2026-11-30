@@ -30,3 +30,9 @@ panic = "unwind"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[lints.clippy]
+# No panics on the connection path: a poisoned lock or a missing value is an
+# error the UI can show, not an abort. Tests are exempt (see lib.rs).
+unwrap_used = "deny"
+expect_used = "deny"

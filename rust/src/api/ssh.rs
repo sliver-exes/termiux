@@ -20,12 +20,13 @@ use tokio::{
     sync::{mpsc, watch, Mutex},
 };
 
-use super::common::CancelToken;
+use super::common::{lock, CancelToken};
 use super::error::{TxError, TxResult};
 use super::keys::decode_key;
 use super::os_detect::{parse_os_probe, OsInfo, OS_PROBE, OS_PROBE_WINDOWS};
 use crate::frb_generated::StreamSink;
 
+/// A server host key as presented during the handshake.
 #[derive(Clone, Debug)]
 pub struct HostKeyInfo {
     pub host: String,
@@ -38,6 +39,7 @@ pub struct HostKeyInfo {
     pub public_key_openssh: String,
 }
 
+/// Where to connect and how long to wait.
 #[derive(Clone)]
 pub struct SshEndpoint {
     pub host: String,
@@ -47,6 +49,7 @@ pub struct SshEndpoint {
     pub timeout_secs: u32,
 }
 
+/// Credentials: a password, a private key, or both to try in turn.
 #[derive(Clone)]
 pub struct SshAuth {
     pub username: String,
@@ -62,6 +65,7 @@ pub struct SshHop {
     pub auth: SshAuth,
 }
 
+/// Output and exit status of a remote command.
 pub struct ExecResult {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
@@ -101,8 +105,9 @@ pub struct KbdPrompt {
 /// Asks the user one keyboard-interactive round (name, instructions, prompts);
 /// `None` means the user cancelled.
 #[frb(ignore)]
-pub type KbdHandler =
-    Arc<dyn Fn(String, String, Vec<KbdPrompt>) -> Pin<Box<dyn Future<Output = Option<Vec<String>>> + Send>> + Send + Sync>;
+pub type KbdHandler = Arc<
+    dyn Fn(String, String, Vec<KbdPrompt>) -> Pin<Box<dyn Future<Output = Option<Vec<String>>> + Send>> + Send + Sync,
+>;
 
 /// How one keyboard-interactive round is answered.
 #[frb(ignore)]
@@ -135,6 +140,7 @@ pub fn plan_kbd_round(password: Option<&str>, prompts: &[KbdPrompt], allow_auto:
     KbdPlan::Ask
 }
 
+/// Asks the user (through Dart) whether to trust a host key.
 #[frb(ignore)]
 pub type Verifier = Arc<dyn Fn(HostKeyInfo) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
 
@@ -176,10 +182,10 @@ impl client::Handler for Client {
                 k.to_openssh().unwrap_or_default()
             },
         };
-        *self.hk.seen.lock().unwrap() = Some(info.clone());
+        *lock(&self.hk.seen) = Some(info.clone());
         let ok = (self.verifier)(info.clone()).await;
         if !ok {
-            *self.hk.rejected.lock().unwrap() = Some(info);
+            *lock(&self.hk.rejected) = Some(info);
         }
         Ok(ok)
     }
@@ -194,7 +200,7 @@ impl client::Handler for Client {
         reply: client::ChannelOpenHandle,
         _session: &mut client::Session,
     ) -> Result<(), Self::Error> {
-        let dest = self.forwards.lock().unwrap().get(&connected_port).cloned();
+        let dest = lock(&self.forwards).get(&connected_port).cloned();
         match dest {
             Some((h, p)) => {
                 reply.accept().await;
@@ -284,7 +290,7 @@ async fn connect_one(
     let mut handle = match res {
         Ok(h) => h,
         Err(e) => {
-            if let Some(i) = hk.rejected.lock().unwrap().clone() {
+            if let Some(i) = lock(&hk.rejected).clone() {
                 return Err(TxError::HostKeyRejected {
                     host: i.host,
                     port: i.port,
@@ -298,7 +304,7 @@ async fn connect_one(
     tokio::time::timeout(limit, authenticate(&mut handle, auth, &kbd))
         .await
         .map_err(|_| TxError::Connect("authentication timed out".into()))??;
-    let host_key = hk.seen.lock().unwrap().clone();
+    let host_key = lock(&hk.seen).clone();
     Ok(SshSession {
         inner: Arc::new(Inner { handle: Mutex::new(handle), host_key, forwards, closed, _parents: parents }),
     })
@@ -308,9 +314,8 @@ async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth, kbd: &KbdHandler
     if let Some(pem) = a.private_key_pem.as_deref().filter(|s| !s.trim().is_empty()) {
         let key = decode_key(pem, a.passphrase.as_deref())?;
         let hash = handle.best_supported_rsa_hash().await?.flatten();
-        let r = handle
-            .authenticate_publickey(a.username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash))
-            .await?;
+        let r =
+            handle.authenticate_publickey(a.username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await?;
         if r.success() {
             return Ok(());
         }
@@ -357,13 +362,17 @@ pub async fn ssh_connect(
     auth: SshAuth,
     jumps: Vec<SshHop>,
     verify_host_key: impl Fn(HostKeyInfo) -> DartFnFuture<bool> + Send + Sync + 'static,
-    keyboard_interactive: impl Fn(String, String, Vec<KbdPrompt>) -> DartFnFuture<Option<Vec<String>>> + Send + Sync + 'static,
+    keyboard_interactive: impl Fn(String, String, Vec<KbdPrompt>) -> DartFnFuture<Option<Vec<String>>>
+        + Send
+        + Sync
+        + 'static,
 ) -> TxResult<SshSession> {
     let v: Verifier = Arc::new(verify_host_key);
     let k: KbdHandler = Arc::new(keyboard_interactive);
     ssh_connect_core(endpoint, auth, jumps, v, k).await
 }
 
+/// Connects and authenticates, with `timeout_secs` applied to each phase.
 #[frb(ignore)]
 pub async fn ssh_connect_core(
     endpoint: SshEndpoint,
@@ -382,6 +391,7 @@ pub async fn ssh_connect_core(
     connect_one(&endpoint, &auth, verifier, kbd, parent, chain).await
 }
 
+/// An interactive shell channel with a pty.
 pub struct ShellHandle {
     tx: mpsc::UnboundedSender<ShellCmd>,
     /// Exit status reported by the remote shell; `EXIT_NONE` until one arrives.
@@ -413,14 +423,17 @@ impl ShellHandle {
         }
     }
 
+    /// Sends keyboard input to the shell.
     #[frb(sync)]
     pub fn write(&self, data: Vec<u8>) {
         let _ = self.tx.send(ShellCmd::Write(data));
     }
+    /// Tells the remote pty its new size.
     #[frb(sync)]
     pub fn resize(&self, cols: u32, rows: u32) {
         let _ = self.tx.send(ShellCmd::Resize(cols, rows));
     }
+    /// Ends the shell channel.
     #[frb(sync)]
     pub fn close(&self) {
         let _ = self.tx.send(ShellCmd::Close);
@@ -432,7 +445,11 @@ impl ShellHandle {
     #[frb(sync)]
     pub fn exit_status(&self) -> Option<u32> {
         let v = self.exit.load(std::sync::atomic::Ordering::SeqCst);
-        if v == EXIT_NONE { None } else { Some(v as u32) }
+        if v == EXIT_NONE {
+            None
+        } else {
+            Some(v as u32)
+        }
     }
 }
 
@@ -450,23 +467,26 @@ impl ForwardHandle {
     pub fn port(&self) -> u32 {
         self.bound_port
     }
+    /// Stops the forward and releases its remote port.
     pub async fn stop(&self) {
         if let Some(a) = &self.abort {
             a.abort();
         }
         if let Some((s, addr, port)) = &self.remote {
-            s.inner.forwards.lock().unwrap().remove(port);
+            lock(&s.inner.forwards).remove(port);
             let _ = s.inner.handle.lock().await.cancel_tcpip_forward(addr.clone(), *port).await;
         }
     }
 }
 
 impl SshSession {
+    /// The host key seen at connect time.
     #[frb(sync)]
     pub fn host_key(&self) -> Option<HostKeyInfo> {
         self.inner.host_key.clone()
     }
 
+    /// True once the connection was closed or dropped.
     #[frb(sync)]
     pub fn is_closed(&self) -> bool {
         *self.inner.closed.borrow()
@@ -483,31 +503,22 @@ impl SshSession {
         }
     }
 
+    /// Disconnects and stops every forward.
     pub async fn close(&self) {
-        let _ = self
-            .inner
-            .handle
-            .lock()
-            .await
-            .disconnect(russh::Disconnect::ByApplication, "bye", "en")
-            .await;
+        let _ = self.inner.handle.lock().await.disconnect(russh::Disconnect::ByApplication, "bye", "en").await;
         let _ = self.inner.closed.send(true);
     }
 
+    /// Opens a plain session channel.
     #[frb(ignore)]
     pub async fn open_session_channel(&self) -> TxResult<Channel<Msg>> {
         Ok(self.inner.handle.lock().await.channel_open_session().await?)
     }
 
+    /// Opens a direct-tcpip channel to `host:port` through the server.
     #[frb(ignore)]
     pub async fn open_direct(&self, host: &str, port: u32) -> TxResult<Channel<Msg>> {
-        Ok(self
-            .inner
-            .handle
-            .lock()
-            .await
-            .channel_open_direct_tcpip(host.to_string(), port, "127.0.0.1", 0)
-            .await?)
+        Ok(self.inner.handle.lock().await.channel_open_direct_tcpip(host.to_string(), port, "127.0.0.1", 0).await?)
     }
 
     /// Runs [command], returns captured output. [stdin] is sent, then EOF.
@@ -515,7 +526,11 @@ impl SshSession {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let mut cb = |is_err: bool, d: &[u8]| {
-            if is_err { err.extend_from_slice(d) } else { out.extend_from_slice(d) }
+            if is_err {
+                err.extend_from_slice(d)
+            } else {
+                out.extend_from_slice(d)
+            }
         };
         let run = self.exec_stream(&command, stdin.as_deref(), None, &mut cb);
         let code = if timeout_secs == 0 {
@@ -577,6 +592,7 @@ impl SshSession {
         Ok(h)
     }
 
+    /// Starts a shell; `on_output` receives its output chunks.
     #[frb(ignore)]
     pub async fn open_shell_cb<F>(&self, cols: u32, rows: u32, on_output: F) -> TxResult<ShellHandle>
     where
@@ -671,7 +687,7 @@ impl SshSession {
     ) -> TxResult<ForwardHandle> {
         let port = self.inner.handle.lock().await.tcpip_forward(remote_bind.clone(), remote_port).await?;
         let port = if port == 0 { remote_port } else { port };
-        self.inner.forwards.lock().unwrap().insert(port, (local_host, local_port as u16));
+        lock(&self.inner.forwards).insert(port, (local_host, local_port as u16));
         Ok(ForwardHandle { bound_port: port, abort: None, remote: Some((self.clone(), remote_bind, port)) })
     }
 
@@ -777,9 +793,6 @@ mod kbd_tests {
     fn other_prompts_never_get_the_password() {
         assert_eq!(plan_kbd_round(Some("pw"), &[p("Verification code: ", false)], true), KbdPlan::Ask);
         assert_eq!(plan_kbd_round(Some("pw"), &[p("Password: ", true)], true), KbdPlan::Ask);
-        assert_eq!(
-            plan_kbd_round(Some("pw"), &[p("Password: ", false), p("OTP: ", false)], true),
-            KbdPlan::Ask
-        );
+        assert_eq!(plan_kbd_round(Some("pw"), &[p("Password: ", false), p("OTP: ", false)], true), KbdPlan::Ask);
     }
 }

@@ -1,16 +1,21 @@
 //! SSH key generation, import and export (ssh-key crate through russh).
 
 use russh::keys::{decode_secret_key, HashAlg, PrivateKey};
-use ssh_key::{private::{KeypairData, RsaKeypair}, Algorithm, LineEnding};
+use ssh_key::{
+    private::{KeypairData, RsaKeypair},
+    Algorithm, LineEnding,
+};
 
 use super::error::{TxError, TxResult};
 use flutter_rust_bridge::frb;
 
+/// Key algorithms the app can generate.
 pub enum KeyKind {
     Ed25519,
     Rsa4096,
 }
 
+/// A key pair in OpenSSH text form with its fingerprint.
 pub struct KeyPairInfo {
     /// Unencrypted OpenSSH private key (or encrypted when a passphrase was
     /// given to [`generate_key`]).
@@ -46,6 +51,7 @@ pub async fn generate_key(kind: KeyKind, comment: String, passphrase: Option<Str
         .map_err(|e| TxError::Key(e.to_string()))?
 }
 
+/// Generates a key pair; the private half is encrypted when `passphrase` is set.
 #[frb(ignore)]
 pub fn generate_key_sync(kind: KeyKind, comment: &str, passphrase: Option<&str>) -> TxResult<KeyPairInfo> {
     let mut key = match kind {
@@ -127,10 +133,7 @@ mod tests {
         let enc = generate_key_sync(KeyKind::Ed25519, "enc", Some("hunter2")).unwrap();
         assert!(enc.encrypted);
         assert!(matches!(import_key(enc.private_openssh.clone(), None), Err(TxError::PassphraseRequired)));
-        assert!(matches!(
-            import_key(enc.private_openssh.clone(), Some("nope".into())),
-            Err(TxError::WrongPassphrase)
-        ));
+        assert!(matches!(import_key(enc.private_openssh.clone(), Some("nope".into())), Err(TxError::WrongPassphrase)));
         let ok = import_key(enc.private_openssh, Some("hunter2".into())).unwrap();
         assert!(!ok.encrypted);
         assert_eq!(ok.fingerprint, enc.fingerprint);

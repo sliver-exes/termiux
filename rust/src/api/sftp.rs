@@ -1,6 +1,9 @@
 //! SFTP (russh-sftp) over an SSH session.
 
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use flutter_rust_bridge::frb;
 use russh_sftp::{client::SftpSession, protocol::OpenFlags};
@@ -19,6 +22,7 @@ const S_IFMT: u32 = 0o170000;
 const S_IFDIR: u32 = 0o040000;
 const S_IFLNK: u32 = 0o120000;
 
+/// One directory entry as the UI shows it.
 pub struct SftpEntryInfo {
     pub name: String,
     pub is_dir: bool,
@@ -34,6 +38,7 @@ pub struct SftpEntryInfo {
     pub symlink_target: Option<String>,
 }
 
+/// Progress of one file transfer, reported while it runs.
 pub struct TransferProgress {
     pub transferred: u64,
     /// 0 when unknown.
@@ -41,6 +46,7 @@ pub struct TransferProgress {
     pub done: bool,
 }
 
+/// An open SFTP subsystem on one SSH session.
 #[frb(opaque)]
 pub struct SftpHandle {
     s: Arc<SftpSession>,
@@ -53,6 +59,7 @@ pub struct SftpWriter {
     written: Mutex<u64>,
 }
 
+/// Opens the SFTP subsystem on `session`.
 pub async fn sftp_open(session: &SshSession) -> TxResult<SftpHandle> {
     let ch = session.open_session_channel().await?;
     ch.request_subsystem(true, "sftp").await?;
@@ -64,7 +71,12 @@ fn lossy(s: impl AsRef<[u8]>) -> String {
     String::from_utf8_lossy(s.as_ref()).to_string()
 }
 
-fn entry(name: String, a: &russh_sftp::protocol::FileAttributes, lstat_mode: Option<u32>, target: Option<String>) -> SftpEntryInfo {
+fn entry(
+    name: String,
+    a: &russh_sftp::protocol::FileAttributes,
+    lstat_mode: Option<u32>,
+    target: Option<String>,
+) -> SftpEntryInfo {
     let mode = a.permissions;
     let l_is_link = lstat_mode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false);
     SftpEntryInfo {
@@ -81,10 +93,12 @@ fn entry(name: String, a: &russh_sftp::protocol::FileAttributes, lstat_mode: Opt
 }
 
 impl SftpHandle {
+    /// Closes the SFTP channel; later calls fail.
     pub async fn close(&self) {
         let _ = self.s.close().await;
     }
 
+    /// Resolves `path` to an absolute path on the server.
     pub async fn canonicalize(&self, path: String) -> TxResult<String> {
         Ok(lossy(self.s.canonicalize(path).await?))
     }
@@ -115,6 +129,7 @@ impl SftpHandle {
         Ok(out)
     }
 
+    /// Reads the attributes of `path`, following symlinks.
     pub async fn stat(&self, path: String) -> TxResult<SftpEntryInfo> {
         let name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or("/").to_string();
         let l = self.s.symlink_metadata(path.clone()).await?;
@@ -126,22 +141,27 @@ impl SftpHandle {
         Ok(entry(name, &l, l.permissions, None))
     }
 
+    /// True when `path` exists.
     pub async fn exists(&self, path: String) -> TxResult<bool> {
         Ok(self.s.try_exists(path).await?)
     }
 
+    /// Creates the directory `path`.
     pub async fn mkdir(&self, path: String) -> TxResult<()> {
         Ok(self.s.create_dir(path).await?)
     }
 
+    /// Renames or moves `from` to `to`.
     pub async fn rename(&self, from: String, to: String) -> TxResult<()> {
         Ok(self.s.rename(from, to).await?)
     }
 
+    /// Deletes the file `path`.
     pub async fn remove_file(&self, path: String) -> TxResult<()> {
         Ok(self.s.remove_file(path).await?)
     }
 
+    /// Deletes the empty directory `path`.
     pub async fn remove_dir(&self, path: String) -> TxResult<()> {
         Ok(self.s.remove_dir(path).await?)
     }
@@ -184,6 +204,7 @@ impl SftpHandle {
         Ok(self.s.symlink(target, link_path).await?)
     }
 
+    /// Returns the target of the symlink `path`.
     pub async fn read_link(&self, path: String) -> TxResult<String> {
         Ok(lossy(self.s.read_link(path).await?))
     }
@@ -197,6 +218,7 @@ impl SftpHandle {
         Ok(lossy(self.s.read(path).await?))
     }
 
+    /// Replaces the file `path` with UTF-8 `text`.
     pub async fn write_text(&self, path: String, text: String) -> TxResult<()> {
         Ok(self.s.write(path, text.as_bytes()).await?)
     }
@@ -206,6 +228,7 @@ impl SftpHandle {
         self.read_cb(&path, offset, |b| sink.add(b).is_ok()).await
     }
 
+    /// Streams `path` from `offset` to `on_chunk`; the callback returns false to stop.
     #[frb(ignore)]
     pub async fn read_cb(&self, path: &str, offset: u64, on_chunk: impl Fn(Vec<u8>) -> bool) -> TxResult<()> {
         let mut f = self.s.open(path.to_string()).await?;
@@ -227,10 +250,7 @@ impl SftpHandle {
 
     /// Opens (create or truncate) a file for streaming writes.
     pub async fn open_writer(&self, path: String) -> TxResult<SftpWriter> {
-        let f = self
-            .s
-            .open_with_flags(path, OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
-            .await?;
+        let f = self.s.open_with_flags(path, OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE).await?;
         Ok(SftpWriter { f: Mutex::new(f), written: Mutex::new(0) })
     }
 
@@ -349,6 +369,7 @@ impl SftpWriter {
         Ok(*w)
     }
 
+    /// Flushes and closes the remote file.
     pub async fn finish(&self) -> TxResult<()> {
         let mut f = self.f.lock().await;
         f.flush().await?;

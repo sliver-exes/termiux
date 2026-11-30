@@ -10,19 +10,24 @@
 //!   detected before any record is touched.
 
 use argon2::{Algorithm, Argon2, Params, Version};
-use chacha20poly1305::{aead::{Aead, KeyInit, Payload}, XChaCha20Poly1305, XNonce};
+use chacha20poly1305::{
+    aead::{Aead, KeyInit, Payload},
+    XChaCha20Poly1305, XNonce,
+};
 use flutter_rust_bridge::frb;
 use serde::{Deserialize, Serialize};
 
 use super::common::{hex, rand_bytes, unhex};
 use super::error::{TxError, TxResult};
 
+/// Format byte of sealed data (XChaCha20-Poly1305).
 pub const SEAL_VERSION: u8 = 2;
 const NONCE_LEN: usize = 24;
 const TAG_LEN: usize = 16;
 const CHECK_PLAIN: &[u8] = b"termiux-vault-check";
 const CHECK_AAD: &[u8] = b"termiux-keycheck";
 
+/// Argon2id cost parameters and salt.
 #[derive(Clone, Debug)]
 pub struct KdfParams {
     pub m_kib: u32,
@@ -42,6 +47,7 @@ struct HeaderJson {
     check: String,
 }
 
+/// A new vault: its header and derived key.
 pub struct VaultCreated {
     /// JSON header to store next to the vault (no secrets in it).
     pub header_json: String,
@@ -49,11 +55,13 @@ pub struct VaultCreated {
     pub key: Vec<u8>,
 }
 
+/// Default Argon2id parameters with a fresh salt.
 #[frb(sync)]
 pub fn vault_default_params() -> KdfParams {
     KdfParams { m_kib: 64 * 1024, t: 3, p: 1, salt: rand_bytes(16) }
 }
 
+/// `len` random bytes from the OS generator.
 #[frb(sync)]
 pub fn random_bytes(len: u32) -> Vec<u8> {
     rand_bytes(len as usize)
@@ -69,8 +77,7 @@ fn derive(passphrase: &str, p: &KdfParams) -> TxResult<Vec<u8>> {
     let params = Params::new(p.m_kib, p.t, p.p, Some(32)).map_err(|e| TxError::Vault(e.to_string()))?;
     let a = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
     let mut out = vec![0u8; 32];
-    a.hash_password_into(passphrase.as_bytes(), &p.salt, &mut out)
-        .map_err(|e| TxError::Vault(e.to_string()))?;
+    a.hash_password_into(passphrase.as_bytes(), &p.salt, &mut out).map_err(|e| TxError::Vault(e.to_string()))?;
     Ok(out)
 }
 
@@ -85,14 +92,13 @@ fn cipher(key: &[u8]) -> TxResult<XChaCha20Poly1305> {
     XChaCha20Poly1305::new_from_slice(key).map_err(|_| TxError::Vault("key must be 32 bytes".into()))
 }
 
+/// Encrypts `plain`; output is `version | nonce | ciphertext | tag`.
 #[frb(sync)]
 pub fn vault_seal(key: Vec<u8>, plain: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8>> {
     let c = cipher(&key)?;
     let nonce = rand_bytes(NONCE_LEN);
     let n = XNonce::try_from(nonce.as_slice()).map_err(|_| TxError::Vault("bad nonce".into()))?;
-    let ct = c
-        .encrypt(&n, Payload { msg: &plain, aad: &aad })
-        .map_err(|_| TxError::Vault("seal failed".into()))?;
+    let ct = c.encrypt(&n, Payload { msg: &plain, aad: &aad }).map_err(|_| TxError::Vault("seal failed".into()))?;
     let mut out = Vec::with_capacity(1 + NONCE_LEN + ct.len());
     out.push(SEAL_VERSION);
     out.extend_from_slice(&nonce);
@@ -100,6 +106,7 @@ pub fn vault_seal(key: Vec<u8>, plain: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8
     Ok(out)
 }
 
+/// Decrypts data from [`vault_seal`]; fails on a wrong key, AAD or tampering.
 #[frb(sync)]
 pub fn vault_open(key: Vec<u8>, sealed: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8>> {
     if sealed.len() < 1 + NONCE_LEN + TAG_LEN {
@@ -114,16 +121,19 @@ pub fn vault_open(key: Vec<u8>, sealed: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u
         .map_err(|_| TxError::Vault("Wrong key or corrupted data".into()))
 }
 
+/// True when `sealed` has the current format byte and a plausible length.
 #[frb(sync)]
 pub fn vault_is_v2(sealed: Vec<u8>) -> bool {
     sealed.first() == Some(&SEAL_VERSION) && sealed.len() >= 1 + NONCE_LEN + TAG_LEN
 }
 
+/// Makes a small blob that proves a key is the right one without revealing it.
 #[frb(sync)]
 pub fn vault_make_key_check(key: Vec<u8>) -> TxResult<Vec<u8>> {
     vault_seal(key, CHECK_PLAIN.to_vec(), CHECK_AAD.to_vec())
 }
 
+/// Checks `key` against a blob from [`vault_make_key_check`].
 #[frb(sync)]
 pub fn vault_verify_key(key: Vec<u8>, check: Vec<u8>) -> bool {
     matches!(vault_open(key, check, CHECK_AAD.to_vec()), Ok(p) if p == CHECK_PLAIN)
@@ -143,10 +153,7 @@ pub async fn vault_create(passphrase: String, params: Option<KdfParams>) -> TxRe
         salt: hex(&params.salt),
         check: hex(&check),
     };
-    Ok(VaultCreated {
-        header_json: serde_json::to_string(&h).map_err(|e| TxError::Vault(e.to_string()))?,
-        key,
-    })
+    Ok(VaultCreated { header_json: serde_json::to_string(&h).map_err(|e| TxError::Vault(e.to_string()))?, key })
 }
 
 /// Derives the key for [header_json] and checks it. `Err(Vault("wrong passphrase"))`

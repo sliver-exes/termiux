@@ -1,8 +1,11 @@
 //! Shared helpers: cancellation token, init hook, shell quoting.
 
 use flutter_rust_bridge::frb;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use tokio::sync::watch;
 
+/// Runs once when the Rust library loads: installs the default panic and logging hooks.
 #[frb(init)]
 pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
@@ -16,17 +19,20 @@ pub struct CancelToken {
 }
 
 impl CancelToken {
+    /// Creates a token that is not cancelled.
     #[frb(sync)]
     pub fn new() -> CancelToken {
         let (tx, _rx) = watch::channel(false);
         CancelToken { tx: std::sync::Arc::new(tx) }
     }
 
+    /// Requests cancellation; idempotent, wakes every waiter.
     #[frb(sync)]
     pub fn cancel(&self) {
         self.tx.send_replace(true);
     }
 
+    /// True once [`cancel`](Self::cancel) was called.
     #[frb(sync)]
     pub fn is_cancelled(&self) -> bool {
         *self.tx.borrow()
@@ -83,4 +89,12 @@ mod tests {
     fn hexrt() {
         assert_eq!(unhex(&hex(&[1, 2, 255])).unwrap(), vec![1, 2, 255]);
     }
+}
+
+/// Locks `m`, recovering the data if another thread panicked while holding
+/// it: every guarded value here stays valid on its own, so a poisoned lock
+/// must not take the whole connection down.
+#[frb(ignore)]
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }

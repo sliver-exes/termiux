@@ -1,6 +1,8 @@
 //! Integration tests against two real sshd containers (see docker/run.sh).
 //! Skipped (pass trivially) when TX_A_PORT is not set.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -10,8 +12,8 @@ use rust_lib_termiux::api::{
     common::CancelToken,
     error::TxError,
     keys::{generate_key_sync, import_key, KeyKind},
-    ssh::*,
     sftp::sftp_open,
+    ssh::*,
     transfer::*,
 };
 
@@ -54,16 +56,24 @@ fn accept_all() -> Verifier {
 }
 
 async fn conn_a_pw() -> SshSession {
-    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], accept_all(), no_kbd()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), pw_auth("TX_PASS_A"), vec![], accept_all(), no_kbd())
+        .await
+        .unwrap()
 }
 async fn conn_a_key() -> SshSession {
-    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd())
+        .await
+        .unwrap()
 }
 async fn conn_b_key() -> SshSession {
-    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), key_auth("TX_KEY", None), vec![], accept_all(), no_kbd())
+        .await
+        .unwrap()
 }
 async fn conn_b_pw() -> SshSession {
-    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], accept_all(), no_kbd()).await.unwrap()
+    ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], accept_all(), no_kbd())
+        .await
+        .unwrap()
 }
 
 async fn sh(s: &SshSession, cmd: &str) -> String {
@@ -104,7 +114,8 @@ async fn key_auth_plain_and_encrypted_import() {
     assert!(matches!(r, Err(TxError::WrongPassphrase)));
     // A freshly generated key is not authorized.
     let k = generate_key_sync(KeyKind::Ed25519, "fresh", None).unwrap();
-    let a = SshAuth { username: "tx".into(), password: None, private_key_pem: Some(k.private_openssh), passphrase: None };
+    let a =
+        SshAuth { username: "tx".into(), password: None, private_key_pem: Some(k.private_openssh), passphrase: None };
     let r = ssh_connect_core(ep(&env("TX_A_PORT").unwrap()), a, vec![], accept_all(), no_kbd()).await;
     assert!(matches!(r, Err(TxError::AuthFailed)));
 }
@@ -137,7 +148,8 @@ async fn tofu_and_mismatch_callbacks() {
         sb.lock().unwrap().push(i);
         Box::pin(async { true })
     });
-    let _b = ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], vb, no_kbd()).await.unwrap();
+    let _b =
+        ssh_connect_core(ep(&env("TX_B_PORT").unwrap()), pw_auth("TX_PASS_B"), vec![], vb, no_kbd()).await.unwrap();
     let fp_b = seen_b.lock().unwrap()[0].fingerprint.clone();
     assert!(matches!(evaluate_known_host(Some(info.fingerprint.clone()), fp_b), HostTrust::Mismatch));
 
@@ -215,9 +227,11 @@ async fn sftp_round_trip() {
 
     let progress = Arc::new(Mutex::new(Vec::new()));
     let p2 = progress.clone();
-    f.upload_cb(local.to_str().unwrap(), &format!("{dir}/up.bin"), &CancelToken::new(), move |p| p2.lock().unwrap().push((p.transferred, p.total, p.done)))
-        .await
-        .unwrap();
+    f.upload_cb(local.to_str().unwrap(), &format!("{dir}/up.bin"), &CancelToken::new(), move |p| {
+        p2.lock().unwrap().push((p.transferred, p.total, p.done))
+    })
+    .await
+    .unwrap();
     let last = *progress.lock().unwrap().last().unwrap();
     assert_eq!(last, (3_000_000, 3_000_000, true));
 
@@ -321,11 +335,7 @@ async fn forwards_local_remote_dynamic() {
         }
     });
     let fr = s.forward_remote("127.0.0.1".into(), 0, "127.0.0.1".into(), eport as u32).await.unwrap();
-    let out = sh(
-        &s,
-        &format!("exec 3<>/dev/tcp/127.0.0.1/{}; echo ping-remote >&3; head -1 <&3", fr.port()),
-    )
-    .await;
+    let out = sh(&s, &format!("exec 3<>/dev/tcp/127.0.0.1/{}; echo ping-remote >&3; head -1 <&3", fr.port())).await;
     assert_eq!(out.trim(), "ping-remote");
     fr.stop().await;
 }
@@ -344,7 +354,10 @@ async fn jump_host() {
     });
     let s = ssh_connect_core(target, key_auth("TX_KEY", None), hops, v, no_kbd()).await.unwrap();
     assert_eq!(sh(&s, "hostname").await.trim(), "tx-b");
-    assert_eq!(*seen.lock().unwrap(), vec!["127.0.0.1:".to_string() + &env("TX_A_PORT").unwrap(), "tx-b:22".to_string()]);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec!["127.0.0.1:".to_string() + &env("TX_A_PORT").unwrap(), "tx-b:22".to_string()]
+    );
 }
 
 async fn prepare_source(a: &SshSession, mb: u32) {
@@ -356,7 +369,13 @@ async fn assert_cleaned(a: &SshSession, b: &SshSession) {
     assert_eq!(sh(b, "grep -c termiux-temp ~/.ssh/authorized_keys").await.trim(), "0", "marker left on destination");
 }
 
-async fn run_s2s(a: &SshSession, b_session: Option<SshSession>, auth: DestAuth, dest_path: &str, prefer_scp: bool) -> (TxResult2, Vec<String>) {
+async fn run_s2s(
+    a: &SshSession,
+    b_session: Option<SshSession>,
+    auth: DestAuth,
+    dest_path: &str,
+    prefer_scp: bool,
+) -> (TxResult2, Vec<String>) {
     let events: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
     let e2 = events.clone();
     let req = TransferRequest {
@@ -434,7 +453,13 @@ async fn s2s_scp_fallback_and_unreachable_and_cancel() {
     // Unreachable destination: typed error, nothing created.
     let req = TransferRequest {
         source_path: "/home/tx/s2s-src/".into(),
-        dest: DestSpec { host: "tx-b".into(), port: 2, username: "tx".into(), auth: DestAuth::Key, host_key_openssh: env("TX_B_HOSTKEY").unwrap() },
+        dest: DestSpec {
+            host: "tx-b".into(),
+            port: 2,
+            username: "tx".into(),
+            auth: DestAuth::Key,
+            host_key_openssh: env("TX_B_HOSTKEY").unwrap(),
+        },
         dest_path: "/tmp/x".into(),
         prefer_scp: false,
     };
@@ -452,7 +477,13 @@ async fn s2s_scp_fallback_and_unreachable_and_cancel() {
     });
     let req = TransferRequest {
         source_path: "/home/tx/s2s-src/".into(),
-        dest: DestSpec { host: "tx-b".into(), port: 22, username: "tx".into(), auth: DestAuth::Key, host_key_openssh: env("TX_B_HOSTKEY").unwrap() },
+        dest: DestSpec {
+            host: "tx-b".into(),
+            port: 22,
+            username: "tx".into(),
+            auth: DestAuth::Key,
+            host_key_openssh: env("TX_B_HOSTKEY").unwrap(),
+        },
         dest_path: "/home/tx/s2s-cancel/".into(),
         prefer_scp: false,
     };

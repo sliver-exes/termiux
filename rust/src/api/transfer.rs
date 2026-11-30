@@ -2,8 +2,8 @@
 //! directly, never through the phone. The app only drives the source over an
 //! SSH exec channel and watches rsync/scp progress.
 
-use flutter_rust_bridge::frb;
 use crate::frb_generated::RustAutoOpaque;
+use flutter_rust_bridge::frb;
 
 use super::common::{shell_quote, CancelToken};
 use super::error::{TxError, TxResult};
@@ -11,6 +11,7 @@ use super::keys::{generate_key_sync, KeyKind};
 use super::ssh::SshSession;
 use crate::frb_generated::StreamSink;
 
+/// How the source host authenticates to the destination.
 pub enum DestAuth {
     /// The destination connection used a key: an ephemeral restricted key is
     /// installed in its authorized_keys for the duration of the transfer.
@@ -20,6 +21,7 @@ pub enum DestAuth {
     Password(String),
 }
 
+/// The destination host of a server-to-server transfer.
 pub struct DestSpec {
     /// Address as the SOURCE host reaches it.
     pub host: String,
@@ -30,6 +32,7 @@ pub struct DestSpec {
     pub host_key_openssh: String,
 }
 
+/// A transfer run from the source host to a destination host.
 pub struct TransferRequest {
     pub source_path: String,
     pub dest: DestSpec,
@@ -38,6 +41,7 @@ pub struct TransferRequest {
     pub prefer_scp: bool,
 }
 
+/// Progress events of a running transfer.
 pub enum TransferEvent {
     Started { tool: String },
     Progress { bytes: u64, percent: u32, rate: String, eta: String },
@@ -45,6 +49,7 @@ pub enum TransferEvent {
     Finished { exit_code: i32, cleanup_ok: bool },
 }
 
+/// Outcome of a finished transfer.
 pub struct TransferSummary {
     pub tool: String,
     pub exit_code: i32,
@@ -82,7 +87,11 @@ async fn shared(d: Option<RustAutoOpaque<SshSession>>) -> Option<SshSession> {
 fn safe_token(s: &str, what: &str) -> TxResult<()> {
     let ok = !s.is_empty()
         && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']' | '%' | '@'));
-    if ok { Ok(()) } else { Err(TxError::Transfer(format!("unsafe {what}: {s:?}"))) }
+    if ok {
+        Ok(())
+    } else {
+        Err(TxError::Transfer(format!("unsafe {what}: {s:?}")))
+    }
 }
 
 /// `1,234,567  45%   10.00MB/s    0:00:12 (xfr#1, to-chk=0/3)` -> parts.
@@ -93,7 +102,9 @@ pub fn parse_rsync_progress(line: &str) -> Option<(u64, u32, String, String)> {
         return None;
     }
     let bytes_tok = t[0];
-    if !bytes_tok.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '.') || !bytes_tok.chars().any(|c| c.is_ascii_digit()) {
+    if !bytes_tok.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '.')
+        || !bytes_tok.chars().any(|c| c.is_ascii_digit())
+    {
         return None;
     }
     let pct = t[1].strip_suffix('%')?.parse::<u32>().ok()?;
@@ -155,15 +166,24 @@ async fn preflight(
 
     // 3. temp dir on the source (mode 700)
     let r = source
-        .exec("umask 077; d=$(mktemp -d \"${TMPDIR:-/tmp}/termiux-XXXXXXXX\") && chmod 700 \"$d\" && printf '%s' \"$d\"".into(), None, 15)
+        .exec(
+            "umask 077; d=$(mktemp -d \"${TMPDIR:-/tmp}/termiux-XXXXXXXX\") && chmod 700 \"$d\" && printf '%s' \"$d\""
+                .into(),
+            None,
+            15,
+        )
         .await?;
     let tmp = String::from_utf8_lossy(&r.stdout).trim().to_string();
-    if r.exit_code != Some(0) || !tmp.contains("/termiux-") || tmp.chars().any(|c| c.is_whitespace() || c == '\'' || c == '"') {
+    if r.exit_code != Some(0)
+        || !tmp.contains("/termiux-")
+        || tmp.chars().any(|c| c.is_whitespace() || c == '\'' || c == '"')
+    {
         return Err(TxError::Transfer(format!("could not create a temp dir on the source ({tmp:?})")));
     }
     Ok((tool, has("setsid"), tmp))
 }
 
+/// Runs the transfer on the source host with rsync or scp.
 #[frb(ignore)]
 pub async fn transfer_core(
     source: &SshSession,
@@ -184,7 +204,9 @@ pub async fn transfer_core(
     let marker = format!("termiux-temp-{}", uuid::Uuid::new_v4());
     let mut key_installed = false;
 
-    let outcome = run_transfer(source, dest_session, req, cancel, emit, tool, &tmp, &marker, &mut key_installed, has_setsid).await;
+    let outcome =
+        run_transfer(source, dest_session, req, cancel, emit, tool, &tmp, &marker, &mut key_installed, has_setsid)
+            .await;
 
     // Cleanup, always.
     let cleanup_ok = cleanup(source, dest_session, &tmp, &marker, key_installed).await;
@@ -219,7 +241,7 @@ async fn setup_auth(
     let ssh_opts;
     match &d.auth {
         DestAuth::Key => {
-            let sess = dest_session.expect("checked");
+            let sess = dest_session.ok_or_else(|| TxError::Transfer("key auth needs a destination session".into()))?;
             let k = generate_key_sync(KeyKind::Ed25519, marker, None)?;
             let pubkey = k.public_openssh.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
             let line = format!("restrict {pubkey} {marker}");
@@ -239,8 +261,10 @@ async fn setup_auth(
         }
         DestAuth::Password(pw) => {
             put_file(source, &format!("{tmp}/pw"), pw.as_bytes(), false).await?;
-            put_file(source, &format!("{tmp}/askpass.sh"), format!("#!/bin/sh\ncat {tmp}/pw\n").as_bytes(), true).await?;
-            env = format!("export SSH_ASKPASS={tmp}/askpass.sh SSH_ASKPASS_REQUIRE=force DISPLAY=\"${{DISPLAY:-:0}}\"\n");
+            put_file(source, &format!("{tmp}/askpass.sh"), format!("#!/bin/sh\ncat {tmp}/pw\n").as_bytes(), true)
+                .await?;
+            env =
+                format!("export SSH_ASKPASS={tmp}/askpass.sh SSH_ASKPASS_REQUIRE=force DISPLAY=\"${{DISPLAY:-:0}}\"\n");
             ssh_opts = format!(
                 "-o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 {}",
                 ssh_common_opts(tmp)
@@ -267,7 +291,8 @@ async fn run_transfer(
     let d = &req.dest;
     let (env, ssh_opts) = setup_auth(source, dest_session, d, tmp, marker, key_installed).await?;
 
-    let hostpart = if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
+    let hostpart =
+        if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
     let remote = shell_quote(&format!("{}@{}:{}", d.username, hostpart, req.dest_path));
     let src = shell_quote(&req.source_path);
     let cmd = if tool == "rsync" {
@@ -282,7 +307,11 @@ async fn run_transfer(
     put_file(source, &format!("{tmp}/run.sh"), script.as_bytes(), true).await?;
 
     emit(TransferEvent::Started { tool: tool.to_string() });
-    let launcher = if has_setsid { format!("( setsid sh {tmp}/run.sh ) </dev/null") } else { format!("( sh {tmp}/run.sh ) </dev/null") };
+    let launcher = if has_setsid {
+        format!("( setsid sh {tmp}/run.sh ) </dev/null")
+    } else {
+        format!("( sh {tmp}/run.sh ) </dev/null")
+    };
 
     let mut buf: Vec<u8> = Vec::new();
     let mut tail: Vec<String> = Vec::new();
@@ -349,10 +378,7 @@ async fn cleanup(source: &SshSession, dest: Option<&SshSession>, tmp: &str, mark
             None => false,
         };
     }
-    let rm = format!(
-        "case {t} in */termiux-*) rm -rf {t};; esac; [ ! -e {t} ] && echo GONE",
-        t = shell_quote(tmp)
-    );
+    let rm = format!("case {t} in */termiux-*) rm -rf {t};; esac; [ ! -e {t} ] && echo GONE", t = shell_quote(tmp));
     ok &= match source.exec(rm, None, 20).await {
         Ok(r) => String::from_utf8_lossy(&r.stdout).contains("GONE"),
         Err(_) => false,
@@ -379,6 +405,7 @@ async fn remove_marker(d: &SshSession, marker: &str) -> bool {
 // transfer survives the app closing, the phone sleeping or a disconnect.
 // ---------------------------------------------------------------------------
 
+/// A transfer that keeps running on the server after the app closes.
 pub struct DetachedRequest {
     /// Files and folders on the source host. Folders are copied whole.
     pub source_paths: Vec<String>,
@@ -398,6 +425,7 @@ pub struct DetachedTransfer {
     pub pid: i64,
 }
 
+/// Lifecycle of a detached transfer.
 pub enum DetachedState {
     Running,
     /// The script ended; `exit_code` 0 is success, 143 is cancelled.
@@ -408,6 +436,7 @@ pub enum DetachedState {
     Gone,
 }
 
+/// One poll of a detached transfer.
 pub struct DetachedPoll {
     pub state: DetachedState,
     pub exit_code: i32,
@@ -422,7 +451,10 @@ pub struct DetachedPoll {
 }
 
 fn valid_tmp(tmp: &str) -> TxResult<()> {
-    if tmp.contains("/termiux-") && !tmp.chars().any(|c| c.is_whitespace() || c == '\'' || c == '"' || c == '$' || c == '`' || c == '\\') && !tmp.contains("..") {
+    if tmp.contains("/termiux-")
+        && !tmp.chars().any(|c| c.is_whitespace() || c == '\'' || c == '"' || c == '$' || c == '`' || c == '\\')
+        && !tmp.contains("..")
+    {
         Ok(())
     } else {
         Err(TxError::Transfer(format!("bad transfer dir {tmp:?}")))
@@ -439,8 +471,17 @@ fn marker_removal_cmd(marker: &str) -> String {
 }
 
 /// Builds the detached run.sh. [rsync_or_scp] is the full transfer command.
-fn detached_script(tmp: &str, env: &str, cmd: &str, ssh_opts: &str, d: &DestSpec, key_mode: bool, marker: &str) -> String {
-    let hostpart = if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
+fn detached_script(
+    tmp: &str,
+    env: &str,
+    cmd: &str,
+    ssh_opts: &str,
+    d: &DestSpec,
+    key_mode: bool,
+    marker: &str,
+) -> String {
+    let hostpart =
+        if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
     let key_cleanup = if key_mode {
         format!(
             "  ssh {ssh_opts} -p {port} {user}@{host} {rm} </dev/null >/dev/null 2>&1 || ok=0\n",
@@ -489,7 +530,17 @@ pub async fn transfer_start_detached(
     let (tool, has_setsid, tmp) = preflight(source, dest_session.as_ref(), d, request.prefer_scp).await?;
     let marker = format!("termiux-temp-{}", uuid::Uuid::new_v4());
     let mut key_installed = false;
-    let started = start_detached_inner(source, dest_session.as_ref(), &request, tool, &tmp, &marker, &mut key_installed, has_setsid).await;
+    let started = start_detached_inner(
+        source,
+        dest_session.as_ref(),
+        &request,
+        tool,
+        &tmp,
+        &marker,
+        &mut key_installed,
+        has_setsid,
+    )
+    .await;
     match started {
         Ok(pid) => Ok(DetachedTransfer { tool: tool.to_string(), tmp, marker, pid }),
         Err(e) => {
@@ -512,13 +563,17 @@ async fn start_detached_inner(
 ) -> TxResult<i64> {
     let d = &req.dest;
     let (env, ssh_opts) = setup_auth(source, dest_session, d, tmp, marker, key_installed).await?;
-    let hostpart = if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
+    let hostpart =
+        if d.host.contains(':') && !d.host.starts_with('[') { format!("[{}]", d.host) } else { d.host.clone() };
     let dest_dir = if req.dest_path.ends_with('/') { req.dest_path.clone() } else { format!("{}/", req.dest_path) };
     let remote = shell_quote(&format!("{}@{}:{}", d.username, hostpart, dest_dir));
     let srcs: Vec<String> = req.source_paths.iter().map(|p| shell_quote(p.trim_end_matches('/'))).collect();
     let srcs = srcs.join(" ");
     let cmd = if tool == "rsync" {
-        format!("rsync -a -s --partial --no-inc-recursive --info=progress2 -e \"ssh {ssh_opts} -p {}\" -- {srcs} {remote}", d.port)
+        format!(
+            "rsync -a -s --partial --no-inc-recursive --info=progress2 -e \"ssh {ssh_opts} -p {}\" -- {srcs} {remote}",
+            d.port
+        )
     } else {
         format!("scp -r -p {ssh_opts} -P {} {srcs} {remote}", d.port)
     };
@@ -530,7 +585,10 @@ async fn start_detached_inner(
         t = shell_quote(tmp)
     );
     let r = source.exec(launch, None, 20).await?;
-    let pid: i64 = String::from_utf8_lossy(&r.stdout).trim().parse().map_err(|_| TxError::Transfer("the transfer did not start on the source".into()))?;
+    let pid: i64 = String::from_utf8_lossy(&r.stdout)
+        .trim()
+        .parse()
+        .map_err(|_| TxError::Transfer("the transfer did not start on the source".into()))?;
     Ok(pid)
 }
 
@@ -556,6 +614,7 @@ pub fn parse_log_tail(log: &str) -> (Option<(u64, u32, String, String)>, String)
     (last, other.join("\n"))
 }
 
+/// Parses the output of the poll script into a [`DetachedPoll`].
 #[frb(ignore)]
 pub fn parse_poll_output(out: &str) -> DetachedPoll {
     let mut poll = DetachedPoll {
@@ -621,7 +680,12 @@ pub async fn transfer_cancel_detached(source: &SshSession, tmp: String, pid: i64
 /// Final cleanup once the app has seen the end: removes the temp dir and, when
 /// [dest_session] is given, any leftover marker line on the destination (used
 /// when the script died before its own cleanup). True when both are gone.
-pub async fn transfer_finalize_detached(source: &SshSession, dest_session: Option<RustAutoOpaque<SshSession>>, tmp: String, marker: String) -> TxResult<bool> {
+pub async fn transfer_finalize_detached(
+    source: &SshSession,
+    dest_session: Option<RustAutoOpaque<SshSession>>,
+    tmp: String,
+    marker: String,
+) -> TxResult<bool> {
     let dest_session = shared(dest_session).await;
     valid_tmp(&tmp)?;
     Ok(cleanup(source, dest_session.as_ref(), &tmp, &marker, dest_session.is_some()).await)
@@ -651,7 +715,9 @@ mod tests {
 
     #[test]
     fn poll_output_parsing() {
-        let p = parse_poll_output("RUNNING\nLOG\n  1,000  10%  1.00MB/s  0:01:00 (xfr#1, to-chk=1/2)\r  2,000  20%  2.00MB/s  0:00:30\n");
+        let p = parse_poll_output(
+            "RUNNING\nLOG\n  1,000  10%  1.00MB/s  0:01:00 (xfr#1, to-chk=1/2)\r  2,000  20%  2.00MB/s  0:00:30\n",
+        );
         assert!(matches!(p.state, DetachedState::Running));
         assert_eq!((p.bytes, p.percent, p.rate.as_str()), (2000, 20, "2.00MB/s"));
         let p = parse_poll_output("STATUS 0 1\nLOG\n");
@@ -665,8 +731,22 @@ mod tests {
 
     #[test]
     fn detached_script_cleans_up_itself() {
-        let d = DestSpec { host: "10.0.0.2".into(), port: 22, username: "u".into(), auth: DestAuth::Key, host_key_openssh: "ssh-ed25519 AAAA".into() };
-        let s = detached_script("/tmp/termiux-abc", "", "rsync -a x y", "-i /tmp/termiux-abc/id", &d, true, "termiux-temp-1");
+        let d = DestSpec {
+            host: "10.0.0.2".into(),
+            port: 22,
+            username: "u".into(),
+            auth: DestAuth::Key,
+            host_key_openssh: "ssh-ed25519 AAAA".into(),
+        };
+        let s = detached_script(
+            "/tmp/termiux-abc",
+            "",
+            "rsync -a x y",
+            "-i /tmp/termiux-abc/id",
+            &d,
+            true,
+            "termiux-temp-1",
+        );
         assert!(s.contains("authorized_keys") && s.contains("termiux-temp-1"));
         assert!(s.contains("rm -f \"$TMP/id\""));
         assert!(s.contains("echo \"$rc $ok\""));

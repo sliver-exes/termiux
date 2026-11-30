@@ -54,5 +54,6 @@ impl From<russh::keys::ssh_key::Error> for TxError {
     }
 }
 
+/// Result alias used by every fallible core call.
 #[frb(ignore)]
 pub type TxResult<T> = Result<T, TxError>;

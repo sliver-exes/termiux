@@ -2,7 +2,7 @@
 //! directly, never through the phone. The app only drives the source over an
 //! SSH exec channel and watches rsync/scp progress.
 
-use flutter_rust_bridge::frb;
+use flutter_rust_bridge::{frb, RustAutoOpaque};
 
 use super::common::{shell_quote, CancelToken};
 use super::error::{TxError, TxResult};
@@ -56,15 +56,26 @@ pub struct TransferSummary {
 /// already open in the app) is required for [DestAuth::Key].
 pub async fn transfer_server_to_server(
     source: &SshSession,
-    dest_session: Option<SshSession>,
+    dest_session: Option<RustAutoOpaque<SshSession>>,
     request: TransferRequest,
     sink: StreamSink<TransferEvent>,
     cancel: CancelToken,
 ) -> TxResult<TransferSummary> {
+    let dest_session = shared(dest_session).await;
     transfer_core(source, dest_session.as_ref(), &request, &cancel, &|e| {
         let _ = sink.add(e);
     })
     .await
+}
+
+/// The destination session stays owned by the app (Dart still holds it), so it
+/// is taken as a shared handle and cloned (cheap, it is an Arc inside). A plain
+/// `Option<SshSession>` argument would move it out and panic while Dart holds it.
+async fn shared(d: Option<RustAutoOpaque<SshSession>>) -> Option<SshSession> {
+    match d {
+        Some(x) => Some(x.read().await.clone()),
+        None => None,
+    }
 }
 
 fn safe_token(s: &str, what: &str) -> TxResult<()> {
@@ -461,9 +472,10 @@ exit $rc\n"
 /// Starts the transfer detached on the source and returns once it runs.
 pub async fn transfer_start_detached(
     source: &SshSession,
-    dest_session: Option<SshSession>,
+    dest_session: Option<RustAutoOpaque<SshSession>>,
     request: DetachedRequest,
 ) -> TxResult<DetachedTransfer> {
+    let dest_session = shared(dest_session).await;
     let d = &request.dest;
     safe_token(&d.host, "destination host")?;
     safe_token(&d.username, "destination user")?;
@@ -608,7 +620,8 @@ pub async fn transfer_cancel_detached(source: &SshSession, tmp: String, pid: i64
 /// Final cleanup once the app has seen the end: removes the temp dir and, when
 /// [dest_session] is given, any leftover marker line on the destination (used
 /// when the script died before its own cleanup). True when both are gone.
-pub async fn transfer_finalize_detached(source: &SshSession, dest_session: Option<SshSession>, tmp: String, marker: String) -> TxResult<bool> {
+pub async fn transfer_finalize_detached(source: &SshSession, dest_session: Option<RustAutoOpaque<SshSession>>, tmp: String, marker: String) -> TxResult<bool> {
+    let dest_session = shared(dest_session).await;
     valid_tmp(&tmp)?;
     Ok(cleanup(source, dest_session.as_ref(), &tmp, &marker, dest_session.is_some()).await)
 }
@@ -667,5 +680,16 @@ mod tests {
         assert!(valid_tmp("/tmp/x; rm -rf /").is_err());
         assert!(valid_tmp("/etc").is_err());
         assert!(valid_tmp("/tmp/termiux-../..").is_err());
+    }
+}
+
+#[cfg(test)]
+mod shared_tests {
+    use super::*;
+
+    #[test]
+    fn no_destination_session_stays_none() {
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        assert!(rt.block_on(shared(None)).is_none());
     }
 }

@@ -43,10 +43,24 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
   final _manager = SessionManager.instance;
   final _behavior = TerminalBehavior();
+  bool _showHint = false;
+
+  // First terminal session only: a dismissible line, never shown again.
+  Future<void> _maybeShowHint() async {
+    try {
+      final repo = AppSettingsRepository.instance;
+      if (await repo.getTerminalHintSeen()) return;
+      await repo.setTerminalHintSeen();
+      if (mounted) setState(() => _showHint = true);
+    } on Object {
+      // No preferences: no hint.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_maybeShowHint());
     _behavior.attach();
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -256,6 +270,31 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                   onAdd: () => unawaited(_newTab()),
                   color: theme.colorScheme.surfaceContainerHigh,
                 ),
+                if (_showHint)
+                  Material(
+                    key: const Key('terminalHint'),
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Long-press to select text, pinch to zoom.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('terminalHintDismiss'),
+                            tooltip: 'Dismiss',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => setState(() => _showHint = false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: TerminalPane(
                     key: ValueKey(current.id),

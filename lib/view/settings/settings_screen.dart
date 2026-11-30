@@ -14,12 +14,11 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: PageFrame(
           maxWidth: 640,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.only(top: 30, bottom: 16),
             children: const [
               AppearanceSettingsSection(),
               SizedBox(height: 8),

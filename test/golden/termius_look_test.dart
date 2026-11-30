@@ -102,7 +102,19 @@ void _walk(RenderObject ro, List<Map<String, Object?>> out) {
       });
     }
   }
-  ro.visitChildrenForSemantics((c) => _walk(c, out));
+  if (ro is RenderOffstage && ro.offstage) {
+    return;
+  }
+  if (ro is RenderIndexedStack) {
+    var n = 0;
+    ro.visitChildren((c) {
+      if (n++ == ro.index) {
+        _walk(c, out);
+      }
+    });
+    return;
+  }
+  ro.visitChildren((c) => _walk(c, out));
 }
 
 Future<void> _shoot(WidgetTester tester, String name) async {

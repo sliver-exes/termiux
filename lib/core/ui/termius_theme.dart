@@ -275,15 +275,20 @@ ThemeData buildTermiusTheme({
     dividerTheme: DividerThemeData(color: c.border, space: 1, thickness: 1),
     listTileTheme: ListTileThemeData(
       iconColor: c.muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 50,
+      minVerticalPadding: 15.5,
       titleTextStyle: TextStyle(
         fontFamily: font,
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontSize: 15,
+        height: 1.21,
+        fontWeight: FontWeight.w400,
         color: c.text,
       ),
       subtitleTextStyle: TextStyle(
         fontFamily: font,
-        fontSize: 14,
+        fontSize: 13,
+        height: 1.21,
         color: c.muted,
       ),
     ),

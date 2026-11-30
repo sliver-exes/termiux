@@ -142,4 +142,53 @@ class AppSettingsRepository {
         _displayScaleKey,
         clampDisplayScale(value),
       );
+
+  // Recent hosts (most recent first), for the "+" picker.
+  static const _recentHostsKey = 'recent_host_ids';
+  static const recentHostsMax = 5;
+
+  Future<List<String>> getRecentHostIds() async =>
+      (await SharedPreferences.getInstance()).getStringList(_recentHostsKey) ??
+      const [];
+
+  Future<void> pushRecentHost(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = [
+      id,
+      ...(prefs.getStringList(_recentHostsKey) ?? const <String>[]).where(
+        (e) => e != id,
+      ),
+    ];
+    await prefs.setStringList(_recentHostsKey, ids.take(recentHostsMax).toList());
+  }
+
+  // Delete confirmations for hosts and snippets (Undo covers them). Keys and
+  // identities always confirm.
+  static const _confirmDeleteKey = 'confirm_delete_hosts_snippets';
+
+  Future<bool> getConfirmDelete() async =>
+      (await SharedPreferences.getInstance()).getBool(_confirmDeleteKey) ??
+      false;
+
+  Future<void> setConfirmDelete(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_confirmDeleteKey, value);
+
+  // Terminal screen behaviour.
+  static const _keepScreenOnKey = 'terminal_keep_screen_on';
+  static const _orientationKey = 'terminal_orientation';
+
+  Future<bool> getKeepScreenOn() async =>
+      (await SharedPreferences.getInstance()).getBool(_keepScreenOnKey) ??
+      false;
+
+  Future<void> setKeepScreenOn(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_keepScreenOnKey, value);
+
+  /// 'auto' (default), 'portrait' or 'landscape'.
+  Future<String> getTerminalOrientation() async =>
+      (await SharedPreferences.getInstance()).getString(_orientationKey) ??
+      'auto';
+
+  Future<void> setTerminalOrientation(String value) async =>
+      (await SharedPreferences.getInstance()).setString(_orientationKey, value);
 }

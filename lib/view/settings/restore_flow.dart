@@ -69,6 +69,23 @@ Future<RestoreMode?> showRestorePreview(
   ),
 );
 
+/// User-facing text for a restore failure: a wrong passphrase, a damaged
+/// file and a backup from a newer version read differently.
+String describeRestoreError(SyncException e) {
+  if (e is WrongPassphraseException) {
+    return 'Wrong passphrase. Try again.';
+  }
+  final m = e.message.toLowerCase();
+  if (m.contains('unsupported backup format')) {
+    return 'This backup was made by a newer version of Termiux. '
+        'Update the app to restore it.';
+  }
+  if (m.contains('damaged')) {
+    return 'This backup file is damaged and cannot be read.';
+  }
+  return e.message;
+}
+
 /// Preview, confirm, restore. Handles a foreign backup's passphrase and the
 /// mass-delete confirmation of a replace.
 Future<void> restoreFromBytes(
@@ -82,7 +99,7 @@ Future<void> restoreFromBytes(
   try {
     header = service.preview(bytes);
   } on SyncException catch (e) {
-    say(e.message);
+    say(describeRestoreError(e));
     return;
   }
   final mode = await showRestorePreview(context, header);
@@ -133,8 +150,18 @@ Future<void> restoreFromBytes(
         confirmLabel: 'Delete ${e.count}',
       );
       if (!confirmed) return;
+    } on WrongPassphraseException catch (e) {
+      // Ask again for the same file instead of making the person re-pick it.
+      if (!context.mounted) return;
+      say(describeRestoreError(e));
+      passphrase = await showPassphraseDialog(
+        context,
+        title: 'Backup passphrase',
+        confirmLabel: 'Restore',
+      );
+      if (passphrase == null) return;
     } on SyncException catch (e) {
-      say(e.message);
+      say(describeRestoreError(e));
       return;
     }
   }

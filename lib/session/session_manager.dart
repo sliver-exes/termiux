@@ -10,7 +10,21 @@ import 'package:termiux/session/session_service.dart';
 /// it. Keeps the Android foreground service in step with the session count.
 class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
   SessionManager({SessionServiceBridge? service})
-    : _service = service ?? SessionServiceBridge();
+    : _service = service ?? SessionServiceBridge() {
+    _service.onAction = _onNotificationAction;
+    _service.listen();
+  }
+
+  /// Bumped when the session notification asks to show Connections.
+  final ValueNotifier<int> openConnectionsRequests = ValueNotifier(0);
+
+  void _onNotificationAction(String action) {
+    if (action == 'disconnectAll') {
+      closeAll();
+    } else if (action == 'openConnections') {
+      openConnectionsRequests.value++;
+    }
+  }
 
   static SessionManager _instance = SessionManager();
   static SessionManager get instance => _instance;

@@ -9,15 +9,19 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 // Channel layout (see ARCHITECTURE.md):
-//   termiux/privacy        setSecure(secure: bool)   FLAG_SECURE toggle
+//   termiux/privacy        setSecure(secure: bool)   FLAG_SECURE toggle;
+//                          setKeepScreenOn(on: bool) FLAG_KEEP_SCREEN_ON toggle
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
-//   termiux/session_service start(count) / stop()    foreground service
+//   termiux/session_service start(count) / stop()    foreground service;
+//                          native -> Dart notificationAction(openConnections|disconnectAll)
 //   termiux/app_icon       get() / set(icon: 1|2)     launcher activity-alias switch
-//   termiux/downloads      publish(path, name)        temp file -> Downloads/Termiux
+//   termiux/downloads      publish(path, name[, subdir]) temp file -> Downloads/Termiux[/subdir]
+//                          list/delete/read           this app's own files (backups)
 // Privacy and dynamic_color are adapted from PVE Manager (MIT, Canary233).
 class MainActivity : FlutterFragmentActivity() {
     private val publisher by lazy { DownloadsPublisher(applicationContext) }
+    private var sessionChannel: MethodChannel? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
 
     override fun onRequestPermissionsResult(
@@ -36,12 +40,21 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Tap or "Disconnect all" on the session notification.
+        val action = intent.getStringExtra(SessionService.EXTRA_ACTION) ?: return
+        intent.removeExtra(SessionService.EXTRA_ACTION)
+        sessionChannel?.invokeMethod("notificationAction", action)
+    }
+
     private fun publishDownload(
         path: String,
         name: String,
+        subdir: String,
         result: MethodChannel.Result
     ) {
-        publisher.publish(path, name) { ok, err ->
+        publisher.publish(path, name, subdir) { ok, err ->
             runOnUiThread {
                 if (ok != null) {
                     result.success(
@@ -64,19 +77,28 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(messenger, "termiux/privacy")
             .setMethodCallHandler { call, result ->
-                if (call.method != "setSecure") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                when (call.method) {
+                    "setSecure" -> {
+                        if (call.argument<Boolean>("secure") == true) {
+                            window.setFlags(
+                                WindowManager.LayoutParams.FLAG_SECURE,
+                                WindowManager.LayoutParams.FLAG_SECURE
+                            )
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        result.success(null)
+                    }
+                    "setKeepScreenOn" -> {
+                        if (call.argument<Boolean>("on") == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
-                if (call.argument<Boolean>("secure") == true) {
-                    window.setFlags(
-                        WindowManager.LayoutParams.FLAG_SECURE,
-                        WindowManager.LayoutParams.FLAG_SECURE
-                    )
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
-                result.success(null)
             }
 
         MethodChannel(messenger, "termiux/dynamic_color")
@@ -88,8 +110,8 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(readSystemCorePalette())
             }
 
-        MethodChannel(messenger, "termiux/session_service")
-            .setMethodCallHandler { call, result ->
+        sessionChannel = MethodChannel(messenger, "termiux/session_service")
+        sessionChannel!!.setMethodCallHandler { call, result ->
                 val intent = android.content.Intent(this, SessionService::class.java)
                 when (call.method) {
                     "start" -> {
@@ -107,10 +129,58 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(messenger, "termiux/downloads")
             .setMethodCallHandler { call, result ->
-                if (call.method != "publish") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                when (call.method) {
+                    "publish" -> {}
+                    "list" -> {
+                        val sub = call.argument<String>("subdir") ?: ""
+                        val prefix = call.argument<String>("prefix") ?: ""
+                        publisher.async({ publisher.list(sub, prefix) }) { rows, err ->
+                            runOnUiThread {
+                                if (rows != null) {
+                                    result.success(rows.map {
+                                        mapOf("name" to it.name, "uri" to it.uri)
+                                    })
+                                } else {
+                                    result.error("list_failed", err?.message ?: "List failed", null)
+                                }
+                            }
+                        }
+                        return@setMethodCallHandler
+                    }
+                    "delete" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri == null) {
+                            result.error("bad_args", "uri required", null)
+                            return@setMethodCallHandler
+                        }
+                        publisher.async({ publisher.delete(uri) }) { _, err ->
+                            runOnUiThread {
+                                if (err == null) result.success(null)
+                                else result.error("delete_failed", err.message ?: "Delete failed", null)
+                            }
+                        }
+                        return@setMethodCallHandler
+                    }
+                    "read" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri == null) {
+                            result.error("bad_args", "uri required", null)
+                            return@setMethodCallHandler
+                        }
+                        publisher.async({ publisher.read(uri) }) { bytes, err ->
+                            runOnUiThread {
+                                if (bytes != null) result.success(bytes)
+                                else result.error("read_failed", err?.message ?: "Read failed", null)
+                            }
+                        }
+                        return@setMethodCallHandler
+                    }
+                    else -> {
+                        result.notImplemented()
+                        return@setMethodCallHandler
+                    }
                 }
+                val subdir = call.argument<String>("subdir") ?: ""
                 val path = call.argument<String>("path")
                 val name = call.argument<String>("name")
                 if (path == null || name == null) {
@@ -122,12 +192,12 @@ class MainActivity : FlutterFragmentActivity() {
                         this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
                     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
-                    publishDownload(path, name, result)
+                    publishDownload(path, name, subdir, result)
                 } else {
                     // API 24-28 only: public Downloads needs the legacy permission.
                     pendingLegacyWrite = { granted ->
                         if (granted) {
-                            publishDownload(path, name, result)
+                            publishDownload(path, name, subdir, result)
                         } else {
                             result.error("permission_denied", "Storage permission denied", null)
                         }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/glass_card.dart';
+import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
@@ -60,8 +61,28 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     super.dispose();
   }
 
-  void _toast(String t) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  void _toast(String t, [BackupFix? fix]) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t),
+          action: fix == null
+              ? null
+              : SnackBarAction(label: 'Fix', onPressed: () => _fix(fix)),
+        ),
+      );
+
+  Future<void> _fix(BackupFix fix) async {
+    final svc = _svc!;
+    switch (fix) {
+      case BackupFix.useDefaultFolder:
+        await svc.useDefaultFolder();
+        if (mounted) _toast('Backups now go to ${await svc.localDirPath()}.');
+      case BackupFix.chooseFolder:
+        await _chooseFolder();
+      case BackupFix.setPassword:
+        await _setPassword();
+    }
+  }
 
   Future<void> _run(Future<String?> Function() action) async {
     setState(() => _busy = true);
@@ -69,9 +90,11 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
       final done = await action();
       if (done != null && mounted) _toast(done);
     } on SyncException catch (e) {
-      if (mounted) _toast(e.message);
+      final f = friendlyBackupError(e);
+      if (mounted) _toast(f.message, f.fix);
     } on Object catch (e) {
-      if (mounted) _toast('Failed: $e');
+      final f = friendlyBackupError(e, android: Platform.isAndroid);
+      if (mounted) _toast(f.message, f.fix);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,8 +138,24 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
   }
 
   Future<void> _chooseFolder() async {
+    final svc = _svc!;
+    if (Platform.isAndroid) {
+      // Android only allows Downloads (MediaStore) or the app's own folder.
+      final c = await showChoiceDialog(
+        context,
+        title: 'Backup folder',
+        choices: const ['Downloads/Termiux/backups', 'App-private folder'],
+      );
+      if (c == null) return;
+      if (c == 'App-private folder') {
+        await svc.usePrivateFolder();
+      } else {
+        await svc.useDefaultFolder();
+      }
+      return;
+    }
     final dir = await _picker.pickBackupFolder();
-    if (dir != null) await _svc!.update((s) => s.localDir = dir);
+    if (dir != null) await svc.update((s) => s.localDir = dir);
   }
 
   Future<void> _pickSchedule() async {
@@ -173,10 +212,28 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
             ),
             title: Text(last),
             subtitle: s.lastError == null ? null : Text(s.lastError!),
-            trailing: TextButton(
-              key: const Key('backupNow'),
-              onPressed: _busy ? null : _backupNow,
-              child: const Text('Back up now'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.lastFix != null)
+                  TextButton(
+                    key: const Key('backupFix'),
+                    onPressed: _busy
+                        ? null
+                        : () => _fix(
+                            BackupFix.values.firstWhere(
+                              (f) => f.name == s.lastFix,
+                              orElse: () => BackupFix.chooseFolder,
+                            ),
+                          ),
+                    child: const Text('Fix'),
+                  ),
+                TextButton(
+                  key: const Key('backupNow'),
+                  onPressed: _busy ? null : _backupNow,
+                  child: const Text('Back up now'),
+                ),
+              ],
             ),
           ),
         ),

@@ -46,6 +46,7 @@ class ForwardsPage extends StatelessWidget {
             onOpen: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
             onEdit: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
             delete: () => s.forwards.delete(f.id),
+            restore: () => s.store.restore(f.id),
           ),
       ],
       changes: [s.forwards.watch(), s.hosts.watch()],

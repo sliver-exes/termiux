@@ -15,6 +15,24 @@ class SessionServiceBridge {
 
   bool get _on => enabled ?? Platform.isAndroid;
 
+  /// Called for the notification actions: `openConnections` (tap) and
+  /// `disconnectAll`.
+  void Function(String action)? onAction;
+
+  /// Starts listening to native notification actions (Android only).
+  void listen() {
+    if (!_on) {
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'notificationAction') {
+        handleAction(call.arguments as String? ?? '');
+      }
+    });
+  }
+
+  void handleAction(String action) => onAction?.call(action);
+
   void update(int liveSessions) {
     if (!_on || liveSessions == _last) {
       return;

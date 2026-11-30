@@ -11,8 +11,8 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'ssh.dart';
 part 'transfer.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cleanup`, `put_file`, `remove_marker`, `run_transfer`, `safe_token`, `ssh_common_opts`
-// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `parse_rsync_progress`, `transfer_core`
+// These functions are ignored because they are not marked as `pub`: `cleanup`, `detached_script`, `marker_removal_cmd`, `preflight`, `put_file`, `remove_marker`, `run_transfer`, `safe_token`, `setup_auth`, `ssh_common_opts`, `start_detached_inner`, `valid_tmp`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `parse_log_tail`, `parse_poll_output`, `parse_rsync_progress`, `transfer_core`
 
 /// Runs the transfer. [dest_session] (an SSH connection to the destination,
 /// already open in the app) is required for [DestAuth::Key].
@@ -26,6 +26,53 @@ Stream<TransferEvent> transferServerToServer({
   destSession: destSession,
   request: request,
   cancel: cancel,
+);
+
+/// Starts the transfer detached on the source and returns once it runs.
+Future<DetachedTransfer> transferStartDetached({
+  required SshSession source,
+  SshSession? destSession,
+  required DetachedRequest request,
+}) => RustLib.instance.api.crateApiTransferTransferStartDetached(
+  source: source,
+  destSession: destSession,
+  request: request,
+);
+
+/// Reads the state and log tail of a detached transfer.
+Future<DetachedPoll> transferPollDetached({
+  required SshSession source,
+  required String tmp,
+}) => RustLib.instance.api.crateApiTransferTransferPollDetached(
+  source: source,
+  tmp: tmp,
+);
+
+/// Kills exactly the PID of this transfer (its whole process group); the
+/// script's own trap then removes the destination key and the secrets.
+Future<void> transferCancelDetached({
+  required SshSession source,
+  required String tmp,
+  required PlatformInt64 pid,
+}) => RustLib.instance.api.crateApiTransferTransferCancelDetached(
+  source: source,
+  tmp: tmp,
+  pid: pid,
+);
+
+/// Final cleanup once the app has seen the end: removes the temp dir and, when
+/// [dest_session] is given, any leftover marker line on the destination (used
+/// when the script died before its own cleanup). True when both are gone.
+Future<bool> transferFinalizeDetached({
+  required SshSession source,
+  SshSession? destSession,
+  required String tmp,
+  required String marker,
+}) => RustLib.instance.api.crateApiTransferTransferFinalizeDetached(
+  source: source,
+  destSession: destSession,
+  tmp: tmp,
+  marker: marker,
 );
 
 @freezed
@@ -77,6 +124,137 @@ class DestSpec {
           username == other.username &&
           auth == other.auth &&
           hostKeyOpenssh == other.hostKeyOpenssh;
+}
+
+class DetachedPoll {
+  final DetachedState state;
+  final int exitCode;
+
+  /// The script removed the destination key and its secrets.
+  final bool cleanupOk;
+  final BigInt bytes;
+  final int percent;
+  final String rate;
+  final String eta;
+
+  /// Last log lines that are not progress (errors).
+  final String tail;
+
+  const DetachedPoll({
+    required this.state,
+    required this.exitCode,
+    required this.cleanupOk,
+    required this.bytes,
+    required this.percent,
+    required this.rate,
+    required this.eta,
+    required this.tail,
+  });
+
+  @override
+  int get hashCode =>
+      state.hashCode ^
+      exitCode.hashCode ^
+      cleanupOk.hashCode ^
+      bytes.hashCode ^
+      percent.hashCode ^
+      rate.hashCode ^
+      eta.hashCode ^
+      tail.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DetachedPoll &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          exitCode == other.exitCode &&
+          cleanupOk == other.cleanupOk &&
+          bytes == other.bytes &&
+          percent == other.percent &&
+          rate == other.rate &&
+          eta == other.eta &&
+          tail == other.tail;
+}
+
+class DetachedRequest {
+  /// Files and folders on the source host. Folders are copied whole.
+  final List<String> sourcePaths;
+  final DestSpec dest;
+
+  /// Folder on the destination the items are copied into.
+  final String destPath;
+  final bool preferScp;
+
+  const DetachedRequest({
+    required this.sourcePaths,
+    required this.dest,
+    required this.destPath,
+    required this.preferScp,
+  });
+
+  @override
+  int get hashCode =>
+      sourcePaths.hashCode ^
+      dest.hashCode ^
+      destPath.hashCode ^
+      preferScp.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DetachedRequest &&
+          runtimeType == other.runtimeType &&
+          sourcePaths == other.sourcePaths &&
+          dest == other.dest &&
+          destPath == other.destPath &&
+          preferScp == other.preferScp;
+}
+
+enum DetachedState {
+  running,
+
+  /// The script ended; `exit_code` 0 is success, 143 is cancelled.
+  finished,
+
+  /// The process is gone without a status file (killed, host rebooted).
+  died,
+
+  /// The temp dir no longer exists.
+  gone,
+}
+
+/// Handle the app persists to re-attach after a restart.
+class DetachedTransfer {
+  final String tool;
+
+  /// Temp dir on the source host holding `log`, `pid` and `status`.
+  final String tmp;
+
+  /// Marker of the ephemeral key line on the destination (key mode).
+  final String marker;
+  final PlatformInt64 pid;
+
+  const DetachedTransfer({
+    required this.tool,
+    required this.tmp,
+    required this.marker,
+    required this.pid,
+  });
+
+  @override
+  int get hashCode =>
+      tool.hashCode ^ tmp.hashCode ^ marker.hashCode ^ pid.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DetachedTransfer &&
+          runtimeType == other.runtimeType &&
+          tool == other.tool &&
+          tmp == other.tmp &&
+          marker == other.marker &&
+          pid == other.pid;
 }
 
 @freezed

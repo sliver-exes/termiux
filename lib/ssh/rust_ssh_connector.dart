@@ -275,6 +275,76 @@ class RustSshConnection implements SshConnection, SshRemoteOps {
     );
     return _RustTransfer(stream, cancel);
   }
+  @override
+  Future<DetachedJob> startDetachedTransfer({
+    required TransferDestination dest,
+    SshConnection? destination,
+    required List<String> sourcePaths,
+    required String destPath,
+    bool preferScp = false,
+  }) => _guard(() async {
+    final rustDest = destination is RustSshConnection
+        ? destination.session
+        : null;
+    final h = await rt.transferStartDetached(
+      source: session,
+      destSession: rustDest,
+      request: rt.DetachedRequest(
+        sourcePaths: sourcePaths,
+        destPath: destPath,
+        preferScp: preferScp,
+        dest: rt.DestSpec(
+          host: dest.host,
+          port: dest.port,
+          username: dest.username,
+          auth: dest.password == null
+              ? const rt.DestAuth.key()
+              : rt.DestAuth.password(dest.password!),
+          hostKeyOpenssh: dest.hostKeyOpenssh,
+        ),
+      ),
+    );
+    return DetachedJob(tool: h.tool, tmp: h.tmp, marker: h.marker, pid: h.pid);
+  });
+
+  @override
+  Future<DetachedProgress> pollDetachedTransfer(DetachedJob job) =>
+      _guard(() async {
+        final r = await rt.transferPollDetached(source: session, tmp: job.tmp);
+        return DetachedProgress(
+          status: switch (r.state) {
+            rt.DetachedState.running => DetachedStatus.running,
+            rt.DetachedState.finished => DetachedStatus.finished,
+            rt.DetachedState.died => DetachedStatus.died,
+            rt.DetachedState.gone => DetachedStatus.gone,
+          },
+          exitCode: r.exitCode,
+          cleanupOk: r.cleanupOk,
+          bytes: r.bytes.toInt(),
+          percent: r.percent,
+          rate: r.rate,
+          eta: r.eta,
+          tail: r.tail,
+        );
+      });
+
+  @override
+  Future<void> cancelDetachedTransfer(DetachedJob job) => _guard(
+    () => rt.transferCancelDetached(source: session, tmp: job.tmp, pid: job.pid),
+  );
+
+  @override
+  Future<bool> finalizeDetachedTransfer(
+    DetachedJob job, {
+    SshConnection? destination,
+  }) => _guard(
+    () => rt.transferFinalizeDetached(
+      source: session,
+      destSession: destination is RustSshConnection ? destination.session : null,
+      tmp: job.tmp,
+      marker: job.marker,
+    ),
+  );
 }
 
 class _RustTransfer implements ServerTransfer {

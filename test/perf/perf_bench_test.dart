@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termiux/core/ui/glass_chrome.dart';
@@ -68,6 +67,7 @@ void _record(String name, List<int> us, {Map<String, Object>? extra}) {
     'max_ms': ms(s.last),
     'total_ms': ms(total),
     'rebuilds': _rebuildTotal,
+    'top': (_rebuilds.entries.toList()..sort((a, b) => b.value - a.value)).take(6).map((e) => '${e.key}:${e.value}').join(' '),
     ...?extra,
   };
   // ignore: avoid_print

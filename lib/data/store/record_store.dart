@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
+import 'package:termiux/core/offload.dart';
 import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/secret_store.dart';
@@ -273,13 +274,10 @@ class RecordStore {
   }
 
   Future<void> _writeFile() async {
-    final plain = utf8.encode(
-      jsonEncode({
-        'v': 1,
-        'records': [for (final r in _records.values) r.toJson()],
-      }),
-    );
-    final sealed = await _crypto.seal(_key, Uint8List.fromList(plain));
+    final records = _records.values.toList(growable: false);
+    // JSON encoding of a big vault runs off the UI isolate.
+    final plain = await offload(_encodeRecords, records, size: records.length * 400);
+    final sealed = await _crypto.seal(_key, plain);
     final bytes = Uint8List.fromList([..._magic, ...sealed]);
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
@@ -299,10 +297,24 @@ class RecordStore {
       throw const FormatException('Not a Termiux store file');
     }
     final plain = await _crypto.open(_key, bytes.sublist(_magic.length));
-    final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
-    return [
-      for (final r in json['records']! as List)
-        SyncRecord.fromJson(Map<String, Object?>.from(r as Map)),
-    ];
+    // Decoding a big vault runs off the UI isolate.
+    return offload(_decodeRecords, plain, size: plain.length);
   }
+}
+
+Uint8List _encodeRecords(List<SyncRecord> records) => Uint8List.fromList(
+  utf8.encode(
+    jsonEncode({
+      'v': 1,
+      'records': [for (final r in records) r.toJson()],
+    }),
+  ),
+);
+
+List<SyncRecord> _decodeRecords(Uint8List plain) {
+  final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
+  return [
+    for (final r in json['records']! as List)
+      SyncRecord.fromJson(Map<String, Object?>.from(r as Map)),
+  ];
 }

@@ -158,33 +158,57 @@ class _EntryListPageState extends State<EntryListPage> {
 
   bool get _selecting => _selected.isNotEmpty;
 
-  List<String> get _allTags =>
-      {for (final e in _entries) ...e.tags}.toList()..sort();
+  // Derived data is cached per entries list: lower-cased search keys and tags
+  // once per change, the sorted view once per (query, tag, sort).
+  List<ListEntry>? _derivedFor;
+  List<String> _tagsCache = const [];
+  List<(ListEntry, String, String)> _keys = const [];
+
+  void _derive() {
+    if (identical(_derivedFor, _entries)) return;
+    _derivedFor = _entries;
+    _visibleKey = null;
+    _tagsCache = {for (final e in _entries) ...e.tags}.toList()..sort();
+    _keys = [
+      for (final e in _entries)
+        (e, e.title.toLowerCase(), e.searchText.toLowerCase()),
+    ];
+  }
+
+  List<String> get _allTags {
+    _derive();
+    return _tagsCache;
+  }
+
+  (String, String?, EntrySort)? _visibleKey;
+  List<ListEntry> _visibleCache = const [];
 
   List<ListEntry> get _visible {
+    _derive();
     final q = _search.text.trim().toLowerCase();
-    final tag = _allTags.contains(_tag) ? _tag : null;
+    final tag = _tagsCache.contains(_tag) ? _tag : null;
+    final key = (q, tag, _sort);
+    if (_visibleKey == key) return _visibleCache;
+    _visibleKey = key;
     final list = [
-      for (final e in _entries)
-        if ((tag == null || e.tags.contains(tag)) &&
-            (q.isEmpty ||
-                e.title.toLowerCase().contains(q) ||
-                e.searchText.toLowerCase().contains(q)))
-          e,
+      for (final k in _keys)
+        if ((tag == null || k.$1.tags.contains(tag)) &&
+            (q.isEmpty || k.$2.contains(q) || k.$3.contains(q)))
+          k,
     ];
-    int byTitle(ListEntry a, ListEntry b) =>
-        a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    int byTitle((ListEntry, String, String) a, (ListEntry, String, String) b) =>
+        a.$2.compareTo(b.$2);
     switch (_sort) {
       case EntrySort.az:
         list.sort(byTitle);
       case EntrySort.za:
         list.sort((a, b) => byTitle(b, a));
       case EntrySort.newest:
-        list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        list.sort((a, b) => b.$1.updatedAt.compareTo(a.$1.updatedAt));
       case EntrySort.oldest:
-        list.sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+        list.sort((a, b) => a.$1.updatedAt.compareTo(b.$1.updatedAt));
     }
-    return list;
+    return _visibleCache = [for (final k in list) k.$1];
   }
 
   void _toggle(ListEntry e) => setState(() {

@@ -366,6 +366,56 @@ class _TerminalPaneState extends State<TerminalPane> {
       builder: (context, _) {
         final connecting = s.status == SessionStatus.connecting;
         final dropped = s.status == SessionStatus.dropped;
+        // Built once per session change and reused by every keyboard-inset
+        // frame, so the terminal view is not reconfigured while it animates.
+        final body = RepaintBoundary(child: Stack(
+                  children: [
+                    IgnorePointer(
+                      ignoring: connecting,
+                      child: _termux
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: _prefsLoaded
+                                  ? TermuxTerminalView(
+                                      controller: _termuxController,
+                                    )
+                                  : const SizedBox.shrink(),
+                            )
+                          : RepaintBoundary(
+                        child: PinchZoomDetector(
+                          onStart: _zoomStart,
+                          onScale: _zoomUpdate,
+                          onEnd: _zoomEnd,
+                          child: TerminalView(
+                            s.terminal,
+                            key: _viewKey,
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            autofocus: _inputEnabled,
+                            theme: theme,
+                            boldAsBright: _brightBold,
+                            textScaler: TextScaler.noScaling,
+                            textStyle: TerminalStyle(
+                              fontSize: _fontSize,
+                              height: 1.18,
+                              fontFamily: _font.family,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            keyboardType: TextInputType.visiblePassword,
+                            cursorType: TerminalCursorType.block,
+                            alwaysShowCursor: true,
+                            deleteDetection: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (connecting)
+                      const Center(child: CircularProgressIndicator()),
+                  ],
+                ));
         return ColoredBox(
           color: theme.background,
           child: SettledKeyboardInset(
@@ -460,54 +510,7 @@ class _TerminalPaneState extends State<TerminalPane> {
                         alignment: Alignment.topCenter,
                         minHeight: h,
                         maxHeight: h,
-                        child: Stack(
-                  children: [
-                    IgnorePointer(
-                      ignoring: connecting,
-                      child: _termux
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: _prefsLoaded
-                                  ? TermuxTerminalView(
-                                      controller: _termuxController,
-                                    )
-                                  : const SizedBox.shrink(),
-                            )
-                          : RepaintBoundary(
-                        child: PinchZoomDetector(
-                          onStart: _zoomStart,
-                          onScale: _zoomUpdate,
-                          onEnd: _zoomEnd,
-                          child: TerminalView(
-                            s.terminal,
-                            key: _viewKey,
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            autofocus: _inputEnabled,
-                            theme: theme,
-                            boldAsBright: _brightBold,
-                            textScaler: TextScaler.noScaling,
-                            textStyle: TerminalStyle(
-                              fontSize: _fontSize,
-                              height: 1.18,
-                              fontFamily: _font.family,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            keyboardType: TextInputType.visiblePassword,
-                            cursorType: TerminalCursorType.block,
-                            alwaysShowCursor: true,
-                            deleteDetection: true,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (connecting)
-                      const Center(child: CircularProgressIndicator()),
-                  ],
-                ),
+                        child: body,
                       ),
                     );
                   },

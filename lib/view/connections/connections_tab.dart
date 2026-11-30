@@ -164,16 +164,23 @@ class _SessionTile extends StatefulWidget {
   State<_SessionTile> createState() => _SessionTileState();
 }
 
+const _previewStyle = TextStyle(
+  fontFamily: 'UbuntuMono',
+  fontSize: 12,
+  height: 1.4,
+  color: Tx.green,
+);
+
 class _SessionTileState extends State<_SessionTile> {
   AppSession get session => widget.session;
   Timer? _throttle;
   bool _dirty = false;
-  String _text = '';
+  final _text = ValueNotifier<String>('');
 
   @override
   void initState() {
     super.initState();
-    _text = _snapshot();
+    _text.value = _snapshot();
     if (session.isTerminal) session.terminal.addListener(_onOutput);
   }
 
@@ -181,6 +188,7 @@ class _SessionTileState extends State<_SessionTile> {
   void dispose() {
     if (session.isTerminal) session.terminal.removeListener(_onOutput);
     _throttle?.cancel();
+    _text.dispose();
     super.dispose();
   }
 
@@ -202,7 +210,8 @@ class _SessionTileState extends State<_SessionTile> {
   void _refresh() {
     if (!mounted) return;
     final t = _snapshot();
-    if (t != _text) setState(() => _text = t);
+    // Only the preview text repaints; the card around it is not rebuilt.
+    _text.value = t;
   }
 
   Future<void> _open(BuildContext context) async {
@@ -272,15 +281,15 @@ class _SessionTileState extends State<_SessionTile> {
                         padding: const EdgeInsets.fromLTRB(19.8, 17, 19.8, 0),
                         child: Align(
                           alignment: Alignment.bottomLeft,
-                          child: Text(
-                            _text,
-                            maxLines: 9,
-                            overflow: TextOverflow.clip,
-                            style: TextStyle(
-                              fontFamily: 'UbuntuMono',
-                              fontSize: 12,
-                              height: 1.4,
-                              color: Tx.green,
+                          child: RepaintBoundary(
+                            child: ValueListenableBuilder<String>(
+                              valueListenable: _text,
+                              builder: (_, text, _) => Text(
+                                text,
+                                maxLines: 9,
+                                overflow: TextOverflow.clip,
+                                style: _previewStyle,
+                              ),
                             ),
                           ),
                         ),

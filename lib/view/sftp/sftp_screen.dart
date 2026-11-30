@@ -137,26 +137,48 @@ class _SftpScreenState extends State<SftpScreen> {
     }
   }
 
+  // Sorted and filtered rows, rebuilt only when an input changes (listing,
+  // sort, hidden switch, search text), not on every build.
+  List<SftpEntry> _visibleCache = const [];
+  Object? _visibleKey;
+  List<SftpEntry>? _lowerFor;
+  List<String> _lowerNames = const [];
+
   List<SftpEntry> get _visible {
-    final list = [
-      for (final e in _entries)
-        if ((_showHidden || !e.name.startsWith('.')) &&
-            (!_searching ||
-                _search.text.isEmpty ||
-                e.name.toLowerCase().contains(_search.text.toLowerCase())))
-          e,
+    final q = _searching ? _search.text.toLowerCase() : '';
+    final key = (_entries, _sort, _showHidden, q);
+    if (_visibleKey case (final List<SftpEntry> e, final SftpSort s, final bool h, final String t)
+        when identical(e, _entries) && s == _sort && h == _showHidden && t == q) {
+      return _visibleCache;
+    }
+    _visibleKey = key;
+    return _visibleCache = _computeVisible(q);
+  }
+
+  List<SftpEntry> _computeVisible(String q) {
+    if (!identical(_lowerFor, _entries)) {
+      _lowerFor = _entries;
+      _lowerNames = [for (final e in _entries) e.name.toLowerCase()];
+    }
+    final keyed = <(SftpEntry, String)>[
+      for (var i = 0; i < _entries.length; i++)
+        if ((_showHidden || !_entries[i].name.startsWith('.')) &&
+            (q.isEmpty || _lowerNames[i].contains(q)))
+          (_entries[i], _lowerNames[i]),
     ];
-    list.sort((a, b) {
-      if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+    keyed.sort((a, b) {
+      if (a.$1.isDirectory != b.$1.isDirectory) {
+        return a.$1.isDirectory ? -1 : 1;
+      }
       return switch (_sort) {
-        SftpSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        SftpSort.size => b.size.compareTo(a.size),
-        SftpSort.modified => (b.modified ?? DateTime(0)).compareTo(
-          a.modified ?? DateTime(0),
+        SftpSort.name => a.$2.compareTo(b.$2),
+        SftpSort.size => b.$1.size.compareTo(a.$1.size),
+        SftpSort.modified => (b.$1.modified ?? DateTime(0)).compareTo(
+          a.$1.modified ?? DateTime(0),
         ),
       };
     });
-    return list;
+    return [for (final k in keyed) k.$1];
   }
 
   void _toggleSelect(SftpEntry e) => setState(() {

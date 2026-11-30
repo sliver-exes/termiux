@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:termiux/core/offload.dart';
 import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/sync/sync_models.dart';
@@ -90,17 +91,8 @@ class BackupCodec {
         counts[r.type.name] = (counts[r.type.name] ?? 0) + 1;
       }
     }
-    final sealed = await crypto.seal(
-      key.key,
-      Uint8List.fromList(
-        utf8.encode(
-          jsonEncode({
-            'records': [for (final r in list) r.toJson()],
-          }),
-        ),
-      ),
-      aad: _aad,
-    );
+    final plain = await offload(_encodeBackupRecords, list, size: list.length * 400);
+    final sealed = await crypto.seal(key.key, plain, aad: _aad);
     final header = jsonEncode({
       'format': 1,
       'kdf': key.kdf,
@@ -168,3 +160,11 @@ class BackupCodec {
     }
   }
 }
+
+Uint8List _encodeBackupRecords(List<SyncRecord> list) => Uint8List.fromList(
+  utf8.encode(
+    jsonEncode({
+      'records': [for (final r in list) r.toJson()],
+    }),
+  ),
+);

@@ -30,8 +30,12 @@ class GlassSurface extends StatelessWidget {
       ),
       child: child,
     );
-    if (glass.reduceTransparency) {
-      return ClipRRect(borderRadius: borderRadius, child: decorated);
+    // The tint is opaque today, so a blur behind it would be invisible and
+    // only cost a saveLayer per frame: blur only a translucent fill.
+    if (glass.reduceTransparency || glass.chromeFill.a >= 1) {
+      return borderRadius == BorderRadius.zero
+          ? decorated
+          : ClipRRect(borderRadius: borderRadius, child: decorated);
     }
     return ClipRRect(
       borderRadius: borderRadius,

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -78,9 +79,12 @@ class Services {
 
   /// Builds and opens everything. Call once from `main` before `runApp`.
   static Future<Services> init() async {
-    await initRustCore();
+    // Native core and the app folder resolve in parallel.
+    final (_, dir) = await (
+      initRustCore(),
+      getApplicationSupportDirectory(),
+    ).wait;
     final crypto = RustVaultCrypto();
-    final dir = await getApplicationSupportDirectory();
     final store = RecordStore(
       file: File(p.join(dir.path, 'termiux.store')),
       secrets: SecureStorageSecretStore(),
@@ -98,7 +102,6 @@ class Services {
       stagingDir: Directory(p.join(dir.path, 'sync-staging')),
       crypto: crypto,
     );
-    await sync.init();
     final backup = BackupService(
       store: store,
       engine: sync,
@@ -109,9 +112,10 @@ class Services {
       tempDir: Directory(p.join(dir.path, 'backup-staging')),
       crypto: crypto,
     );
-    await backup.init();
-    final scheduler = SyncScheduler(engine: sync, store: store, backup: backup)
-      ..start();
+    await (sync.init(), backup.init()).wait;
+    final scheduler = SyncScheduler(engine: sync, store: store, backup: backup);
+    // The start-up sync waits for the first frame: it must not delay it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => scheduler.start());
     final services = _instance = Services(
       store: store,
       rclone: rclone,

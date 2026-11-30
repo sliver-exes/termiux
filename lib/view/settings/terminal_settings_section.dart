@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/l10n/l10n_extensions.dart';
+import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
@@ -258,6 +259,54 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 8),
+        ListenableBuilder(
+          listenable: AppPreferences.instance,
+          builder: (context, _) {
+            final prefs = AppPreferences.instance;
+            return Column(
+              children: [
+                GlassCard(
+                  child: SwitchListTile(
+                    key: const Key('keepScreenOnSwitch'),
+                    secondary: const Icon(Icons.brightness_high_rounded),
+                    title: const Text('Keep screen on'),
+                    subtitle: const Text('While a terminal is open'),
+                    value: prefs.keepScreenOn,
+                    onChanged: prefs.setKeepScreenOn,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                GlassCard(
+                  child: ListTile(
+                    leading: const Icon(Icons.screen_rotation_rounded),
+                    title: const Text('Orientation'),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SegmentedButton<String>(
+                        key: const Key('terminalOrientationButtons'),
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: 'auto', label: Text('Auto')),
+                          ButtonSegment(
+                            value: 'portrait',
+                            label: Text('Portrait'),
+                          ),
+                          ButtonSegment(
+                            value: 'landscape',
+                            label: Text('Landscape'),
+                          ),
+                        ],
+                        selected: {prefs.orientation},
+                        onSelectionChanged: (v) => prefs.setOrientation(v.first),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 8),
         GlassCard(

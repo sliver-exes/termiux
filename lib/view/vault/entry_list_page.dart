@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 
@@ -19,6 +20,8 @@ class ListEntry {
     this.onOpen,
     this.onEdit,
     this.delete,
+    this.restore,
+    this.skipConfirmWhenAllowed = false,
     this.data,
   });
 
@@ -43,6 +46,14 @@ class ListEntry {
 
   /// Moves the record to Recently deleted. Null rows cannot be deleted.
   final Future<void> Function()? delete;
+
+  /// Brings the record back from Recently deleted (the snackbar's Undo).
+  final Future<void> Function()? restore;
+
+  /// Hosts and snippets: the delete confirmation can be switched off in
+  /// Settings because Undo covers it. Keys, identities and the rest always
+  /// confirm.
+  final bool skipConfirmWhenAllowed;
 
   /// Anything the page owner wants back in [EntryListPage.moreActions].
   final Object? data;
@@ -179,7 +190,12 @@ class _EntryListPageState extends State<EntryListPage> {
     }
     final n = chosen.length;
     final noun = n == 1 ? widget.deleteNoun : '${widget.deleteNoun}s';
-    final ok = await showDialog<bool>(
+    final skip =
+        !AppPreferences.instance.confirmDelete &&
+        chosen.every((e) => e.skipConfirmWhenAllowed);
+    final ok = skip
+        ? true
+        : await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Remove $n $noun?'),
@@ -209,8 +225,24 @@ class _EntryListPageState extends State<EntryListPage> {
       return;
     }
     setState(_selected.clear);
+    final restorable = [
+      for (final e in chosen)
+        if (e.restore != null) e.restore!,
+    ];
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Moved $n $noun to Recently deleted')),
+      SnackBar(
+        content: Text('Moved $n $noun to Recently deleted'),
+        action: restorable.isEmpty
+            ? null
+            : SnackBarAction(
+                label: 'Undo',
+                onPressed: () async {
+                  for (final r in restorable) {
+                    await r();
+                  }
+                },
+              ),
+      ),
     );
   }
 

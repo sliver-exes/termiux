@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/licenses.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
-import 'package:termiux/view/settings/backup_settings_section.dart';
+import 'package:termiux/core/settings/app_preferences.dart';
+import 'package:termiux/view/settings/backup_sync_page.dart';
 import 'package:termiux/view/settings/security_settings_section.dart';
-import 'package:termiux/view/settings/sync_settings_section.dart';
 import 'package:termiux/view/settings/terminal_settings_section.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
@@ -27,8 +27,8 @@ class SettingsScreen extends StatelessWidget {
               TerminalSettingsSection(),
               SizedBox(height: 16),
               SecuritySettingsSection(),
-              SyncSettingsSection(),
-              BackupSettingsSection(),
+              _BackupSyncTile(),
+              _ConfirmDeleteTile(),
               SizedBox(height: 8),
               _AboutTile(),
             ],
@@ -71,6 +71,44 @@ class _AboutTile extends StatelessWidget {
         context: context,
         applicationName: kAppName,
         applicationVersion: kAppVersion,
+      ),
+    );
+  }
+}
+
+class _BackupSyncTile extends StatelessWidget {
+  const _BackupSyncTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: const Key('backupSyncRow'),
+      leading: const Icon(Icons.cloud_sync_outlined),
+      title: const Text('Backup & sync'),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const BackupSyncPage()),
+      ),
+    );
+  }
+}
+
+/// Hosts and snippets can be deleted without a dialog because the snackbar
+/// offers Undo; this turns the dialog back on. Keys always confirm.
+class _ConfirmDeleteTile extends StatelessWidget {
+  const _ConfirmDeleteTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppPreferences.instance,
+      builder: (context, _) => SwitchListTile(
+        key: const Key('confirmDeleteSwitch'),
+        secondary: const Icon(Icons.delete_outline_rounded),
+        title: const Text('Confirm before deleting'),
+        subtitle: const Text('Hosts and snippets. Keys always ask.'),
+        value: AppPreferences.instance.confirmDelete,
+        onChanged: AppPreferences.instance.setConfirmDelete,
       ),
     );
   }

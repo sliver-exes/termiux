@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/session/app_session.dart';
+import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/settings/settings_screen.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
@@ -49,6 +51,25 @@ class _HomeScreenState extends State<HomeScreen> {
   var _section = _Section.hosts; // sidebar
   final _vaultNav = GlobalKey<NavigatorState>();
 
+  @override
+  void initState() {
+    super.initState();
+    SessionManager.instance.openConnectionsRequests.addListener(_showConnections);
+  }
+
+  @override
+  void dispose() {
+    SessionManager.instance.openConnectionsRequests.removeListener(
+      _showConnections,
+    );
+    super.dispose();
+  }
+
+  void _showConnections() => setState(() {
+    _tab = 1;
+    _section = _Section.connections;
+  });
+
   Widget _page(_Section s) => switch (s) {
     _Section.hosts => const HostsPage(showBack: false),
     _Section.keychain => const KeychainPage(showBack: false),
@@ -64,6 +85,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return useSidebarLayout(context) ? _sidebar(context) : _bottomNav(context);
   }
+
+  /// Live session count on the Connections icon; hidden at zero.
+  Widget _sessionBadge(Widget icon) => ListenableBuilder(
+    listenable: SessionManager.instance,
+    builder: (context, _) {
+      final n = SessionManager.instance.sessions
+          .where((s) => s.status != SessionStatus.closed)
+          .length;
+      return Badge(
+        key: const Key('sessionBadge'),
+        isLabelVisible: n > 0,
+        label: Text('$n'),
+        child: icon,
+      );
+    },
+  );
 
   Widget _bottomNav(BuildContext context) {
     return Scaffold(
@@ -87,17 +124,17 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.shield_outlined),
             selectedIcon: Icon(Icons.shield_rounded),
             label: 'Vaults',
           ),
           NavigationDestination(
-            icon: Icon(Icons.terminal_rounded),
+            icon: _sessionBadge(const Icon(Icons.terminal_rounded)),
             label: 'Connections',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
             label: 'Settings',

@@ -20,6 +20,21 @@ class AppPreferences extends ChangeNotifier {
   AccentChoice _accent = AccentChoice.defaultChoice;
   bool _reduceTransparency = false;
 
+  bool _confirmDelete = false;
+  bool _keepScreenOn = false;
+  String _orientation = 'auto';
+
+  /// Ask before deleting hosts and snippets (Undo is offered either way).
+  /// Keys and identities always ask.
+  bool get confirmDelete => _confirmDelete;
+
+  /// Keep the screen awake while a terminal is open.
+  bool get keepScreenOn => _keepScreenOn;
+
+  /// Terminal orientation: 'auto' (follow the device), 'portrait' or
+  /// 'landscape'.
+  String get orientation => _orientation;
+
   AccentChoice get accent => _accent;
 
   /// Swaps blur and translucency for solid tinted surfaces.
@@ -33,6 +48,9 @@ class AppPreferences extends ChangeNotifier {
       _displayScale = await _repo.getDisplayScale();
       _accent = await _repo.getAccent();
       _reduceTransparency = await _repo.getReduceTransparency();
+      _confirmDelete = await _repo.getConfirmDelete();
+      _keepScreenOn = await _repo.getKeepScreenOn();
+      _orientation = await _repo.getTerminalOrientation();
     } on Object {
       // Keep the defaults.
     }
@@ -65,5 +83,32 @@ class AppPreferences extends ChangeNotifier {
     _reduceTransparency = value;
     notifyListeners();
     unawaited(_repo.setReduceTransparency(value).catchError((Object _) {}));
+  }
+
+  void setConfirmDelete(bool value) {
+    if (value == _confirmDelete) {
+      return;
+    }
+    _confirmDelete = value;
+    notifyListeners();
+    unawaited(_repo.setConfirmDelete(value).catchError((Object _) {}));
+  }
+
+  void setKeepScreenOn(bool value) {
+    if (value == _keepScreenOn) {
+      return;
+    }
+    _keepScreenOn = value;
+    notifyListeners();
+    unawaited(_repo.setKeepScreenOn(value).catchError((Object _) {}));
+  }
+
+  void setOrientation(String value) {
+    if (value == _orientation) {
+      return;
+    }
+    _orientation = value;
+    notifyListeners();
+    unawaited(_repo.setTerminalOrientation(value).catchError((Object _) {}));
   }
 }

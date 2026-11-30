@@ -6,13 +6,16 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/quick_connect.dart';
+import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
+import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/terminal/terminal_pane.dart';
+import 'package:termiux/view/vault/snippet_pages.dart';
 
 /// Opens the tabbed terminal screen on [session]. When it is already open,
 /// just selects the tab; an open SFTP screen is swapped for it.
@@ -35,6 +38,19 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
   SessionKind get screenKind => SessionKind.terminal;
 
   final _manager = SessionManager.instance;
+  final _behavior = TerminalBehavior();
+
+  @override
+  void initState() {
+    super.initState();
+    _behavior.attach();
+  }
+
+  @override
+  void dispose() {
+    _behavior.release();
+    super.dispose();
+  }
 
   AppSession? get _current {
     final list = _manager.terminals;
@@ -64,11 +80,18 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
   /// then open a NEW session to it.
   Future<void> _newTab() async {
     final hosts = Services.instance.hosts.list();
+    var recent = const <String>[];
+    try {
+      recent = await AppSettingsRepository.instance.getRecentHostIds();
+    } on Object {
+      // No recents: plain list.
+    }
+    if (!mounted) return;
     final picked = await showModalBottomSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => HostPickerSheet(hosts: hosts),
+      builder: (ctx) => HostPickerSheet(hosts: hosts, recentIds: recent),
     );
     if (picked != null && mounted) {
       await startConnect(context, picked);
@@ -93,9 +116,30 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
       context: context,
       showDragHandle: true,
       builder: (ctx) => snippets.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('No snippets yet. Add them in the Snippets tab.'),
+          ? Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'No snippets yet. Add them in Vaults > Snippets.',
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('newSnippet'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SnippetEditor(),
+                        ),
+                      );
+                    },
+                    child: const Text('New snippet'),
+                  ),
+                ],
+              ),
             )
           : ListView(
               shrinkWrap: true,
@@ -294,8 +338,15 @@ class SessionTabStrip extends StatelessWidget {
 
 /// Bottom sheet for the "+" button: quick-connect field plus saved hosts.
 class HostPickerSheet extends StatefulWidget {
-  const HostPickerSheet({super.key, required this.hosts});
+  const HostPickerSheet({
+    super.key,
+    required this.hosts,
+    this.recentIds = const [],
+  });
   final List<Host> hosts;
+
+  /// Ids of recently connected hosts, newest first; shown on top.
+  final List<String> recentIds;
 
   @override
   State<HostPickerSheet> createState() => _HostPickerSheetState();
@@ -327,8 +378,29 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
     );
   }
 
+  Widget _tile(Host h) => ListTile(
+    key: Key('tabHost_${h.id}'),
+    leading: const Icon(Icons.dns_rounded),
+    title: Text(h.label),
+    subtitle: Text(
+      '${h.username.isEmpty ? '' : '${h.username}@'}'
+      '${h.address}',
+    ),
+    // Saved credentials are used by the connect flow: one tap connects.
+    onTap: () => Navigator.pop(context, h),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final byId = {for (final h in widget.hosts) h.id: h};
+    final recent = [
+      for (final id in widget.recentIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+    final rest = [
+      for (final h in widget.hosts)
+        if (!widget.recentIds.contains(h.id)) h,
+    ];
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -361,17 +433,14 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final h in widget.hosts)
-                    ListTile(
-                      key: Key('tabHost_${h.id}'),
-                      leading: const Icon(Icons.dns_rounded),
-                      title: Text(h.label),
-                      subtitle: Text(
-                        '${h.username.isEmpty ? '' : '${h.username}@'}'
-                        '${h.address}',
-                      ),
-                      onTap: () => Navigator.pop(context, h),
+                  if (recent.isNotEmpty)
+                    const Padding(
+                      key: Key('tabRecentHeader'),
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Text('Recent'),
                     ),
+                  for (final h in recent) _tile(h),
+                  for (final h in rest) _tile(h),
                 ],
               ),
             ),

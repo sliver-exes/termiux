@@ -204,10 +204,23 @@ class AppSettingsRepository {
   Future<void> setKeepScreenOn(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_keepScreenOnKey, value);
 
-  /// 'auto' (default), 'portrait' or 'landscape'.
-  Future<String> getExtraKeysBar() async =>
-      (await SharedPreferences.getInstance()).getString(_extraKeysBarKey) ??
-      'auto';
+  static const _extraKeysDefaultV2 = 'extra_keys_default_v2';
+
+  /// 'always' (default), 'auto' or 'never'. One-time migration: the old
+  /// default was 'auto', so an install still on 'auto' (or unset) moves to
+  /// 'always' once; 'never' and 'always' stay as chosen.
+  Future<String> getExtraKeysBar() async {
+    final prefs = await SharedPreferences.getInstance();
+    var v = prefs.getString(_extraKeysBarKey);
+    if (prefs.getBool(_extraKeysDefaultV2) != true) {
+      if (v == null || v == 'auto') {
+        v = 'always';
+        await prefs.setString(_extraKeysBarKey, v);
+      }
+      await prefs.setBool(_extraKeysDefaultV2, true);
+    }
+    return v ?? 'always';
+  }
 
   Future<void> setExtraKeysBar(String value) async =>
       (await SharedPreferences.getInstance()).setString(_extraKeysBarKey, value);

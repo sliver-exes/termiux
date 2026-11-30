@@ -10,6 +10,7 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
+import 'package:termiux/view/session/session_kind_icon.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
@@ -48,7 +49,7 @@ class ConnectionsTab extends StatelessWidget {
       builder: (context, _) {
         final sessions = manager.sessions;
         return AnimatedSwitcher(
-          duration: txDuration(context, 220),
+          duration: txDuration(context, 150),
           child: sessions.isEmpty
               ? const EmptyState(
                   key: ValueKey('empty'),
@@ -321,13 +322,26 @@ class _SessionTileState extends State<_SessionTile> {
                                   color: titleColor,
                                 ),
                               ),
-                              Text(
-                                '${terminal ? 'ssh' : 'SFTP'}$extra',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: dropped ? theme.colorScheme.error : subColor,
-                                ),
+                              Row(
+                                children: [
+                                  sessionKindGlyph(
+                                    s.kind,
+                                    dropped ? theme.colorScheme.error : subColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      '${terminal ? 'ssh' : 'SFTP'}$extra',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: dropped
+                                            ? theme.colorScheme.error
+                                            : subColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

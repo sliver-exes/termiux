@@ -3,6 +3,7 @@ import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/view/session/session_kind_icon.dart';
 
 /// One slim (40 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
 /// chips (active highlighted, x to close, long-press for a close menu), "+"
@@ -74,6 +75,7 @@ class SessionTopBar extends StatelessWidget {
   Widget _chip(BuildContext context, AppSession s, Color fg, Color muted) {
     final scheme = Theme.of(context).colorScheme;
     final on = s == selected;
+    final sftp = s.kind == SessionKind.sftp;
     final dot = switch (s.status) {
       SessionStatus.connected => null,
       SessionStatus.connecting => scheme.tertiary,
@@ -87,7 +89,11 @@ class SessionTopBar extends StatelessWidget {
       child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
       child: Material(
-        color: on ? scheme.surfaceContainerHighest : Colors.transparent,
+        color: on
+            ? scheme.surfaceContainerHighest
+            : (sftp
+                  ? context.tx.accent.withValues(alpha: 0.08)
+                  : Colors.transparent),
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           key: Key('tab_${s.id}'),
@@ -121,6 +127,11 @@ class SessionTopBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(width: 8),
+                sessionKindGlyph(
+                  s.kind,
+                  sftp ? context.tx.accentText : (on ? fg : muted),
+                ),
+                const SizedBox(width: 4),
                 if (dot != null) ...[
                   Icon(Icons.circle_rounded, size: 7, color: dot),
                   const SizedBox(width: 4),

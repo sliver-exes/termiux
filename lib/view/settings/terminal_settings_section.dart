@@ -408,7 +408,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               key: const Key('extraKeysBarTile'),
               icon: Icons.keyboard_rounded,
               title: 'Extra keys bar',
-              summary: _extraKeys[prefs.extraKeysBar] ?? 'Auto',
+              summary: _extraKeys[prefs.extraKeysBar] ?? 'Always',
               onTap: () => _pickExtraKeys(prefs),
             ),
             SettingsRow(

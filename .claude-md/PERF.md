@@ -70,3 +70,9 @@ items, crate docs. New CI job `rust-lint` in test.yml (fmt --check, clippy --lib
 informational). thiserror error type and tokio timeouts/cancellation already existed. frb API unchanged (doc
 comments only change the generated Dart docs; regenerate with codegen.yml when convenient).
 `lib/terminal/extra_keys_bar.dart` is byte-identical (sha256 e72ff329...).
+
+## Startup memory (vc 2041, S23 Ultra, monkey launch, no taps)
+Before (dumpsys meminfo, KB): 25 s after launch TOTAL 143948 (Native 17538, Dalvik 2221+1294, .so mmap 16729, EGL mtrack 69552, GL mtrack 13556, Unknown 9985).
+About 60 s after launch it peaked at 315-325 MB (EGL mtrack 209-219 MB, GL 32 MB, Native 27 MB) and settled to ~188 MB (EGL ~80 MB) within 2 min.
+Findings: the 314 MB is a transient GPU-buffer peak (EGL/GL mtrack = Graphics, 80% of PSS), not Dart, Rust or Go. No librclone is loaded (rclone is a process started on demand); only libapp, libflutter, libdartjni and librust_lib_termiux are mapped (Rust is needed for vault crypto at start). Services.init does small file reads only. The Termux PlatformView exists only inside TerminalPane. Bundled fonts/images are not decoded at start (only app-icon picker uses Image.asset).
+Change: image cache capped at 100 images / 24 MiB (default 1000 / 100 MiB).

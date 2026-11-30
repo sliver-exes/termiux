@@ -24,7 +24,7 @@ class AppPreferences extends ChangeNotifier {
   bool _keepScreenOn = false;
   bool _fullscreenTerminal = true;
   String _orientation = 'auto';
-  String _extraKeysBar = 'auto';
+  String _extraKeysBar = 'always';
 
   /// Ask before deleting hosts and snippets (Undo is offered either way).
   /// Keys and identities always ask.

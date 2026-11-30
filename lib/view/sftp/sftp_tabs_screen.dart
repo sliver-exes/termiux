@@ -8,6 +8,7 @@ import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
+import 'package:termiux/view/session/session_kind_icon.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
 import 'package:termiux/view/sftp/dual_sftp_screen.dart';
@@ -67,7 +68,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => HostPickerSheet(hosts: hosts),
+      builder: (ctx) => HostPickerSheet(hosts: hosts, kind: SessionKind.sftp),
     );
     if (picked == null || !mounted) return;
     final s = await connectSession(context, picked, SessionKind.sftp);
@@ -99,7 +100,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
                   for (final s in others)
                     ListTile(
                       key: Key('sendTo_${s.id}'),
-                      leading: const TxLeading(Icons.dns_rounded),
+                      leading: TxLeading(sessionKindIcon(s.kind)),
                       title: Text('${s.title}:${s.sftpPath}'),
                       onTap: () => Navigator.pop(ctx, s),
                     ),

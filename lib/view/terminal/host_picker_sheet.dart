@@ -4,6 +4,8 @@ import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
+import 'package:termiux/session/app_session.dart';
+import 'package:termiux/view/session/session_kind_icon.dart';
 
 /// Bottom sheet for the "+" button: quick-connect field plus saved hosts.
 class HostPickerSheet extends StatefulWidget {
@@ -11,7 +13,9 @@ class HostPickerSheet extends StatefulWidget {
     super.key,
     required this.hosts,
     this.recentIds = const [],
+    this.kind = SessionKind.terminal,
   });
+  final SessionKind kind;
   final List<Host> hosts;
 
   /// Ids of recently connected hosts, newest first; shown on top.
@@ -61,7 +65,7 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
 
   Widget _tile(Host h) => ListTile(
     key: Key('tabHost_${h.id}'),
-    leading: const TxLeading(Icons.dns_rounded),
+    leading: TxLeading(sessionKindIcon(widget.kind)),
     title: Text(h.label),
     subtitle: Text(
       '${h.username.isEmpty ? '' : '${h.username}@'}'

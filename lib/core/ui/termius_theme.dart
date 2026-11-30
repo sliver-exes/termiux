@@ -299,7 +299,7 @@ ThemeData buildTermiusTheme({
     fontFamily: font,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: TxFadeThroughBuilder(),
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
         TargetPlatform.iOS: TxFadeThroughBuilder(),
         TargetPlatform.linux: TxFadeThroughBuilder(),
         TargetPlatform.macOS: TxFadeThroughBuilder(),

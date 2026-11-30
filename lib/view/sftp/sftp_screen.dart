@@ -827,7 +827,7 @@ class _SftpScreenState extends State<SftpScreen> {
                 // Crossfade between folders; a reload of the same folder keeps
                 // its rows (no spinner, no flicker, scroll position kept).
                 child: AnimatedSwitcher(
-                  duration: txDuration(context, 200),
+                  duration: txDuration(context, 150),
                   child: KeyedSubtree(
                     key: ValueKey(
                       '$_path|${_error != null}|${_loading && _entries.isEmpty}',

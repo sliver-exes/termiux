@@ -6,6 +6,11 @@ import 'package:termiux/app/termiux_app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The app shows a handful of small icons; the framework default (100 MiB,
+  // 1000 images) only lets decoded bitmaps pile up.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 100
+    ..maximumSizeBytes = 24 << 20;
   registerBundledLicenses();
   await Services.init();
   runApp(const TermiuxApp());

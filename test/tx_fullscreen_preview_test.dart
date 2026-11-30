@@ -160,11 +160,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   });
 
-  test('extra keys bar setting persists, defaults to auto', () async {
+  test('extra keys bar setting persists, defaults to always', () async {
     SharedPreferences.setMockInitialValues({});
     final p = AppPreferences();
     await p.load();
-    expect(p.extraKeysBar, 'auto');
+    expect(p.extraKeysBar, 'always');
     p.setExtraKeysBar('never');
     await Future<void>.delayed(const Duration(milliseconds: 30));
     final p2 = AppPreferences();

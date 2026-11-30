@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/glass_card.dart';
 import 'package:termiux/core/ui/glass_chrome.dart';
+import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
@@ -25,7 +28,13 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
       if (!mounted) return;
       await restoreFromBytes(context, widget.service, bytes);
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyBackupError(e, android: Platform.isAndroid).message,
+          ),
+        ),
+      );
     }
   }
 

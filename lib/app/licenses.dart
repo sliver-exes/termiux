@@ -18,6 +18,10 @@ const List<(String, String)> kBundledLicenses = [
   ('Simple Icons', 'assets/licenses/LICENSE-simple-icons.txt'),
   ('rclone', 'assets/licenses/LICENSE-rclone.txt'),
   ('PVE Manager', 'assets/licenses/LICENSE-PVE-Manager.txt'),
+  (
+    'Termux terminal-emulator and terminal-view',
+    'assets/licenses/LICENSE-Termux-Apache-2.0.txt',
+  ),
   ('Rust crates (russh, tokio, ...)', 'assets/licenses/THIRD_PARTY_RUST.txt'),
 ];
 

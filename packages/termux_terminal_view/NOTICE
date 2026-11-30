@@ -1,0 +1,56 @@
+termux_terminal_view
+====================
+
+Flutter plugin for Termiux (and later PVE Manager). Plugin glue code: MIT, see
+LICENSE (Copyright (c) sliver-exes).
+
+It vendors, unmodified except as listed below, the Java sources of two modules
+of Termux:
+
+  Project:   Termux (termux-app)
+  Authors:   Termux developers (Fredrik Fornwall and contributors)
+  Link:      https://github.com/termux/termux-app
+  Version:   v0.118.3 (released 2025-05-22), commit
+             5b657c6adf4304e5198951ce815fe0205dcac29c
+  Modules:   terminal-emulator  -> android/src/main/java/com/termux/terminal/
+             terminal-view      -> android/src/main/java/com/termux/view/
+                                   android/src/main/res/ (strings, drawables)
+  Licence:   Apache License 2.0 for these two modules. The termux-app
+             repository as a whole is GPLv3-only, with an explicit exception in
+             its LICENSE.md: "Terminal Emulator for Android code is used which
+             is released under Apache License 2.0. Check terminal-view and
+             terminal-emulator libraries." That paragraph is kept verbatim in
+             third_party/termux/LICENSE-note-from-termux-app.md; the licence
+             text is third_party/termux/LICENSE-Apache-2.0.txt.
+             Caveat: the two module directories carry no LICENSE file and the
+             source files no per-file headers; the Apache-2.0 status rests on
+             that root exception. Do not copy anything else from termux-app
+             (app, termux-shared, ...): that is GPLv3.
+
+  Upstream of Termux's terminal code:
+             Terminal Emulator for Android, Copyright (C) 2005-2008 The
+             Android Open Source Project and Steven Luke / jackpal,
+             https://github.com/jackpal/Android-Terminal-Emulator,
+             Apache License 2.0.
+
+Changes to the vendored Termux files (everything else is byte-identical to
+v0.118.3):
+
+ 1. terminal/TerminalSession.java: "final" removed from the class and
+    mTranscriptRows made protected, so RemoteTerminalSession can extend it.
+    Marked "PATCH (termux_terminal_view)" in the file.
+ 2. view/TerminalRenderer.java: new static flag sBoldAsBright (default true,
+    as upstream) so bold-as-bright can be switched off. Marked "PATCH".
+ 3. view/textselection/TextSelectionCursorController.java and
+    TextSelectionHandleView.java: "import com.termux.view.R" became
+    "import com.sliverexes.termux_terminal_view.R" (the resources now live in
+    this plugin's Android namespace).
+ 4. Not vendored: terminal-emulator/src/main/jni (termux.c, Android.mk). The
+    remote session has no pty, so the native library is not built or loaded.
+    terminal/JNI.java is kept so TerminalSession compiles; it is never reached.
+ 5. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+    package com.sliverexes.termux_terminal_view (platform view, view client,
+    session client), the Dart library in lib/, and the tests.
+
+Not vendored: Termux's own unit tests (src/test), the app's context menu code,
+the extra-keys view, termux-shared.

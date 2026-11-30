@@ -87,6 +87,26 @@ class AppSession extends ChangeNotifier {
   final DateTime startedAt = DateTime.now();
 
   StreamSubscription<String>? _out;
+
+  /// Raw shell output, capped, so a native (Termux) view created later, e.g.
+  /// after a tab switch, can replay it into its fresh emulator.
+  static const rawHistoryLimit = 512 * 1024;
+  final List<Uint8List> _rawHistory = [];
+  int _rawHistoryBytes = 0;
+  final StreamController<Uint8List> _rawOut =
+      StreamController<Uint8List>.broadcast();
+  Stream<Uint8List> get rawOutput => _rawOut.stream;
+  List<Uint8List> get rawHistory => List.unmodifiable(_rawHistory);
+
+  Uint8List _recordRaw(Uint8List chunk) {
+    _rawHistory.add(chunk);
+    _rawHistoryBytes += chunk.length;
+    while (_rawHistoryBytes > rawHistoryLimit && _rawHistory.length > 1) {
+      _rawHistoryBytes -= _rawHistory.removeAt(0).length;
+    }
+    _rawOut.add(chunk);
+    return chunk;
+  }
   int _generation = 0;
   bool _ownsConnection = true;
 
@@ -116,6 +136,7 @@ class AppSession extends ChangeNotifier {
     status = SessionStatus.connected;
     if (shellSession != null) {
       _out = shellSession.output
+          .map(_recordRaw)
           .cast<List<int>>()
           .transform(const Utf8Decoder(allowMalformed: true))
           .listen(terminal.write);

@@ -1,0 +1,125 @@
+package com.termux.terminal;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+
+public class RemoteTerminalSessionTest {
+
+    private static class NoopClient implements TerminalSessionClient {
+        int textChanged = 0;
+        @Override public void onTextChanged(TerminalSession s) { textChanged++; }
+        @Override public void onTitleChanged(TerminalSession s) { }
+        @Override public void onSessionFinished(TerminalSession s) { }
+        @Override public void onCopyTextToClipboard(TerminalSession s, String t) { }
+        @Override public void onPasteTextFromClipboard(TerminalSession s) { }
+        @Override public void onBell(TerminalSession s) { }
+        @Override public void onColorsChanged(TerminalSession s) { }
+        @Override public void onTerminalCursorStateChange(boolean state) { }
+        @Override public Integer getTerminalCursorStyle() { return null; }
+        @Override public void logError(String tag, String message) { }
+        @Override public void logWarn(String tag, String message) { }
+        @Override public void logInfo(String tag, String message) { }
+        @Override public void logDebug(String tag, String message) { }
+        @Override public void logVerbose(String tag, String message) { }
+        @Override public void logStackTraceWithMessage(String tag, String message, Exception e) { }
+        @Override public void logStackTrace(String tag, Exception e) { }
+    }
+
+    private NoopClient client;
+    private ByteArrayOutputStream input;
+    private int cols, rows, resizes;
+    private RemoteTerminalSession session;
+
+    @Before
+    public void setUp() {
+        client = new NoopClient();
+        input = new ByteArrayOutputStream();
+        resizes = 0;
+        session = new RemoteTerminalSession(1000, client, new RemoteTerminalSession.Listener() {
+            @Override public void onInput(byte[] data) { input.write(data, 0, data.length); }
+            @Override public void onResize(int c, int r) { cols = c; rows = r; resizes++; }
+        });
+    }
+
+    private static byte[] b(String s) { return s.getBytes(StandardCharsets.UTF_8); }
+
+    @Test
+    public void outputAppendedBeforeSizeIsBufferedThenShown() {
+        session.appendOutput(b("hello\r\nworld"), 0, 12);
+        assertEquals(null, session.getEmulator());
+        session.updateSize(40, 10, 8, 16);
+        assertEquals(40, cols);
+        assertEquals(10, rows);
+        String text = session.getEmulator().getScreen().getTranscriptText();
+        assertEquals("hello\nworld", text);
+    }
+
+    @Test
+    public void outputAfterSizeUpdatesScreenAndNotifies() {
+        session.updateSize(20, 5, 8, 16);
+        int before = client.textChanged;
+        session.appendOutput(b("xxabc"), 2, 3);
+        assertEquals("abc", session.getEmulator().getScreen().getTranscriptText());
+        assertTrue(client.textChanged > before);
+    }
+
+    @Test
+    public void writeGoesToInputListener() {
+        session.updateSize(20, 5, 8, 16);
+        session.write("ls\r");
+        session.writeCodePoint(true, 'b'); // Alt+b => ESC b
+        assertArrayEquals(b("ls\r\033b"), input.toByteArray());
+    }
+
+    @Test
+    public void emulatorRepliesGoToInput() {
+        session.updateSize(20, 5, 8, 16);
+        session.appendOutput(b("\033[5n"), 0, 4); // device status report: terminal ok
+        assertEquals("\033[0n", new String(input.toByteArray(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void bracketedPasteWrapsText() {
+        session.updateSize(20, 5, 8, 16);
+        session.appendOutput(b("\033[?2004h"), 0, 8);
+        session.getEmulator().paste("a\nb");
+        assertEquals("\033[200~a\rb\033[201~", new String(input.toByteArray(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void resizeReportsNewSize() {
+        session.updateSize(20, 5, 8, 16);
+        session.updateSize(30, 8, 8, 16);
+        assertEquals(30, cols);
+        assertEquals(8, rows);
+        assertEquals(2, resizes);
+    }
+
+    @Test
+    public void inputIsDroppedAfterFinish() {
+        session.updateSize(20, 5, 8, 16);
+        assertTrue(session.isRunning());
+        session.markFinished();
+        assertFalse(session.isRunning());
+        session.write("x");
+        assertEquals(0, input.size());
+    }
+
+    @Test
+    public void applicationCursorKeysUseKeyHandler() {
+        session.updateSize(20, 5, 8, 16);
+        session.appendOutput(b("\033[?1h"), 0, 5);
+        TerminalEmulator e = session.getEmulator();
+        assertTrue(e.isCursorKeysApplicationMode());
+        assertEquals("\033OA", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, true, false));
+        assertEquals("\033[A", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, false, false));
+    }
+}

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
 import 'package:termiux/view/vault/hosts_page.dart';
 import 'package:termiux/view/vault/key_pages.dart';

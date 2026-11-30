@@ -7,7 +7,6 @@
 // Run: flutter test test/golden/termius_look_test.dart
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -129,7 +128,7 @@ Future<void> _shoot(WidgetTester tester, String name) async {
     File('$_outDir/$name.png').writeAsBytesSync(bd!.buffer.asUint8List());
   });
   final items = <Map<String, Object?>>[];
-  _walk(tester.binding.renderView, items);
+  _walk(tester.binding.renderViews.first, items);
   File('$_outDir/$name.json').writeAsStringSync(
     jsonEncode({
       'scene': name,

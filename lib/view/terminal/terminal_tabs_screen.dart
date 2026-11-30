@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/os_icons.dart';
@@ -215,7 +216,12 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 SessionTabStrip(
                   sessions: _manager.sessions,
                   selected: current,
-                  onSelect: (s) => unawaited(showSession(context, s)),
+                  onSelect: (s) {
+                    if (s.id != current.id) {
+                      unawaited(HapticFeedback.selectionClick());
+                    }
+                    unawaited(showSession(context, s));
+                  },
                   onClose: _closeTab,
                   onAdd: () => unawaited(_newTab()),
                   color: theme.colorScheme.surfaceContainerHigh,

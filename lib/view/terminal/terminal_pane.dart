@@ -182,6 +182,9 @@ class _TerminalPaneState extends State<TerminalPane> {
     return data;
   }
 
+  // Light tick for extra-key taps (the bar itself stays unchanged).
+  void _tick() => unawaited(HapticFeedback.selectionClick());
+
   void _sendInput(String data) {
     if (_inputEnabled) {
       s.shell?.write(Uint8List.fromList(utf8.encode(data)));
@@ -190,6 +193,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _sendSpecialKey(TerminalSpecialKey key) {
     if (!_inputEnabled) return;
+    _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
@@ -213,6 +217,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _sendShortcutText(String text) {
     if (!_inputEnabled) return;
+    _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
     setState(() {});
@@ -223,6 +228,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _tapCtrl() {
     if (_inputEnabled) {
+      _tick();
       setState(_ctrl.tap);
       _syncModifiers();
       _focusKeyboard(clearSelection: false);
@@ -231,6 +237,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _tapAlt() {
     if (_inputEnabled) {
+      _tick();
       setState(_alt.tap);
       _syncModifiers();
       _focusKeyboard(clearSelection: false);

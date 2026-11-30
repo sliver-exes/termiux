@@ -172,48 +172,125 @@ def b64(path):
     return 'data:image/jpeg;base64,' + base64.b64encode(open(path, 'rb').read()).decode() if os.path.exists(path) else ''
 
 
-def report(out, html_path, numbers):
+# Mismatches round 5 left, per scene (old tooling), for the round 6 report.
+OFFICIAL_R5 = {'welcome': 2, 'vaults': 3, 'hosts': 7, 'dialog-add-menu': 10, 'host-editor': 15, 'keychain': 1,
+               'forwarding': 3, 'snippets': 3, 'known-hosts': 3, 'connections': 4, 'settings': 19, 'sftp': 17}
+
+# Why a mismatch is left open: (scene, lower-case label start) -> reason.
+REASONS = {
+    ('welcome', 'modern ssh'): 'Termius marketing copy; Termiux keeps its own welcome text.',
+    ('welcome', 'built for'): 'Termius marketing copy; Termiux keeps its own welcome text.',
+    ('vaults', 'hosts'): 'The Termius server glyph fills its whole 20 dp box with dark; no Material glyph is that dense '
+                         '(no Termius icons allowed), so the dominant colour in the box differs.',
+    ('hosts', 'quick import'): 'Termius import feature (SSH config / other clients). Termiux has no importer; a fake row would be dishonest.',
+    ('hosts', 'production'): 'Follows from the missing Quick Import row above it: every row sits one row (70 dp) higher.',
+    ('hosts', '1 host'): 'Follows from the missing Quick Import row.',
+    ('hosts', 'hosts'): 'Follows from the missing Quick Import row.',
+    ('hosts', 'demo-vm'): 'Follows from the missing Quick Import row.',
+    ('hosts', 'ssh, tester'): 'Follows from the missing Quick Import row.',
+    ('dialog-add-menu', 'drag handle'): "Termius exposes the handle as an accessibility node 'Drag handle'; ours is a drawn bar (same size and colour).",
+    ('dialog-add-menu', 'new local'): 'Termiux has no local shell, so there is no New local row.',
+    ('dialog-add-menu', 'quick import'): 'No importer (see Hosts).',
+    ('dialog-add-menu', 'new host'): 'Our sheet also offers New key, New snippet and New forward rule below the divider, so it is taller and bottom anchored: rows sit higher.',
+    ('dialog-add-menu', 'new group'): 'Same: Termius has New local between New host and New group, and our sheet is taller.',
+    ('host-editor', 'delete sends'): 'Backspace mode option; Termiux has no such setting.',
+    ('host-editor', 'mosh'): 'Termiux does not support Mosh.',
+    ('host-editor', 'learn more'): 'Mosh link, see above.',
+    ('host-editor', 'port, 22'): "Termius names the field by its content description 'Port, 22'; ours is the field labelled Port (same place).",
+    ('host-editor', '22'): 'Termius draws the default port as grey placeholder text; ours is a real value in dark text.',
+    ('host-editor', 'tester123'): 'Termius shows the saved password clear in a clipped field; Termiux masks it.',
+    ('settings', 'sign in'): 'Termius account sign in; Termiux has no accounts (sync is Backup & sync).',
+    ('settings', 'notifications'): 'No notification settings in Termiux.',
+    ('settings', 'join our discord'): 'Termius community link; not applicable.',
+    ('settings', 'share your feedback'): 'Termius community link; not applicable.',
+    ('settings', 'termius dark'): 'Same row as Font & colours; the value differs (our theme, size and font).',
+    ('settings', 'terminal type'): 'Termiux always uses xterm-256color; no setting.',
+    ('settings', 'xterm-256color'): 'Termiux always uses xterm-256color; no setting.',
+    ('settings', 'hotkeys'): 'No hotkey settings; the extra keys bar is fixed.',
+    ('settings', 'use ctrl'): 'No hotkey settings.',
+    ('settings', 'customize keyboard'): 'The extra keys bar is fixed (kept byte-identical on purpose).',
+    ('settings', 'bell'): 'No bell settings in Termiux.',
+    ('settings', 'vibration'): 'No bell settings in Termiux.',
+    ('settings', 'enable autocomplete'): 'No autocomplete in Termiux.',
+    ('settings', 'pinch to zoom'): 'Pinch zoom is always on in Termiux; no setting.',
+    ('sftp', 'readme.txt'): "Termius lists files by kind (its checked sort), Termiux by name, so blob.bin comes first.",
+    ('sftp', 'blob.bin'): 'Sort order, see readme.txt.',
+    ('sftp', '6 bytes'): 'Sort order, see readme.txt.',
+    ('sftp', '3.0 mb'): 'Sort order, see readme.txt.',
+    ('sftp', 'tester@ip'): 'The Termius tab carries about 69 dp of leading content before its text; our scrolled tab is shorter.',
+}
+
+
+def reason(scene, row):
+    lab = row['label'].lower()
+    for (sc, start), why in REASONS.items():
+        if sc == scene and lab.startswith(start):
+            return why
+    return 'Termius-only content.' if row['status'] == 'missing' else 'Layout difference.'
+
+
+def report(out, html_path, numbers, before=None):
     rounds = sorted(int(re.search(r'round-(\d+)', f).group(1)) for f in glob.glob(f'{out}/round-*.json'))
-    first, last = rounds[0], rounds[-1]
+    last = 6 if 6 in rounds else rounds[-1]
+    first = before or rounds[0]
     A = json.load(open(f'{out}/round-{first}.json'))
     B = json.load(open(f'{out}/round-{last}.json'))
     css = ('body{font:14px Inter,system-ui,sans-serif;margin:24px;background:#f7f9fa;color:#141729}'
-           'h1{font-size:22px}h2{margin-top:36px;font-size:18px}table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}'
-           'td,th{border:1px solid #e6ebed;padding:3px 6px;text-align:left}th{background:#edf1f2}.bad{background:#fde8e8}.ok{color:#21b568}'
+           'h1{font-size:22px}h2{margin-top:36px;font-size:18px}h3{font-size:14px;margin:14px 0 4px}'
+           'table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}'
+           'td,th{border:1px solid #e6ebed;padding:3px 6px;text-align:left;vertical-align:top}th{background:#edf1f2}.bad{background:#fde8e8}.ok{color:#21b568}'
            '.imgs{display:flex;gap:12px;margin:8px 0;flex-wrap:wrap}.imgs figure{margin:0}.imgs img{width:210px;border:1px solid #d5dde0}'
-           'figcaption{font-size:11px;color:#798c94}code{background:#edf1f2;padding:0 3px}')
-    h = [f'<!doctype html><meta charset=utf-8><title>Termiux vs Termius</title><style>{css}</style>',
-         '<h1>Termiux vs Termius: before and after</h1>',
-         f'<p>Baseline: Termius Android 8.0.2, 1080x2400 at 420 dpi (1 dp = 2.625 px). Before = round {first}, after = round {last} '
-         f'({len(rounds)} rounds). Tolerance +-{TOL:g} dp for left/top/height; colour distance 48 (text) and 12 (background). '
-         'Widths differ by font (Inter vs the Termius system font) and are not counted; a label that keeps its centre or right edge counts as aligned. '
-         'Rows marked missing are content Termius has and Termiux does not (accounts, live sessions, Quick Import, OS-specific data).</p>',
-         '<table><tr><th>Scene</th><th>Mismatches before</th><th>Mismatches after</th></tr>']
+           'figcaption{font-size:11px;color:#798c94}code{background:#edf1f2;padding:0 3px}.num{text-align:right}')
+    tot = lambda R: sum(v['issues'] for v in R.values())
+    h = [f'<!doctype html><meta charset=utf-8><title>Termiux vs Termius, round {last}</title><style>{css}</style>',
+         f'<h1>Termiux vs Termius: round {last}, before and after</h1>',
+         f'<p>Baseline: Termius Android 8.0.2, 1080x2400 at 420 dpi (1 dp = 2.625 px). Rendered by Flutter golden tests '
+         f'(<code>test/golden/termius_look_test.dart</code>) and compared by <code>tools/uidiff/diff.py</code>. '
+         f'Tolerance +-{TOL:g} dp for left/top/height; colour distance 48 (text) and 12 (background). '
+         'Widths differ by font (Inter vs the Termius system font) and are not counted; a label that keeps its centre or right edge counts as aligned.</p>',
+         f'<p><b>Result: {sum(OFFICIAL_R5.values())} mismatches left by round 5 (old tooling) &rarr; {tot(A)} when round 5 is re-measured with the '
+         f'round {last} tooling &rarr; {tot(B)} after round {last}.</b></p>',
+         f'<h2>Tooling changes in round {last} (they move the counts)</h2><ul>'
+         '<li>The dump now includes text typed into fields (values such as <code>demo-vm</code> were invisible before and counted as missing).</li>'
+         '<li>The sort button matches by its accessibility name <code>A-z</code> (visible text <code>Az</code>).</li>'
+         '<li>For Termius nodes that are a whole field or row (much taller than the text), our text line must lie inside that box instead of matching its centre.</li>'
+         '<li>The scenes now hold the baseline state: host editor host in group Production, 1000 line back buffer, '
+         'a terminal and an SFTP session open (as on the baseline device), SFTP listing with modes and dates at /home/tester/docs.</li></ul>',
+         f'<table><tr><th>Scene</th><th>Round 5 as left</th><th>Round 5 re-measured</th><th>Round {last}</th></tr>']
     for s in A:
-        h.append(f'<tr><td>{s}</td><td>{A[s]["issues"]}</td><td>{B.get(s, {}).get("issues", "-")}</td></tr>')
-    h.append('</table>')
+        h.append(f'<tr><td>{s}</td><td class=num>{OFFICIAL_R5.get(s, "-")}</td><td class=num>{A[s]["issues"]}</td><td class=num>{B.get(s, {}).get("issues", "-")}</td></tr>')
+    h.append(f'<tr><th>Total</th><th class=num>{sum(OFFICIAL_R5.values())}</th><th class=num>{tot(A)}</th><th class=num>{tot(B)}</th></tr></table>')
     for s in A:
         r = B.get(s, A[s])
         h.append(f'<h2>{s} <small>(baseline {A[s]["base"]})</small></h2><div class=imgs>')
-        for cap, rnd, who in (('Termius', first, 'termius'), (f'Termiux before (r{first})', first, 'termiux'),
-                              (f'Termiux after (r{last})', last, 'termiux')):
+        for cap, rnd, who in (('Termius', first, 'termius'), (f'Termiux before (round 5)', first, 'termiux'),
+                              (f'Termiux after (round {last})', last, 'termiux')):
             h.append(f'<figure><img src="{b64(f"{out}/thumbs/round-{rnd}/{s}-{who}.jpg")}"><figcaption>{cap}</figcaption></figure>')
         h.append('</div>')
         if r.get('missing'):
             h.append('<p class=bad>Scene did not render.</p>')
             continue
         h.append('<table><tr><th>Element</th><th>Termius l,t,w,h (dp)</th><th>Before delta l,t,w,h</th><th>After delta l,t,w,h</th>'
-                 '<th>Text colour T / X</th><th>Background T / X</th></tr>')
+                 '<th>Text colour T / X</th><th>Background T / X</th><th>Status</th></tr>')
         ab = {x['label']: x for x in A[s]['rows']}
+        left = []
         for x in r['rows']:
+            bf = ab.get(x['label'], {}).get('d', 'missing' if ab.get(x['label'], {}).get('status') == 'missing' else '-')
             if x['status'] == 'missing':
-                h.append(f'<tr class=bad><td>{html.escape(x["label"])}</td><td>{x["t"]}</td><td colspan=4>not present in Termiux</td></tr>')
+                left.append(x)
+                h.append(f'<tr class=bad><td>{html.escape(x["label"])}</td><td>{[round(v, 1) for v in x["t"]]}</td><td>{bf}</td><td colspan=3>not present in Termiux</td><td>open</td></tr>')
                 continue
-            bf = ab.get(x['label'], {}).get('d', '-')
             cls = '' if x['status'] == 'ok' else ' class=bad'
+            if x['status'] != 'ok':
+                left.append(x)
             h.append(f'<tr{cls}><td>{html.escape(x["label"])}</td><td>{x["t"]}</td><td>{bf}</td><td>{x["d"]}</td>'
-                     f'<td>{x["tcol"]} / {x["ocol"]}</td><td>{x["tbg"]} / {x["obg"]}</td></tr>')
+                     f'<td>{x["tcol"]} / {x["ocol"]}</td><td>{x["tbg"]} / {x["obg"]}</td><td>{"ok" if x["status"] == "ok" else "open"}</td></tr>')
         h.append('</table>')
+        if left:
+            h.append('<h3>Still open, and why</h3><ul>')
+            for x in left:
+                h.append(f'<li><b>{html.escape(x["label"][:60])}</b>: {html.escape(reason(s, x))}</li>')
+            h.append('</ul>')
         if r.get('extra'):
             h.append(f'<p>Only in Termiux: {html.escape(", ".join(r["extra"]))}</p>')
         if r.get('radii'):
@@ -229,8 +306,9 @@ if __name__ == '__main__':
     ap.add_argument('--out', required=True)
     ap.add_argument('--round', type=int, default=1)
     ap.add_argument('--report')
+    ap.add_argument('--before', type=int)
     a = ap.parse_args()
     if a.report:
-        report(a.out, a.report, None)
+        report(a.out, a.report, None, a.before)
     else:
         compare(a.base, a.ours, a.out, a.round)

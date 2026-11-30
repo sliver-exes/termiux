@@ -29,14 +29,15 @@ class Tx {
   // Radii.
   static const radiusSmall = 8.0;
   static const radiusMedium = 10.0;
-  static const radiusTile = 15.0;
+  static const radiusTile = 16.0;
+  static const radiusRow = 16.0;
   static const radiusCard = 20.0;
   static const radiusSheet = 28.0;
   static const radiusPill = 1000.0;
 
   // Spacing.
-  static const gutter = 16.0;
-  static const rowHeight = 60.0;
+  static const gutter = 10.0;
+  static const rowHeight = 60.2;
   static const sidebarWidth = 220.0;
 
   /// Width from which the shell switches from bottom navigation to a sidebar.
@@ -90,7 +91,7 @@ class TxColors extends ThemeExtension<TxColors> {
     tile: Tx.tileBlue,
     tileFg: Colors.white,
     fab: Tx.fabLight,
-    fabFg: Colors.black,
+    fabFg: Tx.darkGrey1,
     accent: accent,
     success: Tx.green,
     danger: Tx.red,
@@ -208,10 +209,31 @@ ThemeData buildTermiusTheme({
     colorScheme: scheme,
     fontFamily: font,
   );
-  final text = base.textTheme.apply(
+  TextStyle? flat(TextStyle? s, {double? size, FontWeight? weight}) =>
+      s?.copyWith(height: 1.21, fontSize: size, fontWeight: weight);
+  final applied = base.textTheme.apply(
     bodyColor: c.text,
     displayColor: c.text,
     fontFamily: font,
+  );
+  // Termius text boxes are the font's natural height: 15 sp = 18.3 dp,
+  // 14 sp = 17.5 dp, 13 sp = 15.6 dp.
+  final text = applied.copyWith(
+    displayLarge: flat(applied.displayLarge),
+    displayMedium: flat(applied.displayMedium),
+    displaySmall: flat(applied.displaySmall),
+    headlineLarge: flat(applied.headlineLarge),
+    headlineMedium: flat(applied.headlineMedium),
+    headlineSmall: flat(applied.headlineSmall),
+    titleLarge: flat(applied.titleLarge, size: 18.5),
+    titleMedium: flat(applied.titleMedium, size: 15),
+    titleSmall: flat(applied.titleSmall, size: 14),
+    bodyLarge: flat(applied.bodyLarge, size: 15),
+    bodyMedium: flat(applied.bodyMedium, size: 13),
+    bodySmall: flat(applied.bodySmall, size: 12),
+    labelLarge: flat(applied.labelLarge, size: 14),
+    labelMedium: flat(applied.labelMedium, size: 12.5),
+    labelSmall: flat(applied.labelSmall, size: 11),
   );
   return base.copyWith(
     scaffoldBackgroundColor: c.bg,
@@ -232,11 +254,13 @@ ThemeData buildTermiusTheme({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      toolbarHeight: 56,
+      actionsPadding: const EdgeInsets.only(right: 3.8),
+      toolbarHeight: 48,
       titleTextStyle: TextStyle(
         fontFamily: font,
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
+        fontSize: 18.5,
+        height: 1.21,
+        fontWeight: FontWeight.w700,
         color: c.text,
       ),
     ),
@@ -252,15 +276,20 @@ ThemeData buildTermiusTheme({
     dividerTheme: DividerThemeData(color: c.border, space: 1, thickness: 1),
     listTileTheme: ListTileThemeData(
       iconColor: c.muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 50,
+      minVerticalPadding: 15.5,
       titleTextStyle: TextStyle(
         fontFamily: font,
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontSize: 15,
+        height: 1.21,
+        fontWeight: FontWeight.w400,
         color: c.text,
       ),
       subtitleTextStyle: TextStyle(
         fontFamily: font,
-        fontSize: 14,
+        fontSize: 13,
+        height: 1.21,
         color: c.muted,
       ),
     ),
@@ -287,10 +316,11 @@ ThemeData buildTermiusTheme({
         backgroundColor: accentColor,
         foregroundColor: Colors.white,
         minimumSize: const Size(64, 48),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(
           fontFamily: font,
-          fontSize: 16,
+          fontSize: 14,
+          height: 1.25,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -315,22 +345,28 @@ ThemeData buildTermiusTheme({
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.fab,
       foregroundColor: c.fabFg,
-      elevation: 3,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Tx.radiusTile),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 80,
-      backgroundColor: c.card,
+      backgroundColor: brightness == Brightness.light ? Tx.lightGrey7 : c.card,
       surfaceTintColor: Colors.transparent,
       indicatorColor: c.fab,
       indicatorShape: const StadiumBorder(),
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => TextStyle(
           fontFamily: font,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontSize: 12.5,
+          height: 1.21,
+          fontWeight: s.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w400,
           color: c.text,
         ),
       ),
@@ -345,13 +381,13 @@ ThemeData buildTermiusTheme({
       indicatorColor: c.fab,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.card,
+      backgroundColor: brightness == Brightness.light ? Tx.lightGrey7 : c.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: c.hint,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(Tx.radiusSheet),
+          top: Radius.circular(Tx.radiusCard),
         ),
       ),
     ),
@@ -395,6 +431,8 @@ ThemeData buildTermiusTheme({
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
+        textStyle: const TextStyle(fontFamily: font, fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         selectedBackgroundColor: c.fab,
         selectedForegroundColor: c.fabFg,
       ),

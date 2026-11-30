@@ -4,7 +4,7 @@ import 'package:termiux/core/ui/termius_theme.dart';
 
 /// Rounded icon tile used for list rows (hosts, groups, keys, ...).
 class TxIconTile extends StatelessWidget {
-  const TxIconTile({super.key, required this.icon, this.size = 44, this.color});
+  const TxIconTile({super.key, required this.icon, this.size = 40, this.color});
 
   final IconData icon;
   final double size;
@@ -56,31 +56,31 @@ class TxTile extends StatelessWidget {
     final tx = context.tx;
     final shown = selected
         ? Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: tx.accent,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.check_rounded, color: Colors.white),
           )
         : leading;
     return Material(
       color: selected ? tx.fab.withValues(alpha: 0.55) : tx.card,
-      borderRadius: BorderRadius.circular(Tx.radiusCard),
+      borderRadius: BorderRadius.circular(Tx.radiusRow),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10.1),
           child: Row(
             children: [
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 150),
                 child: KeyedSubtree(key: ValueKey(selected), child: shown),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -91,10 +91,11 @@ class TxTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
-                    if (subtitle != null && subtitle!.isNotEmpty)
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 5.2),
                       Text(
                         subtitle!,
                         maxLines: 1,
@@ -103,6 +104,7 @@ class TxTile extends StatelessWidget {
                           context,
                         ).textTheme.bodyMedium?.copyWith(color: tx.muted),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -123,12 +125,18 @@ class TxSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+    padding: const EdgeInsets.fromLTRB(0, 20, 0, 11),
     child: Text(
       text,
       style: Theme.of(
         context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      ).textTheme.titleMedium
+          ?.copyWith(
+            fontWeight: FontWeight.w400,
+            color: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xff212121)
+                : null,
+          ),
     ),
   );
 }
@@ -159,26 +167,41 @@ class EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(31, 0, 31, 60),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TxIconTile(icon: icon, size: 72),
-              const SizedBox(height: 20),
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: const Color(0xffe3e8ea),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: tx.text, size: 28),
+              ),
+              const SizedBox(height: 30),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontSize: 14,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  color: tx.text,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 text,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(color: tx.muted),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
+                  height: 1.39,
+                  color: tx.muted,
+                ),
               ),
               if (child != null) ...[const SizedBox(height: 20), child!],
               if (actionLabel != null) ...[
@@ -235,15 +258,38 @@ Future<void> showActionSheet(
               ),
             ),
           for (final item in items)
-            ListTile(
-              key: item.key,
-              leading: Icon(item.icon),
-              title: Text(item.label),
-              minTileHeight: 56,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                item.onTap();
-              },
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9.1),
+              child: InkWell(
+                key: item.key,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  item.onTap();
+                },
+                child: SizedBox(
+                  height: 38.1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 20.2, right: 20.2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 16,
+                          color: Theme.of(sheetContext).extension<TxColors>()!.muted,
+                        ),
+                        const SizedBox(width: 9.9),
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            style: Theme.of(sheetContext).textTheme.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.w400),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           const SizedBox(height: 8),
         ],
@@ -352,6 +398,55 @@ class TxChooserRow extends StatelessWidget {
             else
               Icon(Icons.chevron_right_rounded, color: tx.hint),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// App bar back control: arrow plus the parent page title, as Termius draws
+/// it (hit area 84.6 x 48 dp, arrow 24 dp, label 14 sp).
+class TxBackLabel extends StatelessWidget {
+  const TxBackLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4.2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Back',
+          child: InkWell(
+            key: const Key('backLabel'),
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.maybePop(context),
+            child: SizedBox(
+              width: 84.6,
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12.2),
+                child: Row(
+                  children: [
+                    const Icon(Icons.arrow_back_rounded, size: 24),
+                    const SizedBox(width: 4.9),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w400),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -193,7 +193,9 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Generate key')),
+      appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,title: const Text('Generate key')),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -322,7 +324,9 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add SSH key')),
+      appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,title: const Text('Add SSH key')),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -441,6 +445,8 @@ class _KeyDetailState extends State<KeyDetail> {
     final tx = context.tx;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: const Text('SSH key'),
         actions: [
           IconButton(
@@ -572,6 +578,8 @@ class _IdentityEditorState extends State<IdentityEditor> {
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
         title: Text(widget.identity == null ? 'New identity' : 'Edit identity'),
         actions: [
           IconButton(

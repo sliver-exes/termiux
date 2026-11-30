@@ -6,7 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 /// App name and version shown on the licence page. Keep in sync with
 /// `version:` in pubspec.yaml (a test checks it).
 const String kAppName = 'Termiux';
-const String kAppVersion = '0.1.1';
+const String kAppVersion = '0.3.0';
 
 /// Bundled third-party licence texts: (package label, asset path).
 const List<(String, String)> kBundledLicenses = [

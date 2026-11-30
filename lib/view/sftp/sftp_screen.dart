@@ -22,6 +22,10 @@ class SftpScreen extends StatefulWidget {
     this.localIo = const DefaultSftpLocalIo(),
     this.downloadSink,
     this.onPick,
+    this.onTransfer,
+    this.onPathChanged,
+    this.active = true,
+    this.extraActions = const [],
   });
 
   final String title;
@@ -36,6 +40,21 @@ class SftpScreen extends StatefulWidget {
   /// When set, the screen is a folder picker: shows a "Select this folder"
   /// bar that returns the path (used by the server-to-server form).
   final void Function(String path)? onPick;
+
+  /// When set (SFTP tabs), long-press multi-selects entries and the app bar
+  /// offers "Transfer to...". Called with the selected names and the folder.
+  final Future<void> Function(List<SftpEntry> selected, String path)?
+  onTransfer;
+
+  /// Reports the folder being shown (the tab's "current path").
+  final void Function(String path)? onPathChanged;
+
+  /// False for a tab kept alive in the background: it must not take the back
+  /// button.
+  final bool active;
+
+  /// Extra app-bar buttons (the SFTP tabs screen adds dual-pane/transfers).
+  final List<Widget> extraActions;
 
   @override
   State<SftpScreen> createState() => _SftpScreenState();
@@ -53,6 +72,7 @@ class _SftpScreenState extends State<SftpScreen> {
   SftpSort _sort = SftpSort.name;
   bool _showHidden = false;
   bool _queueOpen = false;
+  final Set<String> _selected = {};
 
   @override
   void initState() {
@@ -84,7 +104,9 @@ class _SftpScreenState extends State<SftpScreen> {
         _path = target;
         _entries = list;
         _loading = false;
+        _selected.clear();
       });
+      widget.onPathChanged?.call(target);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -110,6 +132,21 @@ class _SftpScreenState extends State<SftpScreen> {
       };
     });
     return list;
+  }
+
+  void _toggleSelect(SftpEntry e) => setState(() {
+    if (!_selected.remove(e.name)) _selected.add(e.name);
+  });
+
+  Future<void> _transferSelected() async {
+    final cb = widget.onTransfer;
+    if (cb == null || _selected.isEmpty) return;
+    final picked = [
+      for (final e in _entries)
+        if (_selected.contains(e.name)) e,
+    ];
+    await cb(picked, _path);
+    if (mounted) setState(_selected.clear);
   }
 
   void _toast(String msg) {
@@ -372,18 +409,41 @@ class _SftpScreenState extends State<SftpScreen> {
     final atRoot = _path == '/';
     final items = _visible;
     return PopScope(
-      canPop: atRoot,
+      canPop: !widget.active || (atRoot && _selected.isEmpty),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !atRoot) unawaited(_load(parentRemote(_path)));
+        if (didPop) return;
+        if (_selected.isNotEmpty) {
+          setState(_selected.clear);
+        } else if (!atRoot) {
+          unawaited(_load(parentRemote(_path)));
+        }
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.title),
+          leading: _selected.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('sftpClearSelection'),
+                  tooltip: 'Clear selection',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(_selected.clear),
+                ),
+          title: Text(
+            _selected.isEmpty ? widget.title : '${_selected.length} selected',
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(40),
             child: _Breadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
           ),
           actions: [
+            if (_selected.isNotEmpty && widget.onTransfer != null)
+              TextButton.icon(
+                key: const Key('sftpTransferTo'),
+                onPressed: () => unawaited(_transferSelected()),
+                icon: const Icon(Icons.drive_file_move_outline),
+                label: const Text('Transfer to…'),
+              ),
+            ...widget.extraActions,
             PopupMenuButton<String>(
               key: const Key('sftpMenu'),
               onSelected: (v) {
@@ -467,14 +527,20 @@ class _SftpScreenState extends State<SftpScreen> {
                         final e = items[i - (atRoot ? 0 : 1)];
                         return ListTile(
                           key: Key('sftpEntry_${e.name}'),
-                          leading: Icon(
-                            e.isDirectory
-                                ? Icons.folder
-                                : e.isSymlink
-                                ? Icons.link
-                                : Icons.insert_drive_file_outlined,
-                            color: e.isDirectory ? scheme.primary : null,
-                          ),
+                          leading: _selected.isNotEmpty
+                              ? Checkbox(
+                                  key: Key('sftpCheck_${e.name}'),
+                                  value: _selected.contains(e.name),
+                                  onChanged: (_) => _toggleSelect(e),
+                                )
+                              : Icon(
+                                  e.isDirectory
+                                      ? Icons.folder
+                                      : e.isSymlink
+                                      ? Icons.link
+                                      : Icons.insert_drive_file_outlined,
+                                  color: const Color(0xff9aa7ad),
+                                ),
                           title: Text(e.name),
                           subtitle: Text(
                             [
@@ -491,7 +557,9 @@ class _SftpScreenState extends State<SftpScreen> {
                                   onPressed: () => _actions(e),
                                 ),
                           onTap: () {
-                            if (e.isDirectory) {
+                            if (_selected.isNotEmpty) {
+                              _toggleSelect(e);
+                            } else if (e.isDirectory) {
                               unawaited(_load(joinRemote(_path, e.name)));
                             } else if (widget.onPick == null) {
                               _actions(e);
@@ -499,6 +567,8 @@ class _SftpScreenState extends State<SftpScreen> {
                           },
                           onLongPress: widget.onPick != null
                               ? null
+                              : widget.onTransfer != null
+                              ? () => _toggleSelect(e)
                               : () => _actions(e),
                         );
                       },
@@ -550,7 +620,7 @@ class _Fab extends StatelessWidget {
     children: [
       FloatingActionButton.small(
         key: const Key('sftpMkdir'),
-        heroTag: 'sftpMkdirFab',
+        heroTag: null,
         tooltip: 'New folder',
         onPressed: onMkdir,
         child: const Icon(Icons.create_new_folder_outlined),
@@ -558,7 +628,7 @@ class _Fab extends StatelessWidget {
       const SizedBox(height: 8),
       FloatingActionButton(
         key: const Key('sftpUpload'),
-        heroTag: 'sftpUploadFab',
+        heroTag: null,
         tooltip: 'Upload files',
         onPressed: onUpload,
         child: const Icon(Icons.upload_file),

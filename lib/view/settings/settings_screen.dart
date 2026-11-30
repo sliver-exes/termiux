@@ -14,15 +14,16 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: PageFrame(
           maxWidth: 640,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.only(top: 30, bottom: 16),
             children: const [
+              _Header('Appearance'),
               AppearanceSettingsSection(),
               SizedBox(height: 8),
+              _Header('Terminal'),
               TerminalSettingsSection(),
               SizedBox(height: 16),
               SecuritySettingsSection(),
@@ -36,6 +37,24 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _AboutTile extends StatelessWidget {

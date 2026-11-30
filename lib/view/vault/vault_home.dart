@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
 import 'package:termiux/view/vault/hosts_page.dart';
 import 'package:termiux/view/vault/key_pages.dart';
@@ -110,44 +109,84 @@ class _VaultHomeState extends State<VaultHome> {
         ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vault'),
-        actions: [
-          IconButton(
-            key: const Key('vaultSync'),
-            tooltip: 'Backup and sync',
-            icon: const Icon(Icons.cloud_off_outlined),
-            onPressed: widget.onOpenSettings,
-          ),
-        ],
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: tx.text,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(Icons.terminal_rounded, size: 15, color: tx.card),
+            ),
+            const SizedBox(width: 8),
+            const Text('Vault'),
+            IconButton(
+              key: const Key('vaultSync'),
+              tooltip: 'Backup and sync',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 36),
+              icon: const Icon(Icons.cloud_off_outlined),
+              onPressed: widget.onOpenSettings,
+            ),
+          ],
+        ),
       ),
       body: PageFrame(
         child: ListView(
-          padding: const EdgeInsets.all(Tx.gutter),
+          padding: const EdgeInsets.fromLTRB(14.9, 22.5, 14.9, 16),
           children: [
             for (final r in rows)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TxTile(
-                  key: Key('vaultRow_${r.key}'),
-                  leading: TxIconTile(icon: r.icon),
-                  title: r.label,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (r.count != null)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Text(
-                            '${r.count}',
-                            style: TextStyle(color: tx.muted),
-                          ),
+                padding: const EdgeInsets.only(bottom: 1.9),
+                child: Material(
+                  color: tx.card,
+                  borderRadius: BorderRadius.circular(Tx.radiusRow),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('vaultRow_${r.key}'),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
+                    child: SizedBox(
+                      height: 60,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Icon(r.icon, size: 20.2, color: tx.text),
+                            const SizedBox(width: 9.9),
+                            Expanded(
+                              child: Text(
+                                r.label,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w400),
+                              ),
+                            ),
+                            if (r.count != null)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: Text(
+                                  '${r.count}',
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: tx.muted,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                ),
+                              ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 24,
+                              color: tx.muted,
+                            ),
+                          ],
                         ),
-                      Icon(Icons.chevron_right_rounded, color: tx.hint),
-                    ],
+                      ),
+                    ),
                   ),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
                 ),
               ),
           ],

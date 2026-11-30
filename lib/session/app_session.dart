@@ -76,6 +76,10 @@ class AppSession extends ChangeNotifier {
   SftpClient? sftp;
   String? lastError;
 
+  /// Folder shown by this SFTP tab; kept up to date by the browser so
+  /// "Transfer to..." can list it as the destination.
+  String sftpPath = '/';
+
   /// How the connection last ended (null while connected).
   DropInfo? lastDrop;
 

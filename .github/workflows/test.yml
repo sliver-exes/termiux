@@ -3,6 +3,10 @@ name: Test
 # Manual only: run from the Actions tab or `gh workflow run test.yml`.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'all or ui-diff (Termius look screenshots only)'
+        default: all
 
 permissions:
   contents: read
@@ -10,6 +14,7 @@ permissions:
 jobs:
   flutter:
     name: flutter analyze and test
+    if: ${{ inputs.target != 'ui-diff' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,6 +52,7 @@ jobs:
           flutter test
 
   android-unit:
+    if: ${{ inputs.target != 'ui-diff' }}
     name: termux_terminal_view JUnit
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -100,3 +106,32 @@ jobs:
       - name: Unit tests
         working-directory: rust
         run: cargo test --lib
+
+  ui-diff:
+    name: Termius look screenshots
+    if: ${{ inputs.target == 'ui-diff' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Render scenes (1080x2400 at 420 dpi)
+        run: flutter test test/golden/termius_look_test.dart
+
+      - name: Upload screenshots and geometry dumps
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ui-diff
+          path: build/ui_diff

@@ -6,13 +6,20 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
-import 'package:termiux/view/sftp/sftp_screen.dart';
+import 'package:termiux/view/sftp/sftp_tabs_screen.dart';
 
 /// Opens the SFTP browser for [host]. Reuses a live SFTP session of the host,
 /// opens SFTP on an existing terminal connection, or runs the connect flow.
-Future<void> openSftp(BuildContext context, Host host) async {
+///
+/// With [forceNew] it always opens a new SFTP tab (reusing the terminal's
+/// connection when there is one) instead of selecting an existing one.
+Future<void> openSftp(
+  BuildContext context,
+  Host host, {
+  bool forceNew = false,
+}) async {
   final manager = SessionManager.instance;
-  var session = manager.find(host, SessionKind.sftp);
+  var session = forceNew ? null : manager.find(host, SessionKind.sftp);
   if (session == null) {
     final term = manager.find(host, SessionKind.terminal);
     final conn = term?.connection;
@@ -34,10 +41,6 @@ Future<void> openSftp(BuildContext context, Host host) async {
   await showSftpSession(context, session);
 }
 
-/// Pushes the browser for an existing SFTP [session].
+/// Shows the tabbed SFTP screen with [session] selected.
 Future<void> showSftpSession(BuildContext context, AppSession session) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SftpScreen(title: session.title, client: session.sftp!),
-      ),
-    );
+    showSftpTabs(context, session);

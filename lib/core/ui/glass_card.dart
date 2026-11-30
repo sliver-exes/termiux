@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:termiux/core/ui/glass_tokens.dart';
-
 /// Light haptic tick for taps on actions.
 void lightHaptic() {
   try {
@@ -41,12 +39,7 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = context.glass;
     final borderRadius = BorderRadius.circular(radius);
-    var fill = glass.cardFill;
-    if (color != null) {
-      fill = Color.alphaBlend(color!.withValues(alpha: 0.16), fill);
-    }
     Widget content = child;
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
@@ -64,35 +57,10 @@ class GlassCard extends StatelessWidget {
         child: content,
       );
     }
+    // Termius preference rows are flat on the page background: no fill,
+    // border or shadow.
     return Container(
       margin: margin,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: color == null
-              ? glass.cardBorder
-              : Color.alphaBlend(
-                  color!.withValues(alpha: 0.35),
-                  glass.cardBorder,
-                ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: glass.shadow,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: const Alignment(0, -0.4),
-          colors: [glass.cardHighlight, Colors.transparent],
-        ),
-      ),
       child: Material(
         type: MaterialType.transparency,
         clipBehavior: clipBehavior,

@@ -44,10 +44,19 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
   final List<AppSession> _sessions = <AppSession>[];
   int _seq = 0;
 
-  /// True while the tabbed terminal screen is on the navigator.
-  bool terminalScreenOpen = false;
+  /// Which session screen (terminal or SFTP) is on the navigator, if any.
+  /// Both show one tab strip over ALL sessions; tapping a tab of the other
+  /// kind swaps the screen while every session stays alive.
+  SessionKind? openScreen;
 
   String? selectedTerminalId;
+
+  String? selectedSftpId;
+
+  void selectSftp(AppSession s) {
+    selectedSftpId = s.id;
+    notifyListeners();
+  }
 
   void selectTerminal(AppSession s) {
     selectedTerminalId = s.id;
@@ -58,6 +67,11 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
   List<AppSession> get terminals => [
     for (final s in _sessions)
       if (s.isTerminal) s,
+  ];
+
+  List<AppSession> get sftps => [
+    for (final s in _sessions)
+      if (s.kind == SessionKind.sftp) s,
   ];
 
   AppSession create(Host host, SessionKind kind) {

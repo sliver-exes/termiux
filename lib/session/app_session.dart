@@ -88,8 +88,12 @@ class AppSession extends ChangeNotifier {
   final bool _nativeOutput;
   final DateTime Function() _clock;
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _resizeTimer?.cancel();
     _flushTimer?.cancel();
     _flushTimer = null;
@@ -98,6 +102,20 @@ class AppSession extends ChangeNotifier {
     _previewWatchers = 0;
     _previewTick.dispose();
     super.dispose();
+  }
+
+  /// A late callback (a close that outlived its timeout) must not notify a
+  /// disposed notifier.
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  /// Drops the captured shell output (the session was removed).
+  void clearRawHistory() {
+    _rawHistory.clear();
+    _rawHistoryBytes = 0;
   }
 
   Timer? _resizeTimer;

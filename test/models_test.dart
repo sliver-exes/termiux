@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -306,6 +307,24 @@ void main() {
           fingerprint: 'SHA256:ed',
         ),
       );
+    });
+
+    test('parallel unknown-host connects prompt once and save once', () async {
+      var prompts = 0;
+      final gate = Completer<bool>();
+      TofuHostKeyVerifier mk() => TofuHostKeyVerifier(known, (_, _) {
+        prompts++;
+        return gate.future;
+      });
+      final info = key('ssh-ed25519', 'SHA256:new', host: 'fresh');
+      final a = mk()(info);
+      final b = mk()(info);
+      await Future<void>.delayed(Duration.zero);
+      gate.complete(true);
+      expect(await a, isTrue);
+      expect(await b, isTrue);
+      expect(prompts, 1);
+      expect(known.list().where((k) => k.hostPort == 'fresh:22'), hasLength(1));
     });
 
     test('same key is accepted silently', () async {

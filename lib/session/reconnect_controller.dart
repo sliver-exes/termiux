@@ -55,6 +55,11 @@ class ReconnectController {
   int _epoch = 0;
   int _attempt = 0;
   DateTime? _dropStart;
+  DateTime? _attemptStart;
+
+  /// An attempt in flight longer than this is assumed to sit on a dead
+  /// network and is replaced when the app nudges (network change, resume).
+  static const staleAttempt = Duration(seconds: 10);
 
   /// Stops everything: cancels the timer, ignores an attempt in flight.
   void dispose() {
@@ -66,8 +71,9 @@ class ReconnectController {
     session.removeListener(_onSession);
   }
 
-  /// App came back to the foreground (network may have changed): retry now,
-  /// or start a fresh round when the last one gave up.
+  /// App came back to the foreground or the network changed: retry now, start
+  /// a fresh round when the last one gave up, or replace an attempt that has
+  /// been in flight for over [staleAttempt].
   void nudge() {
     if (_disposed || session.status != SessionStatus.dropped) return;
     switch (session.reconnect.phase) {
@@ -77,8 +83,14 @@ class ReconnectController {
         unawaited(_attemptNow());
       case ReconnectPhase.gaveUp:
         _begin();
-      case ReconnectPhase.idle:
       case ReconnectPhase.connecting:
+        final started = _attemptStart;
+        if (started != null && _now().difference(started) > staleAttempt) {
+          // _attemptNow bumps the epoch, so the old attempt's result is
+          // discarded (a late success is closed by _discard).
+          unawaited(_attemptNow());
+        }
+      case ReconnectPhase.idle:
       case ReconnectPhase.stopped:
         break;
     }
@@ -137,6 +149,7 @@ class ReconnectController {
     if (_disposed || session.status != SessionStatus.dropped) return;
     _timer = null;
     final epoch = ++_epoch;
+    _attemptStart = _now();
     session.setReconnect(
       ReconnectState(ReconnectPhase.connecting, attempt: _attempt),
     );

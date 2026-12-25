@@ -83,6 +83,17 @@ Future<void> _pump() async {
   }
 }
 
+class _GatedConnector implements ReconnectConnector {
+  _GatedConnector(this.gate, this.onCall);
+  final Completer<ReconnectResult> gate;
+  final void Function() onCall;
+  @override
+  Future<ReconnectResult> connect(int cols, int rows) {
+    onCall();
+    return gate.future;
+  }
+}
+
 class _Rig {
   _Rig({
     BackoffPolicy policy = const BackoffPolicy(),
@@ -411,6 +422,39 @@ void main() {
       expect(r.session.status, SessionStatus.closed);
       expect(r.session.shell, isNot(same(r.connector.shells.firstOrNull)));
       expect(r.connector.shells.single.closed, isTrue);
+    });
+
+    test('nudge replaces an attempt in flight for over 10 s', () async {
+      var clock = DateTime(2026);
+      final timers = _Timers();
+      final session = AppSession(
+        id: 's9',
+        host: const Host(id: 'h', label: 'h', address: 'a'),
+        kind: SessionKind.terminal,
+      );
+      var calls = 0;
+      final ctl = ReconnectController(
+        session: session,
+        connector: _GatedConnector(Completer<ReconnectResult>(), () => calls++),
+        random: _FixedRandom(0.5),
+        now: () => clock,
+        timers: timers.make,
+      );
+      session.attach(
+        FakeSshConnection(InMemorySftpClient()),
+        shellSession: FakeTerminalSession(),
+      );
+      await _pump();
+      session.dropNow();
+      timers.last.fire();
+      await _pump();
+      expect(calls, 1);
+      ctl.nudge();
+      expect(calls, 1, reason: 'too young to replace');
+      clock = clock.add(const Duration(seconds: 11));
+      ctl.nudge();
+      expect(calls, 2);
+      ctl.dispose();
     });
 
     test('nudge on resume retries now, or restarts after giving up', () async {

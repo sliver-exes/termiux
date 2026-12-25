@@ -373,7 +373,7 @@ public final class TerminalView extends View {
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
                 if (text.length() == 0) return;
-                // One IME commit goes out as one chunk, so a multi-line commit is seen (and confirmed) as a whole.
+                // PATCH (termux_terminal_view): one IME commit goes out as one chunk, so a multi-line commit is seen (and confirmed) as a whole.
                 mTermSession.batchInput(() -> sendTextToTerminalUnbatched(text));
             }
 

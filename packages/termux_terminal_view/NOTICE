@@ -66,7 +66,16 @@ v0.118.3):
 10. terminal/KeyHandler.java: the termcap names kN and kP map to Page Down and
     Page Up (they were swapped; termux-app commit 30ebb2de, issue #5052).
     Marked "PATCH".
-11. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+11. terminal/TerminalEmulator.java: paste() sends the bracketed-paste markers
+    and the text in one write() instead of three, so a remote session gets
+    them as a single input chunk. Marked "PATCH".
+12. terminal/TerminalSession.java: new public batchInput(Runnable), which just
+    runs the body; RemoteTerminalSession overrides it to deliver the writes
+    made inside as one chunk. Marked "PATCH".
+13. view/TerminalView.java: the IME text path (sendTextToTerminal) runs its
+    body through mTermSession.batchInput(), so one IME commit goes out as one
+    chunk (the old body is now sendTextToTerminalUnbatched). Marked "PATCH".
+14. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

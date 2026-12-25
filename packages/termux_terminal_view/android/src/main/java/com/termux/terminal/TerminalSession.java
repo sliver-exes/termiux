@@ -181,7 +181,7 @@ public class TerminalSession extends TerminalOutput {
     }
 
     /**
-     * Runs {@code r}, which may write many times. A session that forwards writes one by one can override
+     * PATCH (termux_terminal_view): added. Runs {@code r}, which may write many times. A session that forwards writes one by one can override
      * this to deliver them together; the default just runs it.
      */
     public void batchInput(Runnable r) {

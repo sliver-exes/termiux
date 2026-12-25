@@ -2583,7 +2583,7 @@ public final class TerminalEmulator {
 
         // Then: Implement bracketed paste mode if enabled:
         boolean bracketed = isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE);
-        // One write, so a remote session sees the markers and the text as a single input chunk.
+        // PATCH (termux_terminal_view): one write, so a remote session sees the markers and the text as a single input chunk.
         mSession.write(bracketed ? "\033[200~" + text + "\033[201~" : text);
     }
 

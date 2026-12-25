@@ -72,6 +72,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     super.dispose();
   }
 
+  String? _savedId;
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) {
       return;
@@ -88,7 +90,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       address: _address.text,
       port: int.parse(_port.text.trim()),
       username: _username.text,
-      exceptId: old?.id,
+      exceptId: old?.id ?? _savedId,
     );
     if (dup != null) {
       final choice = await askDuplicateHost(context, dup);
@@ -104,7 +106,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     }
     final saved = await _services.hosts.save(
       Host(
-        id: old?.id ?? '',
+        id: old?.id ?? _savedId ?? '',
         label: _label.text.trim().isEmpty
             ? _address.text.trim()
             : _label.text.trim(),
@@ -124,6 +126,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
         startupSnippetId: _snippetId,
       ),
     );
+    // A retry after a later write failed updates this host, not a new one.
+    _savedId = saved.id;
     await _services.forwards.deleteAll(_removedRules);
     await _services.forwards.saveAll([
       for (final r in _rules)

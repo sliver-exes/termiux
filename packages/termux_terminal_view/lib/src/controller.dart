@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -50,7 +51,9 @@ class TermuxTerminalController {
 
   TermuxTerminalConfig _config;
   MethodChannel? _channel;
-  final List<Uint8List> _pendingWrites = [];
+  final Queue<Uint8List> _pendingWrites = Queue<Uint8List>();
+  int _pendingBytes = 0;
+  static const _maxPendingBytes = 1024 * 1024;
   bool _disposed = false;
 
   final _input = StreamController<Uint8List>.broadcast();
@@ -113,6 +116,11 @@ class TermuxTerminalController {
     final channel = _channel;
     if (channel == null) {
       _pendingWrites.add(data);
+      _pendingBytes += data.length;
+      // Keep the newest output only, so a detached view cannot grow this forever.
+      while (_pendingBytes > _maxPendingBytes && _pendingWrites.length > 1) {
+        _pendingBytes -= _pendingWrites.removeFirst().length;
+      }
       return;
     }
     unawaited(_invoke<void>('write', data));
@@ -237,6 +245,7 @@ class TermuxTerminalController {
     channel.setMethodCallHandler(_onNative);
     final pending = List<Uint8List>.of(_pendingWrites);
     _pendingWrites.clear();
+    _pendingBytes = 0;
     for (final data in pending) {
       write(data);
     }
@@ -308,6 +317,8 @@ class TermuxTerminalController {
   void dispose() {
     _disposed = true;
     detachView();
+    _pendingWrites.clear();
+    _pendingBytes = 0;
     unawaited(_input.close());
     unawaited(_resize.close());
     unawaited(_selection.close());

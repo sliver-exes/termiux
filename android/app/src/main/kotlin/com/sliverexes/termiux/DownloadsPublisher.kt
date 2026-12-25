@@ -80,7 +80,12 @@ class DownloadsPublisher(private val context: Context) {
 
     private fun relDir(subdir: String): String {
         val clean = subdir.split('/', '\\')
-            .map { seg -> seg.filter { !it.isISOControl() }.trim() }
+            .map { seg ->
+                seg.filter { !it.isISOControl() }
+                    .map { if (it in "\":*?\"<>|") '_' else it }
+                    .joinToString("")
+                    .trim()
+            }
             .filter { it.isNotEmpty() && it != "." && it != ".." }
         return (listOf("Termiux") + clean).joinToString("/")
     }

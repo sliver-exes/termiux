@@ -260,7 +260,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                   : Icons.verified_rounded,
               key: stale ? const Key('backupStale') : null,
               color: stale && s.lastError == null
-                  ? const Color(0xFFFFB300)
+                  ? context.b.p.warn
                   : null,
             ),
             title: Text(last),

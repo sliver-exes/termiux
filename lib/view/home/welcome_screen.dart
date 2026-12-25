@@ -94,7 +94,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               height: 96,
                               child: Icon(
                                 Icons.terminal_rounded,
-                                color: b.accent,
+                                color: b.accentText,
                                 size: 48,
                               ),
                             ),

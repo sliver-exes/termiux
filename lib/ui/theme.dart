@@ -181,7 +181,7 @@ ThemeData buildBTheme({
       hintStyle: TextStyle(color: p.fg3Text),
       border: _outline(p.line),
       enabledBorder: _outline(p.line),
-      focusedBorder: _outline(b.accent, 1.5),
+      focusedBorder: _outline(b.accentText, 1.5),
       errorBorder: _outline(p.bad),
       focusedErrorBorder: _outline(p.bad, 1.5),
     ),

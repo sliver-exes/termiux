@@ -151,7 +151,7 @@ class _SessionTab extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(width: AppSpace.s8),
-                sessionKindGlyph(s.kind, sftp ? b.accent : color),
+                sessionKindGlyph(s.kind, sftp ? b.accentText : color),
                 const SizedBox(width: AppSpace.s4),
                 if (dot != null) ...[
                   Icon(Icons.circle_rounded, size: 7, color: dot),

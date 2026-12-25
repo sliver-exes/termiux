@@ -149,7 +149,7 @@ class SettingsSubPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       automaticallyImplyLeading: false,
-      leadingWidth: 136,
+      leadingWidth: BBackLabel.leadingWidth(context, 'Settings'),
       leading: const BBackLabel('Settings'),
       title: Text(title),
     ),

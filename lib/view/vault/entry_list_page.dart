@@ -407,7 +407,9 @@ class _EntryListPageState extends State<EntryListPage> {
     final b = context.b;
     return AppBar(
       automaticallyImplyLeading: false,
-      leadingWidth: widget.showBack ? 120 : null,
+      leadingWidth: widget.showBack
+          ? BBackLabel.leadingWidth(context, 'Vault')
+          : null,
       leading: widget.showBack ? const BBackLabel('Vault') : null,
       title: Text(widget.title),
       actions: [

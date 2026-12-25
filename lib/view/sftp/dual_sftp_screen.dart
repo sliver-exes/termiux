@@ -26,7 +26,7 @@ Future<void> openDualSftp(BuildContext context) => Navigator.of(
 ).push(MaterialPageRoute<void>(builder: (_) => const DualSftpScreen()));
 
 /// One side of the dual-pane browser: its own host and folder.
-class _Pane {
+class _Pane extends ChangeNotifier {
   Host? host;
   AppSession? session;
   String path = '/';
@@ -37,6 +37,12 @@ class _Pane {
   final Set<String> selected = {};
 
   SftpClient? get client => session?.sftp;
+
+  /// Applies [f] and repaints only the widgets listening to this pane.
+  void update(void Function() f) {
+    f();
+    notifyListeners();
+  }
 }
 
 /// Two SFTP panes, each with its own host and folder (Termius style). On a
@@ -76,6 +82,16 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     unawaited(_transfers.load());
   }
 
+  @override
+  void dispose() {
+    for (final p in _panes) {
+      p.dispose();
+    }
+    super.dispose();
+  }
+
+  late final Listenable _anyPane = Listenable.merge(_panes);
+
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -94,7 +110,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
               child: BEmptyState(
                 icon: Icons.dns_outlined,
                 title: 'No hosts yet',
-                hint: 'Add a host in the vault first.',
+                text: 'Add a host in the vault first.',
               ),
             ),
           );
@@ -130,7 +146,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     final s = await connect(context, host);
     if (s?.sftp == null || !mounted) return;
     final pane = _panes[i];
-    setState(() {
+    pane.update(() {
       pane
         ..host = host
         ..session = s
@@ -145,7 +161,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     final client = pane.client;
     if (client == null) return;
     final seq = ++pane.loadSeq;
-    setState(() {
+    pane.update(() {
       pane
         ..loading = true
         ..error = null;
@@ -159,7 +175,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
       if (!mounted || seq != pane.loadSeq || !identical(client, pane.client)) {
         return;
       }
-      setState(() {
+      pane.update(() {
         pane
           ..path = path
           ..entries = list
@@ -170,7 +186,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
       if (!mounted || seq != pane.loadSeq || !identical(client, pane.client)) {
         return;
       }
-      setState(() {
+      pane.update(() {
         pane
           ..loading = false
           ..error = '$e';
@@ -178,7 +194,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     }
   }
 
-  void _toggle(_Pane pane, SftpEntry e) => setState(() {
+  void _toggle(_Pane pane, SftpEntry e) => pane.update(() {
     if (!pane.selected.remove(e.name)) pane.selected.add(e.name);
   });
 
@@ -240,7 +256,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         destination: dconn,
       );
       if (!mounted) return;
-      setState(a.selected.clear);
+      a.update(a.selected.clear);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -391,7 +407,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     note.dispose();
     if (!mounted) return;
     _toast(failure ?? 'Copied through this phone.');
-    setState(a.selected.clear);
+    a.update(a.selected.clear);
     unawaited(_load(1 - _active, b.path));
   }
 
@@ -416,7 +432,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         ),
       ],
     ),
-    body: LayoutBuilder(
+    body: SafeArea(
+      top: false,
+      child: LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth >= 720) {
           return Row(
@@ -431,22 +449,35 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(AppSpace.s8),
-              child: SegmentedButton<int>(
-                key: const Key('paneToggle'),
-                segments: [
-                  ButtonSegment(value: 0, label: Text(_title(0))),
-                  ButtonSegment(value: 1, label: Text(_title(1))),
-                ],
-                selected: {_active},
-                onSelectionChanged: (s) => setState(() => _active = s.first),
+              child: ListenableBuilder(
+                listenable: _anyPane,
+                builder: (_, _) => SegmentedButton<int>(
+                  key: const Key('paneToggle'),
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(_title(0))),
+                    ButtonSegment(value: 1, label: Text(_title(1))),
+                  ],
+                  selected: {_active},
+                  onSelectionChanged: (s) => setState(() => _active = s.first),
+                ),
               ),
             ),
-            Expanded(child: _paneView(_active)),
+            // Both panes stay alive so the hidden one keeps its scroll.
+            Expanded(
+              child: IndexedStack(
+                index: _active,
+                children: [_paneView(0), _paneView(1)],
+              ),
+            ),
           ],
         );
       },
+      ),
     ),
-    bottomNavigationBar: _selectionBar(),
+    bottomNavigationBar: ListenableBuilder(
+      listenable: _anyPane,
+      builder: (_, _) => _selectionBar() ?? const SizedBox.shrink(),
+    ),
   );
 
   String _title(int i) {
@@ -473,7 +504,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
               Flexible(child: Text('${a.selected.length} selected')),
               TextButton(
                 key: const Key('clearSelection'),
-                onPressed: () => setState(a.selected.clear),
+                onPressed: () => a.update(a.selected.clear),
                 child: const Text('Clear'),
               ),
               const Spacer(),
@@ -495,7 +526,12 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     );
   }
 
-  Widget _paneView(int i) {
+  Widget _paneView(int i) => ListenableBuilder(
+    listenable: _panes[i],
+    builder: (_, _) => _paneBody(i),
+  );
+
+  Widget _paneBody(int i) {
     final pane = _panes[i];
     final b = context.b;
     final text = Theme.of(context).textTheme;
@@ -513,6 +549,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
               children: [
                 IconButton(
                   key: Key('up$i'),
+                  tooltip: 'Parent folder',
                   icon: const Icon(Icons.arrow_upward_rounded),
                   onPressed: pane.client == null || pane.path == '/'
                       ? null
@@ -567,13 +604,17 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         text: 'Use the Host button above to choose a server.',
       );
     }
-    if (pane.loading) return const Center(child: CircularProgressIndicator());
     if (pane.error != null) {
       return BEmptyState(
         icon: Icons.error_outline_rounded,
         title: 'Could not open this folder',
         text: pane.error!,
+        actionLabel: 'Retry',
+        onAction: () => unawaited(_load(i, pane.path)),
       );
+    }
+    if (pane.entries.isEmpty && pane.loading) {
+      return const Center(child: CircularProgressIndicator());
     }
     if (pane.entries.isEmpty) {
       return const BEmptyState(
@@ -584,7 +625,8 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     }
     final b = context.b;
     final extent = MediaQuery.textScalerOf(context).scale(_rowHeight);
-    return ListView.builder(
+    final list = ListView.builder(
+      key: PageStorageKey<String>('paneList$i'),
       itemExtent: extent,
       itemCount: pane.entries.length,
       itemBuilder: (_, n) {
@@ -593,6 +635,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         return BRow(
           key: Key('entry$i-${e.name}'),
           selected: sel,
+          selectable: true,
           mono: true,
           leading: Icon(
             e.isDirectory
@@ -618,15 +661,30 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
                     color: b.fg3Text,
                   ),
                 ),
-              Checkbox(
-                key: Key('sel$i-${e.name}'),
-                value: sel,
-                onChanged: (_) => _toggle(pane, e),
+              ExcludeSemantics(
+                child: Checkbox(
+                  key: Key('sel$i-${e.name}'),
+                  value: sel,
+                  onChanged: (_) => _toggle(pane, e),
+                ),
               ),
             ],
           ),
         );
       },
+    );
+    // Old rows stay while a reload runs; a thin bar shows the progress.
+    if (!pane.loading) return list;
+    return Stack(
+      children: [
+        list,
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: LinearProgressIndicator(minHeight: 2),
+        ),
+      ],
     );
   }
 }

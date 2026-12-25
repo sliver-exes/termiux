@@ -108,7 +108,9 @@ class SftpTextEditorState extends State<SftpTextEditor> {
         ),
       ],
     ),
-    body: Padding(
+    body: SafeArea(
+      top: false,
+      child: Padding(
       padding: const EdgeInsets.all(AppSpace.s12),
       child: TextField(
         controller: _text,
@@ -122,6 +124,7 @@ class SftpTextEditorState extends State<SftpTextEditor> {
           height: 18 / 12,
         ),
         decoration: const InputDecoration(border: InputBorder.none),
+      ),
       ),
     ),
   );

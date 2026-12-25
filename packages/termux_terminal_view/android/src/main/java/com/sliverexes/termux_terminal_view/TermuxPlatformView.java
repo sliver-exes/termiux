@@ -53,8 +53,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     private static final String TAG = "TermuxPlatformView";
     private static final int BELL_NONE = 0, BELL_VIBRATE = 1, BELL_VISUAL = 2;
+    private static final long BELL_MIN_GAP_MS = 250;
     private static final int MOD_OFF = 0, MOD_LOCKED = 2;
-    private static final Pattern URL_PATTERN = Pattern.compile("(?:https?|ftp|ssh|git|file)://[^\\s\"'<>`]+");
+    private static final Pattern URL_PATTERN = Pattern.compile("(?:https?|ftp|ssh|git|file)://[^\\s\"'<>`]{1,2048}");
 
     private final Context context;
     private final MethodChannel channel;
@@ -70,6 +71,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private int cursorStyle = TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK;
     private int cursorBlinkRate = 0;
     private int bellMode = BELL_VIBRATE;
+    private long lastBellUptime = -BELL_MIN_GAP_MS;
     private boolean charBasedInput = true;
     private boolean allowOsc52 = true;
     private int ctrlState = MOD_OFF, altState = MOD_OFF;
@@ -388,7 +390,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         view.unsetStoredSelectedText();
         LinkedHashSet<String> found = new LinkedHashSet<>();
         Matcher m = URL_PATTERN.matcher(transcriptText());
-        while (m.find()) found.add(m.group().replaceAll("[.,;:!?)\\]]+$", ""));
+        while (m.find()) {
+            String url = m.group();
+            int end = url.length();
+            while (end > 0 && ".,;:!?)]".indexOf(url.charAt(end - 1)) >= 0) end--;
+            found.add(url.substring(0, end));
+        }
         final List<String> urls = new ArrayList<>(found);
         java.util.Collections.reverse(urls); // newest first
         if (urls.isEmpty()) {
@@ -459,6 +466,10 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     @Override
     public void onBell(@NonNull TerminalSession s) {
+        // Same minimum gap as Termux's BellHandler: a BEL flood must not queue binder calls.
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastBellUptime < BELL_MIN_GAP_MS) return;
+        lastBellUptime = now;
         if (bellMode == BELL_VIBRATE) {
             Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vib != null && vib.hasVibrator()) {

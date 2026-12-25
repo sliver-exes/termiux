@@ -61,10 +61,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockImmediately => 'Immediately';
 
   @override
-  String get reduceTransparencySettingSubtitle =>
-      'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.';
-
-  @override
   String get unlock => 'Unlock';
 
   @override
@@ -93,9 +89,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get running => 'Running';
-
-  @override
-  String get reduceTransparencySetting => 'Reduce transparency';
 
   @override
   String get terminalThemeBlack => 'Terminal (black)';

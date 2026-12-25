@@ -324,7 +324,10 @@ impl SftpHandle {
         Ok(())
     }
 
-    /// Uploads a local file; [cancel] removes the partial remote file.
+    /// Uploads a local file. The bytes go to `<remote_path>.termiux-part`,
+    /// which replaces `remote_path` once complete; [cancel] or a failure
+    /// removes only the part file, so an existing file is never left half
+    /// written. The caller decides beforehand whether replacing is wanted.
     pub async fn upload(
         &self,
         local_path: String,
@@ -346,19 +349,42 @@ impl SftpHandle {
         cancel: &CancelToken,
         on_progress: impl Fn(TransferProgress),
     ) -> TxResult<()> {
+        let part = part_path(remote_path);
+        let sent = self.upload_part(local_path, &part, cancel, &on_progress).await;
+        let (done, total) = match sent {
+            Ok(v) => v,
+            Err(e) => {
+                let _ = self.s.remove_file(part).await;
+                return Err(e);
+            }
+        };
+        if let Err(e) = self.replace_with(&part, remote_path).await {
+            let _ = self.s.remove_file(part).await;
+            return Err(e);
+        }
+        on_progress(TransferProgress { transferred: done, total, done: true });
+        Ok(())
+    }
+
+    /// Copies `local_path` into `part`; returns (bytes sent, total).
+    async fn upload_part(
+        &self,
+        local_path: &str,
+        part: &str,
+        cancel: &CancelToken,
+        on_progress: &impl Fn(TransferProgress),
+    ) -> TxResult<(u64, u64)> {
         let mut src = tokio::fs::File::open(local_path).await?;
         let total = src.metadata().await?.len();
         let mut dst = self
             .s
-            .open_with_flags(remote_path.to_string(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
+            .open_with_flags(part.to_string(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
             .await?;
         let mut buf = vec![0u8; CHUNK];
         let mut done = 0u64;
         let mut last = Instant::now();
         loop {
             if cancel.is_cancelled() {
-                drop(dst);
-                let _ = self.s.remove_file(remote_path.to_string()).await;
                 return Err(TxError::Cancelled);
             }
             let n = src.read(&mut buf).await?;
@@ -374,8 +400,20 @@ impl SftpHandle {
         }
         dst.flush().await?;
         dst.shutdown().await?;
-        on_progress(TransferProgress { transferred: done, total, done: true });
-        Ok(())
+        Ok((done, total))
+    }
+
+    /// Moves `from` over `to`. posix-rename replaces atomically; without it
+    /// the old file is removed first, since plain SFTP rename refuses to
+    /// overwrite.
+    async fn replace_with(&self, from: &str, to: &str) -> TxResult<()> {
+        if self.s.posix_rename(from.to_string(), to.to_string()).await? {
+            return Ok(());
+        }
+        if self.s.try_exists(to.to_string()).await? {
+            self.s.remove_file(to.to_string()).await?;
+        }
+        Ok(self.s.rename(from.to_string(), to.to_string()).await?)
     }
 }
 
@@ -397,10 +435,32 @@ impl SftpWriter {
     }
 }
 
+const PART_SUFFIX: &str = ".termiux-part";
+
+fn part_path(remote_path: &str) -> String {
+    format!("{remote_path}{PART_SUFFIX}")
+}
+
 fn join(dir: &str, name: &str) -> String {
     if dir.ends_with('/') {
         format!("{dir}{name}")
     } else {
         format!("{dir}/{name}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn part_file_sits_next_to_the_target() {
+        assert_eq!(part_path("/srv/a.txt"), "/srv/a.txt.termiux-part");
+    }
+
+    #[test]
+    fn join_handles_the_root() {
+        assert_eq!(join("/", "a"), "/a");
+        assert_eq!(join("/srv", "a"), "/srv/a");
     }
 }

@@ -215,6 +215,63 @@ void main() {
     },
   );
 
+  group('upload to a name that already exists', () {
+    Future<(ChmodSftp, String)> start(WidgetTester tester) async {
+      final dir = Directory.systemTemp.createTempSync('sftp_clash_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final local = File('${dir.path}/readme.txt')..writeAsStringSync('new');
+      final c = await _show(tester, io: _Io([local.path]));
+      await tester.tap(find.byKey(const Key('sftpUpload')));
+      await settle(tester, 3);
+      expect(find.text('readme.txt already exists'), findsOneWidget);
+      return (c, local.path);
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('Replace overwrites the file', (tester) async {
+      final (c, _) = await start(tester);
+      await tester.tap(find.byKey(const Key('clashReplace')));
+      await finish(tester);
+      expect((await c.stat('/readme.txt')).size, 3);
+      expect(
+        (await c.list('/')).where((e) => e.name.endsWith('.termiux-part')),
+        isEmpty,
+      );
+    });
+
+    testWidgets('Keep both uploads under a new name', (tester) async {
+      final (c, _) = await start(tester);
+      await tester.tap(find.byKey(const Key('clashKeepBoth')));
+      await finish(tester);
+      expect((await c.stat('/readme.txt')).size, 2);
+      expect((await c.stat('/readme (1).txt')).size, 3);
+    });
+
+    testWidgets('Skip leaves the server untouched', (tester) async {
+      final (c, _) = await start(tester);
+      await tester.tap(find.byKey(const Key('clashSkip')));
+      await finish(tester);
+      expect((await c.stat('/readme.txt')).size, 2);
+      expect(find.byKey(const Key('queueHeader')), findsNothing);
+    });
+  });
+
+  test('uniqueName counts up before the extension', () {
+    expect(uniqueName('a.txt', {'a.txt'}), 'a (1).txt');
+    expect(uniqueName('a.txt', {'a.txt', 'a (1).txt'}), 'a (2).txt');
+    expect(uniqueName('a.tar.gz', {'a.tar.gz'}), 'a.tar (1).gz');
+    expect(uniqueName('Makefile', {'Makefile'}), 'Makefile (1)');
+    expect(uniqueName('.env', {'.env'}), '.env (1)');
+  });
+
   testWidgets('a slow listing does not overwrite a later navigation', (
     tester,
   ) async {

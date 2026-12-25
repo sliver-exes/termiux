@@ -24,6 +24,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val publisher by lazy { DownloadsPublisher(applicationContext) }
     private var sessionChannel: MethodChannel? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
+    private var notificationAsked = false
 
     // Ask for the panel's top refresh rate at the current resolution (120 Hz
     // on the S23 Ultra) instead of the system's adaptive default.
@@ -71,6 +72,24 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    // Android 13+: the session notification (and its Disconnect all action)
+    // stays hidden until this is granted. Asked once per process; the service
+    // runs either way.
+    private fun askNotificationPermission() {
+        if (notificationAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        notificationAsked = true
+        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            androidx.core.app.ActivityCompat.requestPermissions(
+                this,
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                REQ_NOTIFICATIONS
+            )
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         // Tap or "Disconnect all" on the session notification.
@@ -100,6 +119,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val REQ_LEGACY_WRITE = 4711
+        private const val REQ_NOTIFICATIONS = 4712
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -146,6 +166,7 @@ class MainActivity : FlutterFragmentActivity() {
                 val intent = android.content.Intent(this, SessionService::class.java)
                 when (call.method) {
                     "start" -> {
+                        askNotificationPermission()
                         intent.putExtra("count", call.argument<Int>("count") ?: 1)
                         androidx.core.content.ContextCompat.startForegroundService(this, intent)
                         result.success(null)

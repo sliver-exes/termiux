@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -144,12 +145,36 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     return ok ? 'Backup saved' : null;
   });
 
+  // A backup is a few KB to a few MB; anything bigger is the wrong file.
+  static const _maxImportBytes = 64 * 1024 * 1024;
+
   Future<void> _importFile() async {
+    if (_busy) return;
     final path = await _picker.pickBackup();
-    if (path == null) return;
-    final bytes = await File(path).readAsBytes();
-    if (!mounted) return;
+    if (path == null || !mounted) return;
+    final bytes = await _readImport(path);
+    if (bytes == null || !mounted) return;
     await restoreFromBytes(context, _svc!, bytes);
+  }
+
+  /// Reads the picked file with the busy flag set; null (after a message)
+  /// when it is too big or unreadable.
+  Future<Uint8List?> _readImport(String path) async {
+    setState(() => _busy = true);
+    try {
+      final file = File(path);
+      if (await file.length() > _maxImportBytes) {
+        if (mounted) _toast('Not a Termiux backup file');
+        return null;
+      }
+      return await file.readAsBytes();
+    } on Object catch (e) {
+      final f = friendlyBackupError(e, android: Platform.isAndroid);
+      if (mounted) _toast(f.message, f.fix);
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _chooseFolder() async {

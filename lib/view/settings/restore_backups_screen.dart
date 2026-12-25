@@ -20,6 +20,13 @@ class RestoreBackupsScreen extends StatefulWidget {
 class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
   late Future<List<BackupInfo>> _backups = widget.service.list();
 
+  // The setState callback must not return the Future it assigns.
+  void _reload() {
+    setState(() {
+      _backups = widget.service.list();
+    });
+  }
+
   Future<void> _open(BackupInfo info) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -49,6 +56,19 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
             child: FutureBuilder<List<BackupInfo>>(
               future: _backups,
               builder: (context, snap) {
+                if (snap.hasError) {
+                  return EmptyState(
+                    key: const Key('backupsError'),
+                    icon: Icons.error_outline_rounded,
+                    title: 'Could not list backups',
+                    text: friendlyBackupError(
+                      snap.error!,
+                      android: Platform.isAndroid,
+                    ).message,
+                    actionLabel: 'Retry',
+                    onAction: _reload,
+                  );
+                }
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -62,8 +82,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () async =>
-                      setState(() => _backups = widget.service.list()),
+                  onRefresh: () async => _reload(),
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [

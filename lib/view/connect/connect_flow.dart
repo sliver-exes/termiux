@@ -13,11 +13,13 @@ import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 /// Connects to [host] with the bottom-sheet stepper and, on success, opens
 /// the terminal tab.
 Future<void> startConnect(BuildContext context, Host host) async {
-  unawaited(
-    AppSettingsRepository.instance
-        .pushRecentHost(host.id)
-        .catchError((Object _) {}),
-  );
+  if (host.id.isNotEmpty) {
+    unawaited(
+      AppSettingsRepository.instance
+          .pushRecentHost(host.id)
+          .catchError((Object _) {}),
+    );
+  }
   final session = await connectSession(context, host, SessionKind.terminal);
   if (session != null && context.mounted) {
     await showTerminalTabs(context, session);

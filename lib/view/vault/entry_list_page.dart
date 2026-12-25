@@ -592,6 +592,7 @@ class _EntryListPageState extends State<EntryListPage> {
       subtitle: e.subtitle,
       trailing: e.trailing,
       selected: selected,
+      selectable: _selecting,
       onTap: () {
         if (_selecting) {
           _toggle(e);

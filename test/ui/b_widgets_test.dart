@@ -375,4 +375,38 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('BRow exposes selected state and the long-press action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      Column(
+        children: [
+          BRow(
+            key: const Key('r1'),
+            title: 'one',
+            selected: true,
+            onTap: () {},
+            onLongPress: () {},
+          ),
+          BRow(
+            key: const Key('r2'),
+            title: 'two',
+            selectable: true,
+            onTap: () {},
+            onLongPress: () {},
+          ),
+        ],
+      ),
+    );
+    final one = tester.getSemantics(find.byKey(const Key('r1')));
+    expect(one.hasFlag(SemanticsFlag.isSelected), isTrue);
+    expect(one.hasAction(SemanticsAction.longPress), isTrue);
+    final two = tester.getSemantics(find.byKey(const Key('r2')));
+    expect(two.hasFlag(SemanticsFlag.hasSelectedState), isTrue);
+    expect(two.hasFlag(SemanticsFlag.isSelected), isFalse);
+    handle.dispose();
+  });
 }

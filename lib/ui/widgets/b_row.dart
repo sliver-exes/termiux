@@ -17,6 +17,7 @@ class BRow extends StatelessWidget {
     this.onLongPress,
     this.mono = false,
     this.selected = false,
+    this.selectable = false,
     this.divider = true,
     this.padding = const EdgeInsets.symmetric(
       horizontal: AppSpace.screen,
@@ -34,6 +35,9 @@ class BRow extends StatelessWidget {
   /// Title in mono (hostnames, paths, ids).
   final bool mono;
   final bool selected;
+
+  /// Announce the selected state even while unselected (selection mode).
+  final bool selectable;
   final bool divider;
   final EdgeInsetsGeometry padding;
 
@@ -50,63 +54,68 @@ class BRow extends StatelessWidget {
     final sub = subtitle;
     return Material(
       color: selected ? b.accentSoft : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+      child: Semantics(
+        button: onTap != null,
+        selected: selected || selectable ? selected : null,
         onLongPress: onLongPress,
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: b.surf2,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: divider ? Border(bottom: BorderSide(color: b.line)) : null,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.hit),
-            child: Padding(
-              padding: padding,
-              child: Row(
-                children: [
-                  if (leading != null) ...[
-                    SizedBox(
-                      width: AppSize.rowIcon,
-                      height: AppSize.rowIcon,
-                      child: Center(
-                        child: IconTheme.merge(
-                          data: IconThemeData(color: b.fg2, size: 20),
-                          child: leading!,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: b.surf2,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: divider ? Border(bottom: BorderSide(color: b.line)) : null,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSize.hit),
+              child: Padding(
+                padding: padding,
+                child: Row(
+                  children: [
+                    if (leading != null) ...[
+                      SizedBox(
+                        width: AppSize.rowIcon,
+                        height: AppSize.rowIcon,
+                        child: Center(
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: b.fg2, size: 20),
+                            child: leading!,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.s12),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                        if (sub != null && sub.isNotEmpty)
+                      const SizedBox(width: AppSpace.s12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Text(
-                            sub,
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: text.bodyMedium!.copyWith(
-                              color: b.fg3Text,
-                              fontSize: 13,
-                            ),
+                            style: titleStyle,
                           ),
-                      ],
+                          if (sub != null && sub.isNotEmpty)
+                            Text(
+                              sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodyMedium!.copyWith(
+                                color: b.fg3Text,
+                                fontSize: 13,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: AppSpace.s8),
-                    trailing!,
+                    if (trailing != null) ...[
+                      const SizedBox(width: AppSpace.s8),
+                      trailing!,
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

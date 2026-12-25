@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:termiux/app/licenses.dart';
 import 'package:termiux/core/diagnostics.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 import 'package:termiux/view/settings/backup_sync_page.dart';
 import 'package:termiux/view/settings/security_settings_section.dart';
@@ -33,9 +33,14 @@ class SettingsScreen extends StatelessWidget {
         child: PageFrame(
           maxWidth: 640,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              8,
+              AppSpace.screen,
+              16,
+            ),
             children: [
-              TxListGroup(
+              SettingsGroup(
                 title: 'Account',
                 children: [
                   SettingsRow(
@@ -77,13 +82,9 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               const TerminalSettingsRows(),
-              const TxListGroup(
+              const SettingsGroup(
                 title: 'General',
-                children: [
-                  _ConfirmDeleteRow(),
-                  _AboutRow(),
-                  _DiagnosticsRow(),
-                ],
+                children: [_ConfirmDeleteRow(), _AboutRow(), _DiagnosticsRow()],
               ),
             ],
           ),

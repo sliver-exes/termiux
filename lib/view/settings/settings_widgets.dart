@@ -1,12 +1,37 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/core/ui/tx_forms.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
-/// One settings row: 20 dp leading icon, title (16 sp), optional summary
-/// (14 sp) and a trailing widget (chevron or switch). A one-line row is 48 dp
-/// high. Rows sit inside a [TxListGroup].
+/// A titled group of settings rows: mono section header over a hairline, then
+/// flat rows that each carry their own hairline. No card, no clip.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, required this.children, this.title});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (title != null) BSectionHeader(title!.toUpperCase()),
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const Divider(height: 1),
+        children[i],
+      ],
+      const Divider(height: 1),
+      const SizedBox(height: AppSpace.s12),
+    ],
+  );
+}
+
+/// One settings row: 20 dp leading icon, title, optional summary (wraps) and
+/// a trailing widget (chevron or switch). Painted about 40 dp, hit area at
+/// least 48 dp, hairline underneath, a press flashes surf2.
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
@@ -15,7 +40,7 @@ class SettingsRow extends StatelessWidget {
     this.summary,
     this.trailing,
     this.onTap,
-    this.minHeight = 48,
+    this.minHeight = AppSize.hit,
     this.chevron = false,
   });
 
@@ -29,36 +54,38 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tx = context.tx;
-    final theme = Theme.of(context);
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
+    final sub = summary;
     return InkWell(
       onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: b.surf2,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpace.rowV,
+            horizontal: AppSpace.s4,
+          ),
           child: Row(
             children: [
               if (icon != null) ...[
-                TxLeading(icon!),
-                const SizedBox(width: 16),
+                Icon(icon, size: 20, color: b.fg2),
+                const SizedBox(width: AppSpace.s12),
               ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    if (summary != null && summary!.isNotEmpty)
+                    Text(title, style: text.titleMedium!.copyWith(color: b.fg)),
+                    if (sub != null && sub.isNotEmpty)
                       Text(
-                        summary!,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: tx.muted,
+                        sub,
+                        style: text.bodyMedium!.copyWith(
+                          color: b.fg3Text,
+                          fontSize: 13,
                         ),
                       ),
                   ],
@@ -66,19 +93,7 @@ class SettingsRow extends StatelessWidget {
               ),
               ?trailing,
               if (chevron)
-                // The 24 dp chevron must not make a one-line row taller.
-                SizedBox(
-                  width: 24,
-                  height: 18.3,
-                  child: OverflowBox(
-                    maxHeight: 24,
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 24,
-                      color: tx.muted,
-                    ),
-                  ),
-                ),
+                Icon(Icons.chevron_right_rounded, size: 20, color: b.fg3Text),
             ],
           ),
         ),
@@ -87,7 +102,7 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// A settings row with a switch on the right.
+/// A settings row with a switch on the right (styled by the theme).
 class SettingsSwitchRow extends StatelessWidget {
   const SettingsSwitchRow({
     super.key,
@@ -110,13 +125,12 @@ class SettingsSwitchRow extends StatelessWidget {
     icon: icon,
     summary: summary,
     onTap: onChanged == null ? null : () => onChanged!(!value),
-    trailing: SizedBox(
-      // The switch is 32 dp high; keep the row at the text height.
-      width: 52,
-      height: 18.3,
-      child: OverflowBox(
-        maxHeight: 32,
-        child: Switch(value: value, onChanged: onChanged),
+    trailing: Padding(
+      padding: const EdgeInsets.only(left: AppSpace.s8),
+      child: Switch(
+        value: value,
+        onChanged: onChanged,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     ),
   );
@@ -140,7 +154,12 @@ class SettingsSubPage extends StatelessWidget {
     body: PageFrame(
       maxWidth: 640,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.screen,
+          0,
+          AppSpace.screen,
+          16,
+        ),
         children: [child],
       ),
     ),

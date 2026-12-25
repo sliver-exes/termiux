@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/passphrase_strength.dart';
 import 'package:termiux/sync/rclone_remote.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 
 class NewPassphrase {
   const NewPassphrase({this.current, required this.next});
@@ -18,7 +18,7 @@ Future<NewPassphrase?> showNewPassphraseDialog(
   required String confirmLabel,
   bool askCurrent = false,
 }) {
-  return showGlassDialog<NewPassphrase>(
+  return showBDialog<NewPassphrase>(
     context: context,
     builder: (context) => _NewPassphraseDialog(
       title: title,
@@ -63,7 +63,7 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
         strength != PassphraseStrength.tooShort &&
         match &&
         (!widget.askCurrent || _current.text.isNotEmpty);
-    return TxDialog(
+    return BDialog(
       title: Text(widget.title),
       content: SingleChildScrollView(
         child: Column(
@@ -141,7 +141,7 @@ Future<String?> showPassphraseDialog(
   BuildContext context, {
   required String title,
   required String confirmLabel,
-}) => showGlassDialog<String>(
+}) => showBDialog<String>(
   context: context,
   builder: (context) => _TextPromptDialog(
     title: title,
@@ -185,7 +185,7 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
   String _value(String v) => widget.obscure ? v : v.trim();
 
   @override
-  Widget build(BuildContext context) => TxDialog(
+  Widget build(BuildContext context) => BDialog(
     title: Text(widget.title),
     content: TextField(
       key: widget.fieldKey,
@@ -214,9 +214,9 @@ Future<bool> showConfirmDialog(
   required String message,
   required String confirmLabel,
 }) async {
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
-    builder: (context) => TxDialog(
+    builder: (context) => BDialog(
       title: Text(title),
       content: Text(message),
       actions: [
@@ -238,7 +238,7 @@ Future<String?> showChoiceDialog(
   BuildContext context, {
   required String title,
   required List<String> choices,
-}) => showGlassDialog<String>(
+}) => showBDialog<String>(
   context: context,
   builder: (context) => SimpleDialog(
     title: Text(title),
@@ -256,7 +256,7 @@ Future<String?> showFolderBrowser(
   required RcloneRemote rclone,
   required String remote,
   String start = '',
-}) => showGlassDialog<String>(
+}) => showBDialog<String>(
   context: context,
   builder: (context) =>
       _FolderBrowser(rclone: rclone, remote: remote, start: start),
@@ -314,7 +314,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
   }
 
   Future<void> _newFolder() async {
-    final name = await showGlassDialog<String>(
+    final name = await showBDialog<String>(
       context: context,
       builder: (context) => const _TextPromptDialog(
         title: 'New folder',
@@ -331,7 +331,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
 
   @override
   Widget build(BuildContext context) {
-    return TxDialog(
+    return BDialog(
       title: Text('${widget.remote}:/$_path'),
       content: SizedBox(
         width: 360,

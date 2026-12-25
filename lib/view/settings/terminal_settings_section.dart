@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 
@@ -107,7 +107,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
 
   Future<void> _pick() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalThemeChoice>(
+    final picked = await showBDialog<TerminalThemeChoice>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalThemeSetting),
@@ -145,7 +145,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
 
   Future<void> _pickFont() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalFont>(
+    final picked = await showBDialog<TerminalFont>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalFontSetting),
@@ -174,7 +174,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return TxListGroup(
+    return SettingsGroup(
       children: [
         ListTile(
           key: const Key('terminalThemeTile'),
@@ -219,7 +219,6 @@ class _FontColoursSectionState extends State<FontColoursSection> {
     );
   }
 }
-
 
 String terminalFontLabel(AppLocalizations l10n, TerminalFont f) => switch (f) {
   TerminalFont.ubuntuMono => 'Ubuntu Mono',
@@ -291,7 +290,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   }
 
   Future<void> _pickScrollback() async {
-    final picked = await showGlassDialog<int>(
+    final picked = await showBDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Terminal back buffer size'),
@@ -300,7 +299,9 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
             ListTile(
               key: Key('scrollback_$n'),
               title: Text('$n lines'),
-              trailing: n == _scrollback ? const Icon(Icons.check_rounded) : null,
+              trailing: n == _scrollback
+                  ? const Icon(Icons.check_rounded)
+                  : null,
               onTap: () => Navigator.of(context).pop(n),
             ),
         ],
@@ -326,7 +327,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   };
 
   Future<void> _pickExtraKeys(AppPreferences prefs) async {
-    final picked = await showGlassDialog<String>(
+    final picked = await showBDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Extra keys bar'),
@@ -349,7 +350,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   }
 
   Future<void> _pickOrientation(AppPreferences prefs) async {
-    final picked = await showGlassDialog<String>(
+    final picked = await showBDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Orientation'),
@@ -378,7 +379,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
       listenable: AppPreferences.instance,
       builder: (context, _) {
         final prefs = AppPreferences.instance;
-        return TxListGroup(
+        return SettingsGroup(
           title: 'Terminal',
           children: [
             SettingsRow(

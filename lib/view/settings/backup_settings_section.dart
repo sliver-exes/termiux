@@ -11,10 +11,12 @@ import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/recently_deleted_screen.dart';
 import 'package:termiux/view/settings/restore_backups_screen.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
+import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
 String scheduleLabel(BackupSchedule s) => switch (s) {
@@ -246,7 +248,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
           child: Text('Backups', style: theme.textTheme.titleMedium),
         ),
-        TxCard(
+        BPanel(
           tint: s.lastError != null ? context.tx.danger : null,
           child: ListTile(
             key: const Key('backupStatus'),
@@ -293,113 +295,113 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
           ),
         ),
         const SizedBox(height: 12),
-        TxListGroup(
+        SettingsGroup(
           children: [
+            ListTile(
+              key: const Key('backupSchedule'),
+              leading: const TxLeading(Icons.schedule_rounded),
+              title: const Text('Automatic backups'),
+              subtitle: Text(
+                '${scheduleLabel(s.schedule)}, checked at app start and resume',
+              ),
+              onTap: _pickSchedule,
+            ),
+            ListTile(
+              key: const Key('backupKeep'),
+              leading: const TxLeading(Icons.history_rounded),
+              title: const Text('Keep the last'),
+              subtitle: Text('${s.keep} automatic backups per destination'),
+              onTap: _pickKeep,
+            ),
+            SwitchListTile(
+              key: const Key('backupLocal'),
+              secondary: const TxLeading(Icons.folder_rounded),
+              title: const Text('Local folder'),
+              subtitle: Text(_localPath ?? ''),
+              value: s.localEnabled,
+              onChanged: (v) => svc.update((x) => x.localEnabled = v),
+            ),
+            if (s.localEnabled)
               ListTile(
-                key: const Key('backupSchedule'),
-                leading: const TxLeading(Icons.schedule_rounded),
-                title: const Text('Automatic backups'),
-                subtitle: Text(
-                  '${scheduleLabel(s.schedule)}, checked at app start and resume',
-                ),
-                onTap: _pickSchedule,
+                key: const Key('backupFolder'),
+                leading: const TxLeading(Icons.folder_open_rounded),
+                title: const Text('Choose folder'),
+                onTap: _chooseFolder,
               ),
+            SwitchListTile(
+              key: const Key('backupCloud'),
+              secondary: const TxLeading(Icons.cloud_rounded),
+              title: const Text('Cloud'),
+              subtitle: Text(
+                svc.cloudAvailable
+                    ? 'In the sync folder under termiux/backups'
+                    : 'Cloud sync off',
+              ),
+              value: s.cloudEnabled && svc.cloudAvailable,
+              onChanged: svc.cloudAvailable
+                  ? (v) => svc.update((x) => x.cloudEnabled = v)
+                  : null,
+            ),
+            if (needsPassword)
               ListTile(
-                key: const Key('backupKeep'),
-                leading: const TxLeading(Icons.history_rounded),
-                title: const Text('Keep the last'),
-                subtitle: Text('${s.keep} automatic backups per destination'),
-                onTap: _pickKeep,
-              ),
-              SwitchListTile(
-                key: const Key('backupLocal'),
-                secondary: const TxLeading(Icons.folder_rounded),
-                title: const Text('Local folder'),
-                subtitle: Text(_localPath ?? ''),
-                value: s.localEnabled,
-                onChanged: (v) => svc.update((x) => x.localEnabled = v),
-              ),
-              if (s.localEnabled)
-                ListTile(
-                  key: const Key('backupFolder'),
-                  leading: const TxLeading(Icons.folder_open_rounded),
-                  title: const Text('Choose folder'),
-                  onTap: _chooseFolder,
+                key: const Key('backupPassword'),
+                leading: const TxLeading(Icons.password_rounded),
+                title: Text(
+                  svc.hasBackupPassword
+                      ? 'Change backup password'
+                      : 'Set backup password',
                 ),
-              SwitchListTile(
-                key: const Key('backupCloud'),
-                secondary: const TxLeading(Icons.cloud_rounded),
-                title: const Text('Cloud'),
-                subtitle: Text(
-                  svc.cloudAvailable
-                      ? 'In the sync folder under termiux/backups'
-                      : 'Cloud sync off',
+                subtitle: const Text(
+                  'Backups are always encrypted; without a sync vault they '
+                  'use this password.',
                 ),
-                value: s.cloudEnabled && svc.cloudAvailable,
-                onChanged: svc.cloudAvailable
-                    ? (v) => svc.update((x) => x.cloudEnabled = v)
-                    : null,
+                onTap: _setPassword,
               ),
-              if (needsPassword)
-                ListTile(
-                  key: const Key('backupPassword'),
-                  leading: const TxLeading(Icons.password_rounded),
-                  title: Text(
-                    svc.hasBackupPassword
-                        ? 'Change backup password'
-                        : 'Set backup password',
-                  ),
-                  subtitle: const Text(
-                    'Backups are always encrypted; without a sync vault they '
-                    'use this password.',
-                  ),
-                  onTap: _setPassword,
-                ),
-            ],
+          ],
         ),
-        TxListGroup(
+        SettingsGroup(
           children: [
-              ListTile(
-                key: const Key('backupRestore'),
-                leading: const TxLeading(Icons.settings_backup_restore_rounded),
-                title: const Text('Restore from backup'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => RestoreBackupsScreen(service: svc),
-                  ),
+            ListTile(
+              key: const Key('backupRestore'),
+              leading: const TxLeading(Icons.settings_backup_restore_rounded),
+              title: const Text('Restore from backup'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RestoreBackupsScreen(service: svc),
                 ),
               ),
-              ListTile(
-                key: const Key('backupExportFile'),
-                leading: const TxLeading(Icons.save_alt_rounded),
-                title: const Text('Export now to a file'),
-                enabled: !_busy,
-                onTap: _exportFile,
+            ),
+            ListTile(
+              key: const Key('backupExportFile'),
+              leading: const TxLeading(Icons.save_alt_rounded),
+              title: const Text('Export now to a file'),
+              enabled: !_busy,
+              onTap: _exportFile,
+            ),
+            ListTile(
+              key: const Key('backupImportFile'),
+              leading: const TxLeading(Icons.file_open_rounded),
+              title: const Text('Import file'),
+              enabled: !_busy,
+              onTap: _importFile,
+            ),
+            ListTile(
+              key: const Key('recentlyDeleted'),
+              leading: const TxLeading(Icons.delete_outline_rounded),
+              title: const Text('Recently deleted'),
+              subtitle: Text(
+                '${svc.store.trash().length} item(s), kept '
+                '${tombstoneRetention.inDays} days',
               ),
-              ListTile(
-                key: const Key('backupImportFile'),
-                leading: const TxLeading(Icons.file_open_rounded),
-                title: const Text('Import file'),
-                enabled: !_busy,
-                onTap: _importFile,
-              ),
-              ListTile(
-                key: const Key('recentlyDeleted'),
-                leading: const TxLeading(Icons.delete_outline_rounded),
-                title: const Text('Recently deleted'),
-                subtitle: Text(
-                  '${svc.store.trash().length} item(s), kept '
-                  '${tombstoneRetention.inDays} days',
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecentlyDeletedScreen(),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RecentlyDeletedScreen(),
-                  ),
-                ),
               ),
-            ],
+            ),
+          ],
         ),
       ],
     );

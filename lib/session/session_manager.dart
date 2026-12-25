@@ -2,8 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/session/connection_probe.dart';
+import 'package:termiux/session/network_watcher.dart';
 import 'package:termiux/session/reconnect_controller.dart';
 import 'package:termiux/session/session_service.dart';
+import 'package:termiux/ssh/ssh_connector.dart';
 
 /// The list of open sessions (terminal and SFTP). A plain
 /// [ChangeNotifier]; the Connections tab and the terminal tab strip observe
@@ -52,6 +55,38 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
         r.nudge();
       }
     }
+  }
+
+  /// Starts listening for default-network changes (Android).
+  void observeNetwork([NetworkChangeBridge? bridge]) =>
+      (bridge ?? NetworkChangeBridge()).listen(networkChanged);
+
+  /// How a live connection is checked after a network change (tests inject).
+  Future<bool> Function(SshConnection conn) probe = connectionAlive;
+
+  /// The default network changed. Terminals waiting to reconnect retry now;
+  /// each live one is probed, and one that does not answer within the probe
+  /// timeout is dropped and handed to the reconnect logic at once.
+  Future<void> networkChanged() async {
+    for (final s in terminals) {
+      if (s.status == SessionStatus.dropped) _reconnectors[s.id]?.nudge();
+    }
+    await Future.wait([
+      for (final s in terminals)
+        if (s.status == SessionStatus.connected && s.connection != null)
+          _probeAfterChange(s, s.connection!),
+    ]);
+  }
+
+  Future<void> _probeAfterChange(AppSession s, SshConnection conn) async {
+    final alive = await probe(conn);
+    if (alive ||
+        !identical(s.connection, conn) ||
+        s.status != SessionStatus.connected) {
+      return;
+    }
+    s.dropNow();
+    _reconnectors[s.id]?.nudge();
   }
 
   final SessionServiceBridge _service;

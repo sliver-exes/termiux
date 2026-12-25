@@ -126,7 +126,8 @@ class Services {
     SessionManager.instance
       ..reconnectFactory = ((session) =>
           ServicesReconnectConnector(session, services))
-      ..observeLifecycle();
+      ..observeLifecycle()
+      ..observeNetwork();
     return services;
   }
 

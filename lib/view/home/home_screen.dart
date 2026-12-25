@@ -66,7 +66,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    SessionManager.instance.openConnectionsRequests.addListener(_showConnections);
+    SessionManager.instance.openConnectionsRequests.addListener(
+      _showConnections,
+    );
   }
 
   @override
@@ -124,8 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Navigator(
               key: _vaultNav,
               onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) =>
-                    VaultHome(onOpenSettings: () => _selectTab(2)),
+                builder: (_) => VaultHome(onOpenSettings: () => _selectTab(2)),
               ),
             ),
           ),
@@ -148,10 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: Icon(Icons.shield_rounded),
             label: 'Vaults',
           ),
-          BNavItem(
-            icon: _sessionBadge,
-            label: 'Connections',
-          ),
+          BNavItem(icon: _sessionBadge, label: 'Connections'),
           BNavItem(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
@@ -172,51 +170,53 @@ class _HomeScreenState extends State<HomeScreen> {
             key: const Key('sidebar'),
             width: _sidebarWidth,
             decoration: BoxDecoration(
-              color: b.bg,
               border: Border(right: BorderSide(color: b.line)),
             ),
-            child: SafeArea(
-              child: ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpace.s18,
-                      AppSpace.s24,
-                      AppSpace.s18,
-                      AppSpace.s8,
+            child: Material(
+              color: b.bg,
+              child: SafeArea(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.s18,
+                        AppSpace.s24,
+                        AppSpace.s18,
+                        AppSpace.s8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.terminal_rounded, color: b.accentText),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Termiux',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.terminal_rounded, color: b.accentText),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Termiux',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const _SidebarHeading('Vault'),
-                  for (final s in sections.take(6))
+                    const _SidebarHeading('Vault'),
+                    for (final s in sections.take(6))
+                      _SidebarItem(
+                        section: s,
+                        selected: s == _section,
+                        onTap: _selectSection,
+                      ),
+                    const _SidebarHeading('Sessions'),
                     _SidebarItem(
-                      section: s,
-                      selected: s == _section,
+                      section: _Section.connections,
+                      selected: _section == _Section.connections,
                       onTap: _selectSection,
                     ),
-                  const _SidebarHeading('Sessions'),
-                  _SidebarItem(
-                    section: _Section.connections,
-                    selected: _section == _Section.connections,
-                    onTap: _selectSection,
-                  ),
-                  const _SidebarHeading('App'),
-                  _SidebarItem(
-                    section: _Section.settings,
-                    selected: _section == _Section.settings,
-                    onTap: _selectSection,
-                  ),
-                ],
+                    const _SidebarHeading('App'),
+                    _SidebarItem(
+                      section: _Section.settings,
+                      selected: _section == _Section.settings,
+                      onTap: _selectSection,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -298,42 +298,51 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final color = selected ? b.accentText : b.fg2;
-    return InkWell(
-      key: Key('sidebar_${section.name}'),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: section.label,
+      excludeSemantics: true,
       onTap: () => onTap(section),
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: b.surf2,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSize.hit),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected ? b.accentSoft : null,
-            border: Border(
-              left: BorderSide(
-                color: selected ? b.accent : Colors.transparent,
-                width: 2,
+      child: InkWell(
+        key: Key('sidebar_${section.name}'),
+        onTap: () => onTap(section),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: b.surf2,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.hit),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? b.accentSoft : null,
+              border: Border(
+                left: BorderSide(
+                  color: selected ? b.accent : Colors.transparent,
+                  width: 2,
+                ),
               ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s18 - 2,
-              vertical: AppSpace.s8,
-            ),
-            child: Row(
-              children: [
-                Icon(section.icon, size: 20, color: color),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Text(
-                    section.label,
-                    style: TextStyle(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? b.fg : b.fg2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s18 - 2,
+                vertical: AppSpace.s8,
+              ),
+              child: Row(
+                children: [
+                  Icon(section.icon, size: 20, color: color),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Text(
+                      section.label,
+                      style: TextStyle(
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected ? b.fg : b.fg2,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

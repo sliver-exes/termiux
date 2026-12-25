@@ -65,6 +65,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       setState(() => _locked = false);
       return;
     }
+    if (_locked) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     if (_locked && !_authenticating) {
       _unlock();
     }
@@ -86,6 +89,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       );
       _backgroundedAt = null;
       if (lock && !_locked) {
+        FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _locked = true);
         _unlock();
       }
@@ -121,7 +125,13 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: _locked, child: widget.child),
+        TickerMode(
+          enabled: !_locked,
+          child: ExcludeFocus(
+            excluding: _locked,
+            child: ExcludeSemantics(excluding: _locked, child: widget.child),
+          ),
+        ),
         if (_locked)
           Positioned.fill(
             child: _LockScreen(
@@ -169,9 +179,12 @@ class _LockScreen extends StatelessWidget {
                       ),
                       if (failed) ...[
                         const SizedBox(height: AppSpace.s8),
-                        Text(
-                          l10n.appLockFailed,
-                          style: TextStyle(color: b.p.bad),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            l10n.appLockFailed,
+                            style: TextStyle(color: b.p.bad),
+                          ),
                         ),
                       ],
                       const SizedBox(height: AppSpace.s24),

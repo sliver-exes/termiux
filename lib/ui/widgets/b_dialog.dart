@@ -31,7 +31,7 @@ Future<T?> showBDialog<T>({
         return child;
       }
       return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: AppMotion.curve),
+        opacity: CurveTween(curve: AppMotion.curve).animate(animation),
         child: child,
       );
     },

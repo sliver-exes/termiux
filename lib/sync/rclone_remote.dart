@@ -28,12 +28,23 @@ class RcloneRemote {
 
   static const _notFoundCodes = {3, 4};
 
-  Future<RcloneResult> _run(String what, List<String> args) async {
+  // Small commands give up after this; transfers rely on rclone's own idle
+  // timeout instead, since a big copy can legitimately take long.
+  static const _commandTimeout = Duration(minutes: 2);
+
+  Future<RcloneResult> _run(
+    String what,
+    List<String> args, {
+    Duration? timeout = _commandTimeout,
+  }) async {
     final RcloneResult r;
     try {
-      r = await runner.run(args);
+      r = await runner.run(args, timeout: timeout);
     } on Exception catch (e) {
       throw SyncException('rclone could not run: $e');
+    }
+    if (timeout != null && r.exitCode == -1) {
+      throw SyncException('rclone $what timed out');
     }
     return r;
   }
@@ -113,14 +124,19 @@ class RcloneRemote {
       dst,
       if (filesFrom != null) ...['--files-from', filesFrom],
       if (ignoreTimes) '--ignore-times',
-    ]);
+    ], timeout: null);
     if (!r.ok) {
       throw _fail('copy', r);
     }
   }
 
   Future<void> copyTo(String src, String dst) async {
-    final r = await _run('copyto', ['copyto', src, dst, '--ignore-times']);
+    final r = await _run('copyto', [
+      'copyto',
+      src,
+      dst,
+      '--ignore-times',
+    ], timeout: null);
     if (!r.ok) {
       throw _fail('copyto', r);
     }

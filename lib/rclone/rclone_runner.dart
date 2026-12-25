@@ -89,7 +89,8 @@ class RcloneRunner {
 
   Future<bool> isAvailable() async => await binaryPath() != null;
 
-  /// Runs `rclone <args>` to completion.
+  /// Runs `rclone <args>` to completion. When [timeout] passes the process is
+  /// killed and the exit code is -1.
   Future<RcloneResult> run(List<String> args, {Duration? timeout}) async {
     final process = await start(args);
     final out = process.stdout.transform(utf8.decoder).join();
@@ -113,6 +114,16 @@ class RcloneRunner {
     if (path == null) {
       throw const FileSystemException('rclone binary is not available');
     }
-    return Process.start(path, ['--config', configPath, ...args]);
+    final process = await Process.start(path, [
+      '--config',
+      configPath,
+      // Never wait for a config password or a dead connection.
+      '--ask-password=false',
+      '--contimeout=15s',
+      '--timeout=60s',
+      ...args,
+    ]);
+    unawaited(process.stdin.close().catchError((Object _) {}));
+    return process;
   }
 }

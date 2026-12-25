@@ -24,18 +24,36 @@ class TransferJob extends ChangeNotifier {
 
   static const _minTick = Duration(milliseconds: 100);
   final Stopwatch _tick = Stopwatch();
+  Timer? _trailing;
 
-  /// State changes notify at once; progress ticks at most 10 times a second
-  /// (the last tick before a state change is never lost: the fields are
-  /// already updated and the state change notifies).
+  /// State changes notify at once; progress ticks at most 10 times a second.
+  /// A tick that is dropped schedules one trailing notification for the end of
+  /// the window, so the newest numbers paint within 100 ms even when no
+  /// further tick arrives (a stalled transfer, or the last chunk).
   void _update(void Function() f) {
     final before = state;
     f();
-    if (state == before && _tick.isRunning && _tick.elapsed < _minTick) return;
+    if (state == before && _tick.isRunning && _tick.elapsed < _minTick) {
+      _trailing ??= Timer(_minTick - _tick.elapsed, _flush);
+      return;
+    }
+    _flush();
+  }
+
+  void _flush() {
+    _trailing?.cancel();
+    _trailing = null;
     _tick
       ..reset()
       ..start();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _trailing?.cancel();
+    _trailing = null;
+    super.dispose();
   }
 }
 

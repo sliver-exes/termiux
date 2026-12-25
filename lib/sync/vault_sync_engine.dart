@@ -255,6 +255,14 @@ class VaultSyncEngine implements SyncEngine {
           'not changed. Sync again first.',
         );
       }
+      if (result.unknown > 0) {
+        // They cannot be opened here, so they cannot be re-sealed either:
+        // dropping them from the new generation would lose them.
+        throw const SyncException(
+          'The vault holds records from a newer version of Termiux, so the '
+          'passphrase was not changed. Update the app first.',
+        );
+      }
       final salt = _crypto.randomBytes(16);
       final newKey = await _crypto.deriveKey(next, salt);
       final generation = header.generation + 1;
@@ -400,6 +408,7 @@ class VaultSyncEngine implements SyncEngine {
         if (_local.remoteSigs[e.key] != e.value) e.key,
     ];
     var unreadable = 0;
+    var unknown = 0;
     final opened = <SyncRecord>[];
     if (fetch.isNotEmpty) {
       final down = await _freshDir('down');
@@ -408,16 +417,26 @@ class VaultSyncEngine implements SyncEngine {
       await remote.copy(dir, down.path, filesFrom: list.path);
       for (final id in fetch) {
         final file = File(p.join(down.path, '$id.bin'));
-        final record = file.existsSync()
-            ? await _sealer.open(
-                key,
-                id,
-                await file.readAsBytes(),
-                hint: store.get(id)?.type,
-              )
-            : null;
-        if (record == null) {
+        if (!file.existsSync()) {
           unreadable++;
+          continue;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.length < VaultCrypto.nonceLength + VaultCrypto.tagLength) {
+          unreadable++; // cut short: not a sealed record at all
+          continue;
+        }
+        final record = await _sealer.open(
+          key,
+          id,
+          bytes,
+          hint: store.get(id)?.type,
+        );
+        if (record == null) {
+          // No known type opens it: most likely a record type from a newer
+          // build. It stays on the remote untouched and is not remembered,
+          // so an update that knows the type reads it on the next sync.
+          unknown++;
         } else {
           opened.add(record);
         }
@@ -493,6 +512,7 @@ class VaultSyncEngine implements SyncEngine {
       pulled: applied.length,
       conflictsResolved: conflicts,
       unreadable: unreadable,
+      unknown: unknown,
       purged: purged,
     );
   }

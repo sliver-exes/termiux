@@ -139,8 +139,9 @@ TerminalTheme _tangoTheme({
   );
 }
 
-const terminalBlackBackground = Color(0xFF000000);
-const terminalBlackForeground = Color(0xFFD3D7CF);
+// The default palette is the B terminal: bg #0A0A0B, fg #D6D6DA.
+const terminalBlackBackground = Color(0xFF0A0A0B);
+const terminalBlackForeground = Color(0xFFD6D6DA);
 const ubuntuTerminalBackground = Color(0xFF300A24);
 const darkTerminalBackground = Color(0xFF000000);
 const darkTerminalForeground = Color(0xFFD3D7CF);
@@ -258,6 +259,9 @@ class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        // Flat press: an instant surf2 flash, no ripple.
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: colorScheme.surfaceContainerHighest,
         onTap: widget.onPressed == null ? null : _tap,
         onTapDown: _down,
         onTapCancel: _stopRepeat,

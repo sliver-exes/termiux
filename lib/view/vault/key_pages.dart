@@ -254,12 +254,15 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                     labelText: 'Passphrase (optional)',
                   ),
                 ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _savePass,
-                  onChanged: (v) => setState(() => _savePass = v ?? true),
-                  title: const Text('Save passphrase'),
-                  controlAffinity: ListTileControlAffinity.leading,
+                Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _savePass,
+                    onChanged: (v) => setState(() => _savePass = v ?? true),
+                    title: const Text('Save passphrase'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
                 ),
               ],
             ),
@@ -333,12 +336,14 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
         ),
       );
     } on SshKeyPassphraseException catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _needPass = true;
         _error = e.wrong ? 'Wrong passphrase' : 'This key needs a passphrase';
       });
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = e is SshException ? e.message : '$e';

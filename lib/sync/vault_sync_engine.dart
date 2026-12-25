@@ -28,6 +28,13 @@ bool isMassDelete(int deleting, int live) =>
     deleting > massDeleteCount ||
     (deleting >= massDeleteMinForRatio && deleting > live * massDeleteRatio);
 
+/// A record file bigger than this is not a record (they are a few KiB): it is
+/// never downloaded and counts as unreadable.
+const maxRecordBytes = 1024 * 1024;
+
+/// `vault.json` is read with this cap; a longer file is refused.
+const maxHeaderBytes = 64 * 1024;
+
 class HeldDeletes {
   const HeldDeletes({required this.records, required this.sigs});
   final List<SyncRecord> records;
@@ -453,11 +460,25 @@ class VaultSyncEngine implements SyncEngine {
     var unreadable = 0;
     var unknown = 0;
     final opened = <SyncRecord>[];
+    // Oversized files stay on the remote untouched; they are not fetched.
+    final tooBig = {
+      for (final e in listing)
+        if (e.size > maxRecordBytes && _idOf(e.name) != null) _idOf(e.name)!,
+    };
+    if (tooBig.isNotEmpty) {
+      fetch.removeWhere(tooBig.contains);
+      unreadable += tooBig.length;
+    }
     if (fetch.isNotEmpty) {
       final down = await _freshDir('down');
       final list = File(p.join(stagingDir.path, 'down.txt'));
       await list.writeAsString(fetch.map((id) => '$id.bin').join('\n'));
-      await remote.copy(dir, down.path, filesFrom: list.path);
+      await remote.copy(
+        dir,
+        down.path,
+        filesFrom: list.path,
+        maxSize: '${maxRecordBytes ~/ (1024 * 1024)}M',
+      );
       var n = 0;
       for (final id in fetch) {
         if (n > 0 && n % yieldEvery == 0) {
@@ -723,8 +744,18 @@ class VaultSyncEngine implements SyncEngine {
       _local.config ?? (throw const SyncException('Choose a remote first.'));
 
   Future<VaultHeader?> _readHeader(SyncConfig cfg) async {
-    final text = await remote.cat('${cfg.base}/vault.json');
-    return text == null ? null : VaultHeader.decode(text);
+    // One byte over the cap tells a full-size file from an oversized one.
+    final text = await remote.cat(
+      '${cfg.base}/vault.json',
+      head: maxHeaderBytes + 1,
+    );
+    if (text == null) {
+      return null;
+    }
+    if (utf8.encode(text).length > maxHeaderBytes) {
+      throw const SyncException('vault.json on the remote is too large.');
+    }
+    return VaultHeader.decode(text);
   }
 
   Future<void> _writeHeader(SyncConfig cfg, VaultHeader header) async {

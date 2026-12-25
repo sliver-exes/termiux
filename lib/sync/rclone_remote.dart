@@ -116,12 +116,14 @@ class RcloneRemote {
 
   /// Copies a whole directory or just [files] (relative names, via
   /// `--files-from`, written by the caller to [filesFrom]). One process for any
-  /// number of small files is much faster than one `copyto` each.
+  /// number of small files is much faster than one `copyto` each. With
+  /// [maxSize] (an rclone size such as `1M`) larger source files are skipped.
   Future<void> copy(
     String src,
     String dst, {
     String? filesFrom,
     bool ignoreTimes = false,
+    String? maxSize,
   }) async {
     final r = await _run('copy', [
       'copy',
@@ -129,6 +131,7 @@ class RcloneRemote {
       dst,
       if (filesFrom != null) ...['--files-from', filesFrom],
       if (ignoreTimes) '--ignore-times',
+      if (maxSize != null) ...['--max-size', maxSize],
     ], timeout: null);
     if (!r.ok) {
       throw _fail('copy', r);

@@ -47,11 +47,14 @@ class FakeRclone implements RcloneRunner {
     final pos = <String>[];
     String? filesFrom;
     int? count;
+    int? maxSize;
     for (var i = 1; i < args.length; i++) {
       if (args[i] == '--files-from') {
         filesFrom = args[++i];
       } else if (args[i] == '--count') {
         count = int.parse(args[++i]);
+      } else if (args[i] == '--max-size') {
+        maxSize = _parseSize(args[++i]);
       } else if (!args[i].startsWith('--')) {
         pos.add(args[i]);
       }
@@ -112,6 +115,9 @@ class FakeRclone implements RcloneRunner {
           if (!from.existsSync()) {
             continue;
           }
+          if (maxSize != null && from.lengthSync() > maxSize) {
+            continue;
+          }
           if (failCopyAfterFiles != null && n >= failCopyAfterFiles!) {
             failCopyAfterFiles = null;
             return const RcloneResult(1, '', 'interrupted');
@@ -145,6 +151,18 @@ class FakeRclone implements RcloneRunner {
         return const RcloneResult(0, '', '');
     }
     return RcloneResult(2, '', 'unsupported command $cmd');
+  }
+
+  /// `1M`, `64k` or a plain byte count (rclone's binary suffixes).
+  static int _parseSize(String s) {
+    final m = RegExp(r'^(\d+)([kKmMgG]?)$').firstMatch(s)!;
+    final n = int.parse(m[1]!);
+    return switch (m[2]!.toLowerCase()) {
+      'k' => n << 10,
+      'm' => n << 20,
+      'g' => n << 30,
+      _ => n,
+    };
   }
 
   int _tick = 0;

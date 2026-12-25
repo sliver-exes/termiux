@@ -8,6 +8,7 @@ import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/sync/sync_engine.dart';
 import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/sync/vault_sync_engine.dart';
 import 'package:termiux/testing/fake_rclone.dart';
 
 import 'support/sync_device.dart';
@@ -353,6 +354,28 @@ void main() {
       expect(r.unreadable, 1);
       expect(r.unknown, 0);
       expect(b.engine.state.phase, SyncPhase.error);
+    });
+
+    test('an oversized remote file is skipped, counted and left alone', () async {
+      final (a, b) = await pair();
+      await a.host('h1', 'one');
+      await a.engine.syncNow();
+      final big = File(p.join(recordsDir().path, 'h1.bin'))
+        ..writeAsBytesSync(List.filled(maxRecordBytes + 1, 7));
+      rclone.log.clear();
+      final r = await b.engine.syncNow();
+      expect(r.unreadable, 1);
+      expect(b.label('h1'), isNull);
+      expect(big.lengthSync(), maxRecordBytes + 1);
+      final copies = rclone.log.where((c) => c.first == 'copy');
+      expect(copies.every((c) => c.contains('--max-size')), isTrue);
+    });
+
+    test('an oversized vault.json is refused', () async {
+      final a = await device('a');
+      await a.engine.createVault('correct horse battery');
+      vaultFile().writeAsStringSync(' ' * (maxHeaderBytes + 10));
+      await expectLater(a.engine.syncNow(), throwsA(isA<SyncException>()));
     });
   });
 

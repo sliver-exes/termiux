@@ -13,7 +13,8 @@ abstract interface class VaultCrypto {
   static const nonceLength = 12;
   static const tagLength = 16;
 
-  Uint8List randomBytes(int length);
+  /// Async because the Rust implementation runs on the FRB worker pool.
+  Future<Uint8List> randomBytes(int length);
 
   /// Seals [plain] under [key] (32 bytes). A fresh random nonce every call.
   Future<Uint8List> seal(Uint8List key, Uint8List plain, {Uint8List? aad});
@@ -49,7 +50,7 @@ class DartVaultCrypto implements VaultCrypto {
   String get kdf => 'pbkdf2-hmac-sha256-$pbkdf2Iterations';
 
   @override
-  Uint8List randomBytes(int length) => Uint8List.fromList(
+  Future<Uint8List> randomBytes(int length) async => Uint8List.fromList(
     List<int>.generate(length, (_) => _random.nextInt(256)),
   );
 
@@ -62,7 +63,7 @@ class DartVaultCrypto implements VaultCrypto {
     final box = await _aes.encrypt(
       plain,
       secretKey: SecretKey(key),
-      nonce: randomBytes(VaultCrypto.nonceLength),
+      nonce: await randomBytes(VaultCrypto.nonceLength),
       aad: aad ?? const <int>[],
     );
     return Uint8List.fromList(box.concatenation());

@@ -84,6 +84,11 @@ class RcloneRunner {
   final String configPath;
   final RcloneBinaryLocator _locate;
 
+  /// The same rclone, run against another config file (to check a new one
+  /// before it replaces the live one).
+  RcloneRunner withConfig(String path) =>
+      RcloneRunner(configPath: path, locator: _locate);
+
   /// Path of the rclone binary, or null if this build/machine has none.
   Future<String?> binaryPath() => _locate();
 

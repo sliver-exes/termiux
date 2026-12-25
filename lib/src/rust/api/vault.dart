@@ -14,7 +14,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 KdfParams vaultDefaultParams() =>
     RustLib.instance.api.crateApiVaultVaultDefaultParams();
 
-Uint8List randomBytes({required int len}) =>
+Future<Uint8List> randomBytes({required int len}) =>
     RustLib.instance.api.crateApiVaultRandomBytes(len: len);
 
 /// AAD for a record: UTF-8 `"<id>|<type>"` (the format the sync engine uses).
@@ -33,7 +33,7 @@ Future<Uint8List> vaultDeriveKey({
   params: params,
 );
 
-Uint8List vaultSeal({
+Future<Uint8List> vaultSeal({
   required List<int> key,
   required List<int> plain,
   required List<int> aad,
@@ -43,7 +43,7 @@ Uint8List vaultSeal({
   aad: aad,
 );
 
-Uint8List vaultOpen({
+Future<Uint8List> vaultOpen({
   required List<int> key,
   required List<int> sealed,
   required List<int> aad,

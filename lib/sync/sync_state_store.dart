@@ -89,10 +89,24 @@ class SyncStateStore {
         Map<String, Object?>.from(jsonDecode(await file.readAsString()) as Map),
       );
     } on Object {
-      // A damaged cursor only costs a full re-fetch; the records are safe.
-      return SyncLocalState();
+      // The records are safe, but the remote choice and the vault membership
+      // lived in this file. Keep a copy and report it: never turn sync off
+      // without telling the user.
+      try {
+        await file.copy(corruptPath);
+      } on Object {
+        // The copy is a courtesy; the error state below is what matters.
+      }
+      return SyncLocalState()..lastError = corruptMessage;
     }
   }
+
+  /// Where a damaged state file is kept.
+  String get corruptPath => '${file.path}.corrupt';
+
+  static const corruptMessage =
+      'The sync settings file was damaged and has been reset. Choose the '
+      'remote again and join the vault with your passphrase.';
 
   /// Atomic (temp file + rename) and serialised.
   Future<void> save(SyncLocalState state) {

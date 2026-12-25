@@ -17,7 +17,7 @@ class _CountingCrypto implements VaultCrypto {
   String get kdf => _inner.kdf;
 
   @override
-  Uint8List randomBytes(int length) => _inner.randomBytes(length);
+  Future<Uint8List> randomBytes(int length) => _inner.randomBytes(length);
 
   @override
   Future<Uint8List> seal(Uint8List key, Uint8List plain, {Uint8List? aad}) {

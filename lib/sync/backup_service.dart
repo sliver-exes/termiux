@@ -291,7 +291,7 @@ class BackupService {
   /// Sets or replaces the local-only backup password. Existing backups keep
   /// the old password (their header names their own salt).
   Future<void> setBackupPassword(String password) async {
-    final salt = _crypto.randomBytes(16);
+    final salt = await _crypto.randomBytes(16);
     final key = await _crypto.deriveKey(password, salt);
     final check = await _crypto.seal(
       key,
@@ -299,11 +299,12 @@ class BackupService {
       aad: Uint8List.fromList(utf8.encode(_checkAad)),
     );
     await _secrets.write(passwordSecretName, base64Encode(key));
+    final pwId = _hex(await _crypto.randomBytes(8));
     await update((s) {
       s.pwKdf = _crypto.kdf;
       s.pwSalt = base64Encode(salt);
       s.pwCheck = base64Encode(check);
-      s.pwId = _hex(_crypto.randomBytes(8));
+      s.pwId = pwId;
     });
   }
 

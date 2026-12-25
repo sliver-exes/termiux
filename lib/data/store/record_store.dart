@@ -80,8 +80,9 @@ class RecordStore {
   // hands out one event per microtask, which defeats that.
   final StreamController<RecordChange> _changes =
       StreamController<RecordChange>.broadcast(sync: true);
-  late final Uint8List _key;
-  late final String _deviceId;
+  // Not final: open() runs again after an unreadable file is set aside.
+  late Uint8List _key;
+  late String _deviceId;
   bool _opened = false;
   Future<void> _writeChain = Future<void>.value();
 

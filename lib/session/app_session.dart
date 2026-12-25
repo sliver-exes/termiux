@@ -9,6 +9,7 @@ import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/terminal/terminal_session.dart';
 import 'package:termiux/terminal/termux_glue.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
 import 'package:xterm/xterm.dart';
 
 enum SessionKind { terminal, sftp }
@@ -44,7 +45,8 @@ class DropInfo {
 
 /// One open session: a terminal shell or an SFTP browser on one SSH
 /// connection. Owns the xterm [Terminal] so the screen buffer survives tab
-/// switches; the views only observe it.
+/// switches; the views only observe it. On Android the Termux view's emulator
+/// is kept per session id as well.
 class AppSession extends ChangeNotifier {
   AppSession({required this.id, required this.host, required this.kind}) {
     if (kind == SessionKind.terminal) {
@@ -124,14 +126,16 @@ class AppSession extends ChangeNotifier {
 
   StreamSubscription<String>? _out;
 
-  /// Raw shell output, capped, so a native (Termux) view created later, e.g.
-  /// after a tab switch, can replay it into its fresh emulator.
+  /// True once a native (Termux) session exists for this tab. From then on
+  /// the output goes to it directly, with or without a view, and a view
+  /// created after a tab switch re-attaches it.
+  bool nativeSession = false;
+
+  /// Raw shell output, capped. Replayed into a new native session: the first
+  /// view of the tab, or after the native session was lost.
   static const rawHistoryLimit = 512 * 1024;
   final List<Uint8List> _rawHistory = [];
   int _rawHistoryBytes = 0;
-  final StreamController<Uint8List> _rawOut =
-      StreamController<Uint8List>.broadcast();
-  Stream<Uint8List> get rawOutput => _rawOut.stream;
   List<Uint8List> get rawHistory => List.unmodifiable(_rawHistory);
 
   Uint8List _recordRaw(Uint8List chunk) {
@@ -140,7 +144,13 @@ class AppSession extends ChangeNotifier {
     while (_rawHistoryBytes > rawHistoryLimit && _rawHistory.length > 1) {
       _rawHistoryBytes -= _rawHistory.removeAt(0).length;
     }
-    _rawOut.add(chunk);
+    if (nativeSession) {
+      unawaited(
+        TermuxSessions.write(id, chunk).then((ok) {
+          if (!ok) nativeSession = false;
+        }),
+      );
+    }
     return chunk;
   }
   int _generation = 0;
@@ -248,6 +258,7 @@ class AppSession extends ChangeNotifier {
     _generation++;
     status = SessionStatus.closed;
     _resizeTimer?.cancel();
+    if (useTermuxTerminalView) unawaited(TermuxSessions.release(id));
     await _out?.cancel();
     try {
       await shell?.close();

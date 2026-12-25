@@ -26,10 +26,27 @@ class TermuxTerminalSize {
 /// Drives one [TermuxTerminalView]: remote output in with [write], user input
 /// out through [onInput]. Create it before the view; it buffers until the
 /// native view exists.
+///
+/// With a [sessionId] the native emulator outlives the view: a later view
+/// created for the same id shows the same screen and scrollback (see
+/// [sessionReused]) and [TermuxSessions] feeds it while no view exists.
 class TermuxTerminalController {
   TermuxTerminalController({
     TermuxTerminalConfig config = const TermuxTerminalConfig(),
-  }) : _config = config;
+    this.sessionId,
+  }) : _config = config {
+    if (sessionId == null) _reused.complete(false);
+  }
+
+  /// Names the native session kept across views, or null for a view-bound one.
+  final String? sessionId;
+
+  final Completer<bool> _reused = Completer<bool>();
+
+  /// Completes once the native view exists: true when it re-attached a
+  /// session that already holds output, false when the session is new and
+  /// the caller has to feed what it wants shown.
+  Future<bool> get sessionReused => _reused.future;
 
   TermuxTerminalConfig _config;
   MethodChannel? _channel;
@@ -219,6 +236,13 @@ class TermuxTerminalController {
     }
     if (_ctrl != TermuxModifier.off || _alt != TermuxModifier.off) {
       unawaited(setModifiers());
+    }
+    if (!_reused.isCompleted) {
+      unawaited(
+        _invoke<bool>('sessionState').then((reused) {
+          if (!_reused.isCompleted) _reused.complete(reused ?? false);
+        }),
+      );
     }
   }
 

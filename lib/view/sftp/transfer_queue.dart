@@ -124,6 +124,13 @@ class TransferQueue extends ChangeNotifier {
     });
   }
 
+  void dismiss(TransferJob job) {
+    if (job.active) return;
+    _unwatch(job);
+    jobs.remove(job);
+    notifyListeners();
+  }
+
   void clearFinished() {
     jobs.removeWhere((j) {
       if (j.active) return false;

@@ -177,7 +177,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
 
   Widget _tabBody(AppSession s, bool active) {
     final client = s.sftp;
-    if (client == null) {
+    if (client == null || s.status == SessionStatus.dropped) {
       return Center(
         key: ValueKey('${s.id}-none'),
         child: TextButton(

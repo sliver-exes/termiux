@@ -118,8 +118,13 @@ class TransfersController extends ChangeNotifier {
   final Duration pollInterval;
   final List<TransferRecord> records = [];
   final Map<String, _Watch> _watching = {};
+  final Map<String, int> _failures = {};
   Timer? _timer;
   bool _loaded = false;
+  final Set<String> _inFlight = {};
+
+  /// Failed polls in a row before a copy is un-watched.
+  static const _maxFailures = 3;
 
   int get runningCount => records.where((r) => r.isRunning).length;
 
@@ -172,6 +177,7 @@ class TransfersController extends ChangeNotifier {
   /// Starts polling [r] over [source] (re-attach after a restart or a drop).
   void watch(TransferRecord r, SshRemoteOps source, {SshConnection? destination}) {
     _watching[r.id] = _Watch(source, destination);
+    _failures.remove(r.id);
     _timer ??= Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
     notifyListeners();
     unawaited(_poll(r));
@@ -188,19 +194,38 @@ class TransfersController extends ChangeNotifier {
     }
   }
 
+  /// One poll at a time per copy: a slow exec must not stack up behind the timer.
   Future<void> _poll(TransferRecord r) async {
+    if (!_inFlight.add(r.id)) return;
+    try {
+      await _pollNow(r);
+    } finally {
+      _inFlight.remove(r.id);
+    }
+  }
+
+  Future<void> _pollNow(TransferRecord r) async {
     final w = _watching[r.id];
     if (w == null || !r.isRunning) return;
     final DetachedProgress p;
     try {
       p = await w.source.pollDetachedTransfer(r.job);
     } on Object catch (e) {
-      // Connection dropped: the copy keeps running; wait for a re-attach.
-      _watching.remove(r.id);
-      r.message = 'Connection lost ($e). The copy keeps running; re-attach.';
+      // One failed poll is a blip; after a few the connection is gone and the
+      // copy keeps running until it is re-attached.
+      final n = (_failures[r.id] ?? 0) + 1;
+      if (n < _maxFailures) {
+        _failures[r.id] = n;
+        r.message = 'Connection unstable.';
+      } else {
+        _failures.remove(r.id);
+        _watching.remove(r.id);
+        r.message = 'Connection lost ($e). The copy keeps running; re-attach.';
+      }
       notifyListeners();
       return;
     }
+    _failures.remove(r.id);
     switch (p.status) {
       case DetachedStatus.running:
         r
@@ -245,7 +270,8 @@ class TransfersController extends ChangeNotifier {
         r.job,
         destination: r.cleanupOk ? null : w.destination,
       );
-      r.cleanupOk = r.cleanupOk || ok;
+      // Without a destination session the key on the destination is untouched.
+      if (w.destination != null) r.cleanupOk = r.cleanupOk || ok;
     } on Object {
       // The sweeper on the source removes the folder after a week.
     }
@@ -255,7 +281,11 @@ class TransfersController extends ChangeNotifier {
   /// reports it as cancelled.
   Future<void> cancel(TransferRecord r) async {
     final w = _watching[r.id];
-    if (w == null) return;
+    if (w == null) {
+      r.message = 'Not connected; re-attach first.';
+      notifyListeners();
+      return;
+    }
     await w.source.cancelDetachedTransfer(r.job);
     // The kill needs a moment before the script writes its status.
     await Future<void>.delayed(const Duration(milliseconds: 300));

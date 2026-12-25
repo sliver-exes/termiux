@@ -133,4 +133,27 @@ void main() {
     expect(sftp.isLive, isTrue);
     expect(SessionManager.instance.sessions, [term, sftp]);
   });
+
+  testWidgets('a dropped SFTP connection shows Reconnect', (tester) async {
+    await buildEnv(tester);
+    late AppSession sftp;
+    late Ui2Connection conn;
+    await tester.runAsync(() async {
+      final r = await _sftp(_h('h1', 'alpha', '10.0.0.1'));
+      sftp = r.$1;
+      conn = r.$2;
+    });
+    await tester.pumpWidget(launcher((c) => showSftpTabs(c, sftp)));
+    await tester.tap(find.byKey(const Key('launch')));
+    await settle(tester, 6);
+    expect(find.text('Reconnect'), findsNothing);
+
+    await tester.runAsync(() async {
+      conn.drop();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await settle(tester, 4);
+    expect(sftp.status, SessionStatus.dropped);
+    expect(find.text('Reconnect'), findsOneWidget);
+  });
 }

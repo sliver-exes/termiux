@@ -194,4 +194,49 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });
+
+  testWidgets('a re-attached copy without a destination keeps cleanup pending', (
+    tester,
+  ) async {
+    final env = await buildEnv(
+      tester,
+      ssh: Ui2Connector(),
+      hosts: [_h('src-box', '10.0.0.1')],
+    );
+    final conn =
+        await tester.runAsync(
+              () => env.ssh.connect(
+                const SshTarget(host: '10.0.0.1'),
+                const SshCredentials(username: 'root', password: 'secret'),
+                verifyHostKey: (_) => true,
+              ),
+            )
+            as Ui2Connection;
+    final controller = TransfersController(
+      pollInterval: const Duration(hours: 1),
+    );
+    final r = TransferRecord(
+      id: '3',
+      srcHostId: 's',
+      srcLabel: 'a',
+      dstHostId: 'd',
+      dstLabel: 'b',
+      dstAddress: '10.0.0.2',
+      paths: const ['/x'],
+      destPath: '/z',
+      job: const DetachedJob(tool: 'rsync', tmp: '/tmp/termiux-z', marker: 'm', pid: 9),
+      startedAt: DateTime(2026),
+    );
+    controller.records.add(r);
+    conn.detachedNext = const DetachedProgress(
+      status: DetachedStatus.finished,
+      exitCode: 0,
+    );
+    controller.watch(r, conn);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(r.status, TransferStatus.done);
+    expect(conn.detachedFinalized, isNotEmpty);
+    expect(r.cleanupOk, isFalse);
+    controller.dispose();
+  });
 }

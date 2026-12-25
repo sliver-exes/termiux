@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -56,6 +58,18 @@ class _DatedSftp extends ChmodSftp {
         permissions: e.isDirectory ? 0x1ed : 0x1b4,
       ),
   ];
+}
+
+/// Listing of `/a` only returns once [gateA] completes.
+class _GatedSftp extends ChmodSftp {
+  _GatedSftp({super.files});
+  final gateA = Completer<void>();
+
+  @override
+  Future<List<SftpEntry>> list(String path) async {
+    if (path == '/a') await gateA.future;
+    return super.list(path);
+  }
 }
 
 void main() {
@@ -200,4 +214,42 @@ void main() {
       expect(find.byKey(const Key('sftpEntry_up.txt')), findsOneWidget);
     },
   );
+
+  testWidgets('a slow listing does not overwrite a later navigation', (
+    tester,
+  ) async {
+    final c = _GatedSftp(files: {'/a/x.txt': [1], '/b/y.txt': [2]});
+    await tester.pumpWidget(
+      wrap(
+        SftpScreen(
+          title: 'web-1',
+          client: c,
+          initialPath: '/',
+          localIo: const DefaultSftpLocalIo(),
+        ),
+      ),
+    );
+    await settle(tester, 3);
+    await tester.tap(find.byKey(const Key('sftpEntry_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sftpEntry_b')));
+    await settle(tester, 3);
+    c.gateA.complete();
+    await settle(tester, 3);
+    expect(find.byKey(const Key('sftpEntry_y.txt')), findsOneWidget);
+    expect(find.byKey(const Key('sftpEntry_x.txt')), findsNothing);
+  });
+
+  test('readText refuses files that are not valid UTF-8', () async {
+    final ops = SftpOps(
+      ChmodSftp(
+        files: {
+          '/latin1.txt': [0x63, 0x61, 0x66, 0xe9],
+          '/ok.txt': utf8.encode('caf\u00e9'),
+        },
+      ),
+    );
+    expect(await ops.readText('/ok.txt'), 'caf\u00e9');
+    await expectLater(ops.readText('/latin1.txt'), throwsA(isA<SftpException>()));
+  });
 }

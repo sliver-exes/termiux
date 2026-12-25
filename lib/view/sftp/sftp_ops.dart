@@ -80,7 +80,13 @@ class SftpOps {
     await for (final chunk in client.read(path)) {
       bytes.addAll(chunk);
     }
-    return utf8.decode(bytes, allowMalformed: true);
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw const SftpException(
+        'File is not valid UTF-8 text and cannot be edited',
+      );
+    }
   }
 
   Future<void> writeText(String path, String text) =>

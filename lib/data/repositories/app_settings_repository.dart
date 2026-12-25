@@ -68,6 +68,20 @@ class AppSettingsRepository {
   Future<void> setBrightBold(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
 
+  static const _remoteClipboardKey = 'terminal_remote_clipboard';
+
+  /// Whether a server may write the clipboard with OSC 52 (tmux and vim
+  /// yanks). On by default; each copy is announced in the terminal.
+  Future<bool> getRemoteClipboard() async =>
+      (await SharedPreferences.getInstance()).getBool(_remoteClipboardKey) ??
+      true;
+
+  Future<void> setRemoteClipboard(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(
+        _remoteClipboardKey,
+        value,
+      );
+
   Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
       (await SharedPreferences.getInstance()).setString(
         _terminalThemeKey,

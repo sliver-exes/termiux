@@ -60,6 +60,7 @@ class _TerminalPaneState extends State<TerminalPane> {
   double _fontSize = terminalFontSizeDefault;
   double _zoomStartSize = terminalFontSizeDefault;
   bool _brightBold = true;
+  bool _remoteClipboard = true;
 
   AppSession get s => widget.session;
   bool get _inputEnabled => s.isLive;
@@ -77,6 +78,7 @@ class _TerminalPaneState extends State<TerminalPane> {
         _termuxController.onResize.listen((z) => s.resizePty(z.cols, z.rows)),
         _termuxController.onFontSizeChanged.listen(_onNativeFontSize),
         _termuxController.onModifierUsed.listen(_onNativeModifierUsed),
+        _termuxController.onRemoteCopied.listen((_) => _onRemoteCopied()),
       ]);
       _sizedShell = s.shell;
       s.addListener(_syncShellSize);
@@ -175,6 +177,14 @@ class _TerminalPaneState extends State<TerminalPane> {
     _sendInput(choice == PasteChoice.paste ? data : pasteWithoutEnter(data));
   }
 
+  // A server wrote the clipboard (OSC 52): never silent.
+  void _onRemoteCopied() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(remoteCopyNotice(s.title))));
+  }
+
   void _onNativeFontSize(double size) {
     if (mounted) setState(() => _fontSize = size);
     unawaited(_repo.setTerminalFontSize(size).catchError((Object _) {}));
@@ -207,6 +217,7 @@ class _TerminalPaneState extends State<TerminalPane> {
         colors: termuxColorsFromTheme(theme),
         boldAsBright: _brightBold,
         scrollback: terminalScrollbackDefault,
+        allowRemoteClipboard: _remoteClipboard,
       );
 
   @override
@@ -231,12 +242,14 @@ class _TerminalPaneState extends State<TerminalPane> {
       final font = await _repo.getTerminalFont();
       final size = await _repo.getTerminalFontSize();
       final bold = await _repo.getBrightBold();
+      final remoteClipboard = await _repo.getRemoteClipboard();
       if (mounted) {
         setState(() {
           _themeChoice = choice;
           _font = font;
           _fontSize = size;
           _brightBold = bold;
+          _remoteClipboard = remoteClipboard;
         });
       }
     } on Object {

@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
 //   termiux/session_service start(count) / stop()    foreground service;
 //                          native -> Dart notificationAction(openConnections|disconnectAll)
+//   termiux/network        native -> Dart defaultNetworkChanged (NetworkWatcher)
 //   termiux/app_icon       get() / set(icon: 1|2)     launcher activity-alias switch
 //   termiux/downloads      publish(path, name[, subdir]) temp file -> Downloads/Termiux[/subdir]
 //                          list/delete/read           this app's own files (backups)
@@ -23,6 +24,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private val publisher by lazy { DownloadsPublisher(applicationContext) }
     private var sessionChannel: MethodChannel? = null
+    private var networkWatcher: NetworkWatcher? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
     private var notificationAsked = false
 
@@ -49,6 +51,12 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+    }
+
+    override fun onDestroy() {
+        networkWatcher?.stop()
+        networkWatcher = null
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -160,6 +168,12 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 result.success(readSystemCorePalette())
             }
+
+        val networkChannel = MethodChannel(messenger, "termiux/network")
+        networkWatcher?.stop()
+        networkWatcher = NetworkWatcher(applicationContext) {
+            networkChannel.invokeMethod("defaultNetworkChanged", null)
+        }.also { it.start() }
 
         sessionChannel = MethodChannel(messenger, "termiux/session_service")
         sessionChannel!!.setMethodCallHandler { call, result ->

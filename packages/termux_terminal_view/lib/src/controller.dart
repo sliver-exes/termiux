@@ -59,6 +59,7 @@ class TermuxTerminalController {
   final _title = StreamController<String?>.broadcast();
   final _fontSize = StreamController<double>.broadcast();
   final _modifierUsed = StreamController<TermuxModifierKey>.broadcast();
+  final _remoteCopied = StreamController<int>.broadcast();
 
   // Last known state, for synchronous reads.
   TermuxTerminalSize? _size;
@@ -91,6 +92,11 @@ class TermuxTerminalController {
 
   /// The native side used up a sticky modifier set with [setModifiers].
   Stream<TermuxModifierKey> get onModifierUsed => _modifierUsed.stream;
+
+  /// The remote side wrote the clipboard (OSC 52) and it was allowed; the
+  /// value is the length of the copied text in characters. Fires after the
+  /// clipboard was set, so a notice can say what happened.
+  Stream<int> get onRemoteCopied => _remoteCopied.stream;
 
   TermuxTerminalSize? get size => _size;
   int get cols => _size?.cols ?? 80;
@@ -277,6 +283,8 @@ class TermuxTerminalController {
           unawaited(setFontSize(next));
           _fontSize.add(next);
         }
+      case 'remoteCopied':
+        _remoteCopied.add((call.arguments as num).toInt());
       case 'modifierUsed':
         final which = call.arguments as String;
         if (which == 'ctrl') {
@@ -306,5 +314,6 @@ class TermuxTerminalController {
     unawaited(_title.close());
     unawaited(_fontSize.close());
     unawaited(_modifierUsed.close());
+    unawaited(_remoteCopied.close());
   }
 }

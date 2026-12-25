@@ -96,6 +96,7 @@ class TermuxTerminalConfig {
     this.bell = TermuxBell.vibrate,
     this.scrollback = 5000,
     this.charBasedInput = true,
+    this.allowRemoteClipboard = true,
   });
 
   /// Font size in logical pixels (dp).
@@ -119,6 +120,10 @@ class TermuxTerminalConfig {
   /// misbehave on TYPE_NULL; false = Termux's default TYPE_NULL.
   final bool charBasedInput;
 
+  /// Whether the remote side may write the clipboard (OSC 52, used by tmux and
+  /// vim yanks). The selection Copy action is not affected.
+  final bool allowRemoteClipboard;
+
   TermuxTerminalConfig copyWith({
     double? fontSize,
     String? typefaceAsset,
@@ -129,6 +134,7 @@ class TermuxTerminalConfig {
     TermuxBell? bell,
     int? scrollback,
     bool? charBasedInput,
+    bool? allowRemoteClipboard,
   }) => TermuxTerminalConfig(
     fontSize: fontSize ?? this.fontSize,
     typefaceAsset: typefaceAsset ?? this.typefaceAsset,
@@ -139,6 +145,7 @@ class TermuxTerminalConfig {
     bell: bell ?? this.bell,
     scrollback: scrollback ?? this.scrollback,
     charBasedInput: charBasedInput ?? this.charBasedInput,
+    allowRemoteClipboard: allowRemoteClipboard ?? this.allowRemoteClipboard,
   );
 
   /// Full map, used as the platform view's creation params.
@@ -152,6 +159,7 @@ class TermuxTerminalConfig {
     'bell': bell.index,
     'scrollback': scrollback,
     'charBasedInput': charBasedInput,
+    'allowOsc52': allowRemoteClipboard,
   };
 
   /// Only the entries that differ from [old] (what `configure` sends).
@@ -168,6 +176,8 @@ class TermuxTerminalConfig {
       if (bell != old.bell) 'bell': bell.index,
       if (charBasedInput != old.charBasedInput)
         'charBasedInput': charBasedInput,
+      if (allowRemoteClipboard != old.allowRemoteClipboard)
+        'allowOsc52': allowRemoteClipboard,
     };
   }
 }

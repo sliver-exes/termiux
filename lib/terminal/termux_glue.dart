@@ -50,6 +50,9 @@ TermuxTerminalColors termuxColorsFromTheme(TerminalTheme t) =>
       ],
     );
 
+/// Snackbar text shown each time a server writes the clipboard (OSC 52).
+String remoteCopyNotice(String host) => 'Copied from $host';
+
 TermuxKey termuxKeyFor(TerminalSpecialKey key) =>
     TermuxKey.values.byName(key.name);
 

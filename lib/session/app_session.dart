@@ -236,6 +236,11 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Marks a connected session as lost right now (its network went away), so
+  /// the reconnect logic takes over without waiting for keepalive timeouts.
+  void dropNow() =>
+      _drop(_generation, 'Connection lost', DisconnectReason.transport);
+
   /// Shows [text] in the terminal as if the remote side had sent it, and keeps
   /// it in the raw history so the native Termux view gets it too.
   void writeLocal(String text) {

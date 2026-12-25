@@ -88,6 +88,16 @@ v0.118.3):
 16. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
+15. terminal/TerminalEmulator.java: OSC 52 (clipboard write) may be up to 1 MiB
+    after base64 decoding instead of the 8192-character limit of every OSC
+    string (tmux and vim yanks over about 6 KB were dropped); a longer one is
+    skipped to its terminator and dropped with a log line, not printed as text.
+    OSC 52 now calls onRemoteClipboardWrite(). Marked "PATCH".
+16. terminal/TerminalOutput.java: new onRemoteClipboardWrite(String), which
+    defaults to onCopyTextToClipboard(); RemoteTerminalSession routes it to
+    Listener.onRemoteCopy() so the app can refuse it or tell the user, while
+    the selection Copy action keeps using onCopyTextToClipboard(). Marked
+    "PATCH".
 
 Not vendored: Termux's own unit tests (src/test), the app's context menu code,
 the extra-keys view, termux-shared.

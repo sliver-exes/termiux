@@ -71,6 +71,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private int cursorBlinkRate = 0;
     private int bellMode = BELL_VIBRATE;
     private boolean charBasedInput = true;
+    private boolean allowOsc52 = true;
     private int ctrlState = MOD_OFF, altState = MOD_OFF;
     private boolean disposed = false;
 
@@ -121,6 +122,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (p.get("boldAsBright") instanceof Boolean) TerminalRenderer.sBoldAsBright = (Boolean) p.get("boldAsBright");
         if (p.get("bell") instanceof Number) bellMode = ((Number) p.get("bell")).intValue();
         if (p.get("charBasedInput") instanceof Boolean) charBasedInput = (Boolean) p.get("charBasedInput");
+        if (p.get("allowOsc52") instanceof Boolean) allowOsc52 = (Boolean) p.get("allowOsc52");
     }
 
     @SuppressWarnings("unchecked")
@@ -321,9 +323,24 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     // ----- Clipboard and menus ------------------------------------------------------------------
 
-    private void copyToClipboard(String text) {
+    private boolean copyToClipboard(String text) {
         ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("", text));
+        if (cm == null) return false;
+        try {
+            cm.setPrimaryClip(ClipData.newPlainText("", text));
+            return true;
+        } catch (RuntimeException e) {
+            // A very large clip can exceed the binder transaction limit.
+            Log.w(TAG, "Cannot set the clipboard (" + text.length() + " chars)", e);
+            return false;
+        }
+    }
+
+    /** The remote side wrote the clipboard (OSC 52): only when allowed, and Dart is told so it can say so. */
+    @Override
+    public void onRemoteCopy(String text) {
+        if (!allowOsc52 || text == null || text.isEmpty()) return;
+        if (copyToClipboard(text)) emit("remoteCopied", text.length());
     }
 
     private void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo info) {

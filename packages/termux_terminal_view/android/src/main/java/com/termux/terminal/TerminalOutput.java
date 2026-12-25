@@ -21,6 +21,15 @@ public abstract class TerminalOutput {
     /** Notify the terminal client that text should be copied to clipboard. */
     public abstract void onCopyTextToClipboard(String text);
 
+    /**
+     * PATCH (termux_terminal_view): the remote side asked for [text] to be copied (OSC 52). Unlike
+     * {@link #onCopyTextToClipboard}, which the selection Copy action also uses, this one is the
+     * remote's own request, so a client can ask the user or refuse it. Same as a copy by default.
+     */
+    public void onRemoteClipboardWrite(String text) {
+        onCopyTextToClipboard(text);
+    }
+
     /** Notify the terminal client that text should be pasted from clipboard. */
     public abstract void onPasteTextFromClipboard();
 

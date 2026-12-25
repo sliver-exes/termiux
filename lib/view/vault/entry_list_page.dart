@@ -463,34 +463,50 @@ class _EntryListPageState extends State<EntryListPage> {
   @override
   Widget build(BuildContext context) {
     final fab = widget.fabItems;
-    return Scaffold(
-      appBar: _appBar(context),
-      floatingActionButton: (fab == null && widget.onAdd == null) || _selecting
-          ? null
-          : FloatingActionButton(
-              key: const Key('fab'),
-              tooltip: 'Add',
-              onPressed: () => widget.onAdd != null
-                  ? widget.onAdd!(context)
-                  : showBActionSheet(context, fab!(context)),
-              child: const Icon(Icons.add_rounded),
-            ),
-      body: _entries.isEmpty
-          ? widget.empty(context)
-          : Column(
-              children: [
-                _tagChips(),
-                Expanded(
-                  child: _visible.isEmpty
-                      ? const BEmptyState(
-                          icon: Icons.search_off_rounded,
-                          title: 'No matches',
-                          text: 'Nothing matches your search.',
-                        )
-                      : _list(context, _sections),
-                ),
-              ],
-            ),
+    return PopScope(
+      canPop: !_selecting && !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          return;
+        }
+        setState(() {
+          if (_selecting) {
+            _selected.clear();
+          } else {
+            _searching = false;
+            _search.clear();
+          }
+        });
+      },
+      child: Scaffold(
+        appBar: _appBar(context),
+        floatingActionButton: (fab == null && widget.onAdd == null) || _selecting
+            ? null
+            : FloatingActionButton(
+                key: const Key('fab'),
+                tooltip: 'Add',
+                onPressed: () => widget.onAdd != null
+                    ? widget.onAdd!(context)
+                    : showBActionSheet(context, fab!(context)),
+                child: const Icon(Icons.add_rounded),
+              ),
+        body: _entries.isEmpty
+            ? widget.empty(context)
+            : Column(
+                children: [
+                  _tagChips(),
+                  Expanded(
+                    child: _visible.isEmpty
+                        ? const BEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'No matches',
+                            text: 'Nothing matches your search.',
+                          )
+                        : _list(context, _sections),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

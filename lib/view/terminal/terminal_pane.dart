@@ -145,13 +145,6 @@ class _TerminalPaneState extends State<TerminalPane> {
     final shell = s.shell;
     if (shell != null && !identical(shell, _sizedShell)) {
       _sizedShell = shell;
-      // A replaced shell (reconnect) starts clean: an armed Ctrl/Alt belonged to the old one.
-      if (_ctrl.active || _alt.active) {
-        _ctrl.state = StickyState.off;
-        _alt.state = StickyState.off;
-        _syncModifiers();
-        if (mounted) setState(() {});
-      }
       shell.resize(_termuxController.cols, _termuxController.rows);
     }
   }

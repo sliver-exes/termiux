@@ -74,11 +74,23 @@ class ConnectController extends ChangeNotifier {
   String? error;
   bool running = false;
   bool _cancelled = false;
+  bool _disposed = false;
   String? _typedPassword;
   bool _askPasswordNext = false;
   bool _wrongPassword = false;
 
   bool get failed => error != null;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   void _set(ConnectStep s, StepStatus st) {
     steps[s] = st;
@@ -248,6 +260,11 @@ class ConnectController extends ChangeNotifier {
         steps[s] = StepStatus.done;
       }
 
+      if (_cancelled) {
+        await conn.close();
+        throw const SshException('Cancelled');
+      }
+
       step = ConnectStep.shell;
       _set(step, StepStatus.active);
       final session = existing ?? manager.create(host, kind);
@@ -299,7 +316,11 @@ class ConnectController extends ChangeNotifier {
     if (host.osId != null || c is! SshRemoteOps) return;
     try {
       final os = await c.detectOs();
-      final current = services.hosts.get(host.id) ?? host;
+      // Quick-connect hosts (empty id) and hosts deleted mid-connect have no
+      // record to update; never create one here.
+      if (host.id.isEmpty) return;
+      final current = services.hosts.get(host.id);
+      if (current == null) return;
       await services.hosts.save(
         current.copyWith(osId: os.osId, prettyName: os.prettyName),
       );

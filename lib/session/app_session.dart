@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -134,15 +135,17 @@ class AppSession extends ChangeNotifier {
   /// Raw shell output, capped. Replayed into a new native session: the first
   /// view of the tab, or after the native session was lost.
   static const rawHistoryLimit = 512 * 1024;
-  final List<Uint8List> _rawHistory = [];
+  final Queue<Uint8List> _rawHistory = Queue<Uint8List>();
   int _rawHistoryBytes = 0;
-  List<Uint8List> get rawHistory => List.unmodifiable(_rawHistory);
+  /// Read-only view, oldest chunk first. Not a copy: iterate it at once, do
+  /// not hold it across an await while output keeps arriving.
+  Iterable<Uint8List> get rawHistory => _rawHistory;
 
   Uint8List _recordRaw(Uint8List chunk) {
     _rawHistory.add(chunk);
     _rawHistoryBytes += chunk.length;
     while (_rawHistoryBytes > rawHistoryLimit && _rawHistory.length > 1) {
-      _rawHistoryBytes -= _rawHistory.removeAt(0).length;
+      _rawHistoryBytes -= _rawHistory.removeFirst().length;
     }
     if (nativeSession) {
       unawaited(

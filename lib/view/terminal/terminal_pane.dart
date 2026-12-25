@@ -94,9 +94,9 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _feedNativeSession(bool reused) {
     if (!mounted) return;
     if (!reused) {
-      for (final chunk in s.rawHistory) {
-        _termuxController.write(chunk);
-      }
+      // One message, not one per chunk, and from a clean start.
+      final replay = s.replayBytes();
+      if (replay.isNotEmpty) _termuxController.write(replay);
     }
     s.nativeSession = true;
   }

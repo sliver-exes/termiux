@@ -19,6 +19,7 @@ Future<bool> askHostKeyDialog(
     context: context,
     barrierDismissible: false,
     builder: (context) => BDialog(
+      scrollable: true,
       title: Text(changed ? 'Host key CHANGED' : 'New host'),
       content: Text(
         changed
@@ -34,6 +35,7 @@ Future<bool> askHostKeyDialog(
                     context: context,
                     barrierDismissible: false,
                     builder: (ctx) => BDialog(
+                      scrollable: true,
                       title: const Text('Replace the trusted key?'),
                       content: const Text(
                         'Only do this if you know why the server key changed.',

@@ -134,6 +134,9 @@ class _SnippetEditorState extends State<SnippetEditor>
                   TextFormField(
                     key: const Key('snippetCommand'),
                     controller: _command,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     minLines: 4,
                     maxLines: 12,
                     style: const TextStyle(fontFamily: AppFont.mono, fontSize: 13),

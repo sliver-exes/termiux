@@ -221,19 +221,27 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                   controller: _name,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
-                const SizedBox(height: 8),
                 DropdownButtonFormField<GeneratedKeyKind>(
                   key: const Key('keyType'),
+                  isExpanded: true,
                   initialValue: _kind,
                   decoration: const InputDecoration(labelText: 'Type'),
                   items: const [
                     DropdownMenuItem(
                       value: GeneratedKeyKind.ed25519,
-                      child: Text('ED25519 (OpenSSH 6.5+)'),
+                      child: Text(
+                        'ED25519 (OpenSSH 6.5+)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: GeneratedKeyKind.rsa4096,
-                      child: Text('RSA 4096 (legacy devices)'),
+                      child: Text(
+                        'RSA 4096 (legacy devices)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   onChanged: (v) => setState(() => _kind = v ?? _kind),
@@ -246,12 +254,15 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                     labelText: 'Passphrase (optional)',
                   ),
                 ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _savePass,
-                  onChanged: (v) => setState(() => _savePass = v ?? true),
-                  title: const Text('Save passphrase'),
-                  controlAffinity: ListTileControlAffinity.leading,
+                Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _savePass,
+                    onChanged: (v) => setState(() => _savePass = v ?? true),
+                    title: const Text('Save passphrase'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
                 ),
               ],
             ),
@@ -325,12 +336,14 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
         ),
       );
     } on SshKeyPassphraseException catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _needPass = true;
         _error = e.wrong ? 'Wrong passphrase' : 'This key needs a passphrase';
       });
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = e is SshException ? e.message : '$e';

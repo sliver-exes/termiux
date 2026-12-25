@@ -146,9 +146,9 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   String? _required(String? v) =>
       v == null || v.trim().isEmpty ? 'Required' : null;
 
-  String? _number(String? v) {
+  String? _portCheck(String? v) {
     final n = int.tryParse(v?.trim() ?? '');
-    return n == null || n < 0 || n > 65535 ? 'Number 0-65535' : null;
+    return n == null || n < 1 || n > 65535 ? 'Number 1-65535' : null;
   }
 
   String? _keepAliveCheck(String? v) {
@@ -304,6 +304,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     controller: _address,
                     label: 'Hostname or IP address',
                     keyboardType: TextInputType.url,
+                    autocorrect: false,
                     validator: _required,
                   ),
                   ChooserField(
@@ -318,6 +319,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     key: const Key('hostTags'),
                     controller: _tags,
                     label: 'Tags',
+                    autocorrect: false,
                   ),
                   Row(
                     children: [
@@ -352,7 +354,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     controller: _port,
                     label: 'Port',
                     keyboardType: TextInputType.number,
-                    validator: _number,
+                    validator: _portCheck,
                   ),
                 ],
               ),
@@ -391,6 +393,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       label: 'Password',
                       obscureText: !_showPassword,
                       suffix: IconButton(
+                        tooltip:
+                            _showPassword ? 'Hide password' : 'Show password',
                         icon: Icon(
                           _showPassword
                               ? Icons.visibility_off_outlined

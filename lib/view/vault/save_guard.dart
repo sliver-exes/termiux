@@ -108,6 +108,7 @@ class EditorField extends StatelessWidget {
     controller: controller,
     keyboardType: keyboardType,
     autocorrect: autocorrect,
+    enableSuggestions: autocorrect,
     obscureText: obscureText,
     validator: validator,
     decoration: InputDecoration(labelText: label, suffixIcon: suffix),

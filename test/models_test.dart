@@ -147,6 +147,33 @@ void main() {
     await sub.cancel();
   });
 
+  test('repository: a merge of many records lists once', () async {
+    final repo = RecordRepository<Host>(
+      store,
+      RecordType.host,
+      Host.fromRecord,
+    );
+    final lists = <int>[];
+    final sub = repo.watch().listen((l) => lists.add(l.length));
+    await Future<void>.delayed(Duration.zero);
+
+    await store.merge([
+      for (var i = 0; i < 500; i++)
+        SyncRecord(
+          id: 'h$i',
+          type: RecordType.host,
+          updatedAt: 10 + i,
+          deviceId: 'other',
+          data: {'label': 'h$i', 'address': 'h$i.example'},
+        ),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(lists.last, 500);
+    expect(lists.length, lessThanOrEqualTo(3));
+    await sub.cancel();
+  });
+
   test('repository ignores records of another type', () async {
     final snippets = RecordRepository<Snippet>(
       store,

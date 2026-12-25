@@ -80,6 +80,8 @@ class VaultSyncEngine implements SyncEngine {
   SyncLocalState _local = SyncLocalState();
   Uint8List? _key;
   bool _syncing = false;
+  bool _emitQueued = false;
+  bool _editedDuringSync = false;
   Future<SyncResult>? _inFlight;
   Future<void> _lock = Future<void>.value();
   StreamSubscription<RecordChange>? _sub;
@@ -93,7 +95,12 @@ class VaultSyncEngine implements SyncEngine {
     if (_key == null && _local.vaultId != null) {
       _local = SyncLocalState()..config = _local.config;
     }
-    _sub ??= store.changes().listen((_) => _emit());
+    _sub ??= store.changes().listen((c) {
+      if (!c.fromSync && _inFlight != null) {
+        _editedDuringSync = true;
+      }
+      _emitSoon();
+    });
     _emit();
   }
 
@@ -143,6 +150,21 @@ class VaultSyncEngine implements SyncEngine {
     if (!_states.isClosed) {
       _states.add(_currentState());
     }
+  }
+
+  // A merge emits one change per record; computing the state walks every
+  // record, so do it once per burst and only when someone listens.
+  void _emitSoon() {
+    if (_emitQueued) {
+      return;
+    }
+    _emitQueued = true;
+    scheduleMicrotask(() {
+      _emitQueued = false;
+      if (_states.hasListener) {
+        _emit();
+      }
+    });
   }
 
   List<SyncRecord> _pending(Iterable<SyncRecord> records) => [
@@ -313,7 +335,14 @@ class VaultSyncEngine implements SyncEngine {
       return _runSync();
     });
     _inFlight = run;
-    return run.whenComplete(() => _inFlight = null);
+    return run.whenComplete(() {
+      _inFlight = null;
+      // An edit made after the run took its snapshot is not in it.
+      if (_editedDuringSync) {
+        _editedDuringSync = false;
+        unawaited(syncNow().then<void>((_) {}, onError: (Object _) {}));
+      }
+    });
   }
 
   Future<SyncResult> _runSync() async {
@@ -441,6 +470,7 @@ class VaultSyncEngine implements SyncEngine {
     await _collectRetired(cfg, header);
 
     // 4. Push local changes in one batch.
+    _editedDuringSync = false;
     final snapshot = store.all();
     final pending = _pending(snapshot);
     if (pending.isNotEmpty) {

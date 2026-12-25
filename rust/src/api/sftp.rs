@@ -70,6 +70,18 @@ pub async fn sftp_open(session: &SshSession) -> TxResult<SftpHandle> {
     Ok(SftpHandle { s: Arc::new(s) })
 }
 
+/// Runs one I/O future, giving up as soon as `cancel` fires, so a stalled
+/// link cannot hold up the Cancel button until the request timeout.
+async fn or_cancel<T, E: Into<TxError>>(
+    cancel: &CancelToken,
+    fut: impl std::future::Future<Output = Result<T, E>>,
+) -> TxResult<T> {
+    tokio::select! {
+        r = fut => r.map_err(Into::into),
+        _ = cancel.cancelled() => Err(TxError::Cancelled),
+    }
+}
+
 fn lossy(s: impl AsRef<[u8]>) -> String {
     String::from_utf8_lossy(s.as_ref()).to_string()
 }
@@ -273,8 +285,11 @@ impl SftpHandle {
         Ok(SftpWriter { f: Mutex::new(f), written: Mutex::new(0) })
     }
 
-    /// Downloads to a local file. Progress is pushed to [sink]; [cancel]
-    /// removes the partial local file and returns `Cancelled`.
+    /// Downloads to a local file. The bytes go to `<local_path>.termiux-part`,
+    /// which replaces `local_path` once complete. Progress is pushed to
+    /// [sink]; [cancel] or any failure removes only the part file and returns
+    /// the error (`Cancelled` for a cancel), so a file already at `local_path`
+    /// is never deleted.
     pub async fn download(
         &self,
         remote_path: String,
@@ -297,22 +312,44 @@ impl SftpHandle {
         on_progress: impl Fn(TransferProgress),
     ) -> TxResult<()> {
         let total = self.s.metadata(remote_path.to_string()).await?.size.unwrap_or(0);
-        let mut src = self.s.open(remote_path.to_string()).await?;
-        let mut dst = tokio::fs::File::create(local_path).await?;
+        let part = format!("{local_path}{PART_SUFFIX}");
+        let res = self.download_part(remote_path, &part, total, cancel, &on_progress).await;
+        let done = match res {
+            Ok(d) => d,
+            Err(e) => {
+                // Only our own part file goes; a file already at the target stays.
+                let _ = tokio::fs::remove_file(&part).await;
+                return Err(e);
+            }
+        };
+        if let Err(e) = tokio::fs::rename(&part, local_path).await {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(e.into());
+        }
+        on_progress(TransferProgress { transferred: done, total, done: true });
+        Ok(())
+    }
+
+    /// Copies `remote_path` into the local `part` file; returns bytes written.
+    async fn download_part(
+        &self,
+        remote_path: &str,
+        part: &str,
+        total: u64,
+        cancel: &CancelToken,
+        on_progress: &impl Fn(TransferProgress),
+    ) -> TxResult<u64> {
+        let mut src = or_cancel(cancel, self.s.open(remote_path.to_string())).await?;
+        let mut dst = tokio::fs::File::create(part).await?;
         let mut buf = vec![0u8; CHUNK];
         let mut done = 0u64;
         let mut last = Instant::now();
         loop {
-            if cancel.is_cancelled() {
-                drop(dst);
-                let _ = tokio::fs::remove_file(local_path).await;
-                return Err(TxError::Cancelled);
-            }
-            let n = src.read(&mut buf).await?;
+            let n = or_cancel(cancel, src.read(&mut buf)).await?;
             if n == 0 {
                 break;
             }
-            dst.write_all(&buf[..n]).await?;
+            or_cancel(cancel, dst.write_all(&buf[..n])).await?;
             done += n as u64;
             if last.elapsed() >= Duration::from_millis(100) {
                 on_progress(TransferProgress { transferred: done, total, done: false });
@@ -320,8 +357,10 @@ impl SftpHandle {
             }
         }
         dst.flush().await?;
-        on_progress(TransferProgress { transferred: done, total, done: true });
-        Ok(())
+        if total > 0 && done < total {
+            return Err(TxError::Sftp(format!("short read: got {done} of {total} bytes")));
+        }
+        Ok(done)
     }
 
     /// Uploads a local file. The bytes go to `<remote_path>.termiux-part`,
@@ -384,14 +423,11 @@ impl SftpHandle {
         let mut done = 0u64;
         let mut last = Instant::now();
         loop {
-            if cancel.is_cancelled() {
-                return Err(TxError::Cancelled);
-            }
-            let n = src.read(&mut buf).await?;
+            let n = or_cancel(cancel, src.read(&mut buf)).await?;
             if n == 0 {
                 break;
             }
-            dst.write_all(&buf[..n]).await?;
+            or_cancel(cancel, dst.write_all(&buf[..n])).await?;
             done += n as u64;
             if last.elapsed() >= Duration::from_millis(100) {
                 on_progress(TransferProgress { transferred: done, total, done: false });

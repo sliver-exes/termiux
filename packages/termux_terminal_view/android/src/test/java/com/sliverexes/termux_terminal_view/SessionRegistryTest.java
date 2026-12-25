@@ -50,6 +50,7 @@ public class SessionRegistryTest {
 
     @After
     public void tearDown() {
+        SessionRegistry.setReplySink(null);
         SessionRegistry.clear();
     }
 
@@ -129,5 +130,48 @@ public class SessionRegistryTest {
         assertFalse(next.reused);
         assertNotSame(first.session, next.session);
         assertNotNull(next.session);
+    }
+
+    @Test
+    public void detachedSessionForwardsQueryRepliesToTheSink() {
+        Object owner = new Object();
+        SessionRegistry.Lease lease = SessionRegistry.acquire("tab", owner, 100, new Client(), new Listener());
+        lease.session.updateSize(20, 5, 10, 10);
+        List<String> got = new ArrayList<>();
+        SessionRegistry.setReplySink((id, data) -> got.add(id + ":" + new String(data, StandardCharsets.UTF_8)));
+        SessionRegistry.detach("tab", owner);
+
+        SessionRegistry.write("tab", b("\033[c"));
+        assertEquals(1, got.size());
+        assertTrue(got.get(0).startsWith("tab:\033[?"));
+    }
+
+    @Test
+    public void colourSchemesAreKeptPerSession() {
+        Object o1 = new Object(), o2 = new Object();
+        SessionRegistry.Lease a = SessionRegistry.acquire("a", o1, 100, new Client(), new Listener());
+        SessionRegistry.Lease other = SessionRegistry.acquire("b", o2, 100, new Client(), new Listener());
+        a.session.updateSize(20, 5, 10, 10);
+        other.session.updateSize(20, 5, 10, 10);
+        int[] scheme = a.session.getDefaultColors();
+        scheme[0] = 0xff123456;
+        a.session.setDefaultColors(scheme);
+
+        assertEquals(0xff123456, a.session.getEmulator().mColors.mCurrentColors[0]);
+        assertEquals(0xff000000, other.session.getEmulator().mColors.mCurrentColors[0]);
+        assertEquals(0xff000000, com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors[0]);
+
+        // A session without an emulator yet takes its scheme when the emulator appears.
+        SessionRegistry.Lease late = SessionRegistry.acquire("c", new Object(), 100, new Client(), new Listener());
+        late.session.setDefaultColors(scheme);
+        late.session.updateSize(20, 5, 10, 10);
+        assertEquals(0xff123456, late.session.getEmulator().mColors.mCurrentColors[0]);
+
+        // A theme change reaches a tab without a view.
+        SessionRegistry.detach("b", o2);
+        scheme[0] = 0xff654321;
+        SessionRegistry.applyColorsToDetached(scheme);
+        assertEquals(0xff654321, other.session.getEmulator().mColors.mCurrentColors[0]);
+        assertEquals(0xff123456, a.session.getEmulator().mColors.mCurrentColors[0]);
     }
 }

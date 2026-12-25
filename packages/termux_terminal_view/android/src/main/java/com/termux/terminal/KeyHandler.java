@@ -212,7 +212,8 @@ public final class KeyHandler {
                 return transformForModifiers("\033[24", keyMode, '~');
 
             case KEYCODE_SYSRQ:
-                return "\033[32~"; // Sys Request / Print
+                // PATCH (termux_terminal_view): leave Print Screen to the system (termux-app 73ad7805).
+                return null;
             // Is this Scroll lock? case Cancel: return "\033[33~";
             case KEYCODE_BREAK:
                 return "\033[34~"; // Pause/Break

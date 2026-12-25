@@ -57,7 +57,10 @@ v0.118.3):
     Marked "PATCH".
  7. terminal/TerminalEmulator.java: backspace clamps the cursor column at 0, so
     DECLRMM margins cannot push it to -1 (termux-app PR #5517). Marked "PATCH".
- 8. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 8. terminal/KeyHandler.java: Print Screen (SYSRQ) is no longer turned into an
+    escape sequence, so the system gets the key (termux-app commit 73ad7805).
+    Marked "PATCH".
+ 9. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

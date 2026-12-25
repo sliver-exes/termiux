@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/view/connect/connect_controller.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 
@@ -159,5 +161,34 @@ void main() {
 
     expect(find.byType(TerminalTabsScreen), findsOneWidget);
     expect(env.services.knownHosts.list().single.fingerprint, 'SHA256:abc123');
+  });
+
+  group('jumpChain', () {
+    Host? Function(String) at(Map<String, Host> all) => (id) => all[id];
+
+    Host h(String id, [String? jump]) =>
+        Host(id: id, label: id, address: '$id.example', jumpHostId: jump);
+
+    test('lists the jump hosts outermost first', () {
+      final all = {for (final x in [h('a'), h('b', 'a'), h('c', 'b')]) x.id: x};
+      expect(jumpChain(at(all), all['c']!).map((x) => x.id), ['a', 'b']);
+      expect(jumpChain(at(all), all['a']!), isEmpty);
+    });
+
+    test('a removed jump host fails instead of connecting directly', () {
+      final all = {for (final x in [h('b', 'gone')]) x.id: x};
+      expect(
+        () => jumpChain(at(all), all['b']!),
+        throwsA(isA<SshException>()),
+      );
+    });
+
+    test('a loop fails', () {
+      final all = {for (final x in [h('a', 'b'), h('b', 'a')]) x.id: x};
+      expect(
+        () => jumpChain(at(all), all['a']!),
+        throwsA(isA<SshException>()),
+      );
+    });
   });
 }

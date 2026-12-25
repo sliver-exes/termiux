@@ -24,6 +24,9 @@ class BInput extends StatelessWidget {
     this.inputFormatters,
     this.maxLines = 1,
     this.enabled,
+    this.autocorrect,
+    this.enableSuggestions,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final TextEditingController? controller;
@@ -43,6 +46,12 @@ class BInput extends StatelessWidget {
   final int? maxLines;
   final bool? enabled;
 
+  /// Defaults to off for [mono] and [obscureText] fields (hosts, paths, ids,
+  /// secrets), on for plain text.
+  final bool? autocorrect;
+  final bool? enableSuggestions;
+  final TextCapitalization textCapitalization;
+
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: AppSize.input),
@@ -58,6 +67,9 @@ class BInput extends StatelessWidget {
       inputFormatters: inputFormatters,
       maxLines: maxLines,
       enabled: enabled,
+      autocorrect: autocorrect ?? !(mono || obscureText),
+      enableSuggestions: enableSuggestions ?? !(mono || obscureText),
+      textCapitalization: textCapitalization,
       style: mono
           ? const TextStyle(fontFamily: AppFont.mono, fontSize: 13.5)
           : null,

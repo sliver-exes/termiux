@@ -208,6 +208,44 @@ void main() {
     expect(again.query(RecordType.host), hasLength(20));
   });
 
+  test('a failed write rolls the record back and emits nothing', () async {
+    final s = make();
+    await s.open();
+    final kept = await s.upsert(RecordType.host, {'label': 'kept'});
+    final events = <RecordChange>[];
+    s.changes().listen(events.add);
+    // A directory in place of the store file makes the final rename fail.
+    file.deleteSync();
+    Directory(file.path).createSync();
+
+    await expectLater(
+      s.upsert(RecordType.host, {'label': 'new'}, id: 'n1'),
+      throwsA(isA<FileSystemException>()),
+    );
+    await expectLater(
+      s.upsert(RecordType.host, {'label': 'changed'}, id: kept.id),
+      throwsA(isA<FileSystemException>()),
+    );
+    await expectLater(
+      s.merge([
+        SyncRecord(
+          id: 'm1',
+          type: RecordType.host,
+          updatedAt: 5000,
+          deviceId: 'other',
+          data: const {'label': 'm'},
+        ),
+      ]),
+      throwsA(isA<FileSystemException>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(s.get('n1'), isNull);
+    expect(s.get('m1'), isNull);
+    expect(s.get(kept.id)!.data['label'], 'kept');
+    expect(events, isEmpty);
+  });
+
   test('using the store before open throws', () {
     expect(
       () => make().upsert(RecordType.host, {}),

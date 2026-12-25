@@ -7,6 +7,7 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Key detail: name, fingerprint, public key (copyable).
 class KeyDetail extends StatefulWidget {
@@ -18,7 +19,7 @@ class KeyDetail extends StatefulWidget {
   State<KeyDetail> createState() => _KeyDetailState();
 }
 
-class _KeyDetailState extends State<KeyDetail> {
+class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
   late final _name = TextEditingController(text: widget.sshKey.label);
   String? _fingerprint;
 
@@ -80,7 +81,7 @@ class _KeyDetailState extends State<KeyDetail> {
             key: const Key('saveKey'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

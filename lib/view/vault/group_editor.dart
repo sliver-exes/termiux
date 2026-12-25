@@ -5,6 +5,7 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Create or edit a group (alias and parent group).
 class GroupEditor extends StatefulWidget {
@@ -17,7 +18,7 @@ class GroupEditor extends StatefulWidget {
   State<GroupEditor> createState() => _GroupEditorState();
 }
 
-class _GroupEditorState extends State<GroupEditor> {
+class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.group?.name);
@@ -60,7 +61,7 @@ class _GroupEditorState extends State<GroupEditor> {
             key: const Key('saveGroup'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

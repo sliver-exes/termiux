@@ -85,7 +85,10 @@ class SecuritySettingsSection extends StatelessWidget {
               leading: const BLeadingIcon(Icons.timer_rounded),
               title: Text(l10n.appLockTimeout),
               subtitle: Text(appLockTimeoutLabel(l10n, c.timeout)),
-              trailing: const BLeadingIcon(Icons.chevron_right_rounded, size: 24),
+              trailing: const BLeadingIcon(
+                Icons.chevron_right_rounded,
+                size: 24,
+              ),
               onTap: () => _pickTimeout(context, c),
             ),
           SwitchListTile(

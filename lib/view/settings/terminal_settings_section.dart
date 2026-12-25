@@ -233,7 +233,8 @@ class _FontColoursSectionState extends State<FontColoursSection> {
                 value: _fontSize,
                 label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
                 onChanged: (v) => setState(() => _fontSize = v),
-                onChangeEnd: (v) => unawaited(_save(() => _repo.setTerminalFontSize(v))),
+                onChangeEnd: (v) =>
+                    unawaited(_save(() => _repo.setTerminalFontSize(v))),
               ),
             ],
           ),
@@ -466,7 +467,9 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               value: _remoteClipboard,
               onChanged: (v) {
                 setState(() => _remoteClipboard = v);
-                unawaited(_guardedWrite(context, () => _repo.setRemoteClipboard(v)));
+                unawaited(
+                  _guardedWrite(context, () => _repo.setRemoteClipboard(v)),
+                );
               },
             ),
             SettingsRow(

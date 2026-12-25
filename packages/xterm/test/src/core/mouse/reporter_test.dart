@@ -47,5 +47,20 @@ void main() {
 
       expect(output, equals('\x1B[32;1;1M'));
     });
+
+    test('wheel buttons do not set the shift bit', () {
+      expect(TerminalMouseButton.wheelUp.id, 64);
+      expect(TerminalMouseButton.wheelDown.id, 65);
+      expect(TerminalMouseButton.wheelLeft.id, 66);
+      expect(TerminalMouseButton.wheelRight.id, 67);
+
+      final output = MouseReporter.report(
+        TerminalMouseButton.wheelUp,
+        TerminalMouseButtonState.down,
+        CellOffset(0, 0),
+        MouseReportMode.sgr,
+      );
+      expect(output, equals('\x1B[<64;1;1M'));
+    });
   });
 }

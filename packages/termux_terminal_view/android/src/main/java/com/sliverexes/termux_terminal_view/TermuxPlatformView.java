@@ -139,14 +139,17 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     /** Pinch steps arrive in bursts; each size change reflows the whole scrollback, so apply the last one once. */
     private static final long FONT_DEBOUNCE_MS = 120;
     private int appliedTextPx = -1;
-    private final Runnable applyFontSize = () -> {
+    // A method reference, not a lambda: a lambda body may not name the blank final field `view` in an initializer.
+    private final Runnable applyFontSize = this::applyFontSizeNow;
+
+    private void applyFontSizeNow() {
         if (disposed) return;
         int px = Math.round(fontSizeDp * density);
         if (px == appliedTextPx) return;
         appliedTextPx = px;
         view.setTextSize(px);
         view.invalidate();
-    };
+    }
 
     private void setFontSize(double dp) {
         fontSizeDp = (float) dp;

@@ -260,7 +260,7 @@ class TransfersController extends ChangeNotifier {
           ..message = 'The transfer folder is gone from the source host.';
         _watching.remove(r.id);
     }
-    await _save();
+    if (!r.isRunning) await _save();
     notifyListeners();
   }
 

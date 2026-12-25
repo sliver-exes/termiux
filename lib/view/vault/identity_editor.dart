@@ -5,6 +5,7 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Identity: a named login (username plus password and/or key).
 class IdentityEditor extends StatefulWidget {
@@ -16,7 +17,8 @@ class IdentityEditor extends StatefulWidget {
   State<IdentityEditor> createState() => _IdentityEditorState();
 }
 
-class _IdentityEditorState extends State<IdentityEditor> {
+class _IdentityEditorState extends State<IdentityEditor>
+    with SaveGuard<IdentityEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
   late final _label = TextEditingController(text: widget.identity?.label);
@@ -64,7 +66,7 @@ class _IdentityEditorState extends State<IdentityEditor> {
             key: const Key('saveIdentity'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

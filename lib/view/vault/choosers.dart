@@ -17,10 +17,11 @@ Future<GroupChoice?> chooseGroup(
   BuildContext context, {
   String? current,
   String? exclude,
+  Set<String> excludeIds = const {},
 }) {
   final groups = [
     for (final g in Services.instance.groups.list())
-      if (g.id != exclude) g,
+      if (g.id != exclude && !excludeIds.contains(g.id)) g,
   ];
   return showTxDialog<GroupChoice>(
     context: context,

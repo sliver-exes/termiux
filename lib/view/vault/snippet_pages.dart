@@ -5,6 +5,7 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Saved commands (Vault > Snippets).
 class SnippetsPage extends StatelessWidget {
@@ -58,7 +59,8 @@ class SnippetEditor extends StatefulWidget {
   State<SnippetEditor> createState() => _SnippetEditorState();
 }
 
-class _SnippetEditorState extends State<SnippetEditor> {
+class _SnippetEditorState extends State<SnippetEditor>
+    with SaveGuard<SnippetEditor> {
   final _form = GlobalKey<FormState>();
   late final _label = TextEditingController(text: widget.snippet?.label);
   late final _command = TextEditingController(text: widget.snippet?.command);
@@ -108,7 +110,7 @@ class _SnippetEditorState extends State<SnippetEditor> {
             key: const Key('saveSnippet'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

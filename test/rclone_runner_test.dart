@@ -62,7 +62,23 @@ void main() {
     expect(r.exitCode, 3);
     expect(
       r.stdout.trim(),
-      'args:--config ${dir.path}/rclone.conf lsd remote:',
+      'args:--config ${dir.path}/rclone.conf --ask-password=false '
+      '--contimeout=15s --timeout=60s lsd remote:',
     );
+  });
+
+  test('a run past its timeout is killed and reports -1', () async {
+    final bin = File('${dir.path}/slow')
+      ..writeAsStringSync('#!/bin/sh\nexec sleep 30\n');
+    Process.runSync('chmod', ['755', bin.path]);
+    final runner = RcloneRunner(
+      configPath: '${dir.path}/rclone.conf',
+      locator: () async => bin.path,
+    );
+    final r = await runner.run(
+      ['lsd', 'remote:'],
+      timeout: const Duration(milliseconds: 300),
+    );
+    expect(r.exitCode, -1);
   });
 }

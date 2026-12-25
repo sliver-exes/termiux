@@ -93,6 +93,7 @@ class BackupSettings {
 class BackupSettingsStore {
   BackupSettingsStore(this.file);
   final File file;
+  Future<void> _chain = Future<void>.value();
 
   Future<BackupSettings> load() async {
     try {
@@ -109,11 +110,18 @@ class BackupSettingsStore {
     return BackupSettings();
   }
 
-  Future<void> save(BackupSettings s) async {
-    await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(s.toJson()), flush: true);
-    await tmp.rename(file.path);
+  /// Atomic (temp file + rename) and serialised, so two overlapping saves
+  /// never share the temp file.
+  Future<void> save(BackupSettings s) {
+    final text = jsonEncode(s.toJson());
+    final next = _chain.then((_) async {
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(file.path);
+    });
+    _chain = next.catchError((Object _) {});
+    return next;
   }
 }
 
@@ -520,6 +528,9 @@ class BackupService {
 
   // ---- listing and restore --------------------------------------------------
 
+  // The header is the second line; this is far more than it needs.
+  static const _headBytes = 8192;
+
   /// Backups in the local folder and on the remote, newest first. Headers are
   /// read without decrypting anything.
   Future<List<BackupInfo>> list() async {
@@ -554,13 +565,16 @@ class BackupService {
           try {
             final text = await engine.remote.cat(
               '${cfg.base}/backups/${e.name}',
+              head: _headBytes,
             );
             if (text == null) continue;
             out.add(
               BackupInfo(
                 source: BackupSource.cloud,
                 name: e.name,
-                header: _codec.parse(Uint8List.fromList(utf8.encode(text))).$1,
+                header: _codec.parseHeader(
+                  Uint8List.fromList(utf8.encode(text)),
+                ),
               ),
             );
           } on Object {

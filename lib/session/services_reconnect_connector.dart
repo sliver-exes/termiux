@@ -33,6 +33,13 @@ class ServicesReconnectConnector implements ReconnectConnector {
       // (new host, changed key) is refused; never auto-trust.
       (info, previous) => false,
     );
+    // A removed or looping jump host will not fix itself, so do not retry.
+    final List<SshJump> jumps;
+    try {
+      jumps = resolveJumps(services, host);
+    } on SshException catch (e) {
+      throw ReconnectNeedsUser(e.message);
+    }
     var interaction = false;
     final SshConnection conn;
     try {
@@ -41,7 +48,7 @@ class ServicesReconnectConnector implements ReconnectConnector {
           host: host.address,
           port: host.port,
           keepAlive: host.keepAlive,
-          jumps: resolveJumps(services, host),
+          jumps: jumps,
         ),
         creds,
         verifyHostKey: verifier.call,

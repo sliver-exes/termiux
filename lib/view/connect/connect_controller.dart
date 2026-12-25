@@ -309,21 +309,33 @@ class ConnectController extends ChangeNotifier {
   }
 }
 
-/// Jump host chain of [host] (outermost first), with stored credentials.
-List<SshJump> resolveJumps(Services services, Host host) {
+/// Jump hosts of [host], outermost first. Throws when a jump host was deleted
+/// or the chain loops or is too long, rather than connecting without it.
+List<Host> jumpChain(Host? Function(String id) lookup, Host host) {
   final chain = <Host>[];
   var next = host.jumpHostId;
-  while (next != null && chain.length < 5) {
-    final j = services.hosts.get(next);
-    if (j == null || j.id == host.id) break;
+  while (next != null) {
+    final j = lookup(next);
+    if (j == null) {
+      throw const SshException('Jump host was removed');
+    }
+    if (j.id == host.id || chain.any((c) => c.id == j.id)) {
+      throw const SshException('Jump hosts loop back on themselves');
+    }
+    if (chain.length >= 5) {
+      throw const SshException('Too many jump hosts');
+    }
     chain.insert(0, j);
     next = j.jumpHostId;
   }
-  return [
-    for (final j in chain)
-      SshJump(
-        SshTarget(host: j.address, port: j.port, keepAlive: j.keepAlive),
-        services.credentials.resolve(j),
-      ),
-  ];
+  return chain;
 }
+
+/// Jump host chain of [host] (outermost first), with stored credentials.
+List<SshJump> resolveJumps(Services services, Host host) => [
+  for (final j in jumpChain(services.hosts.get, host))
+    SshJump(
+      SshTarget(host: j.address, port: j.port, keepAlive: j.keepAlive),
+      services.credentials.resolve(j),
+    ),
+];

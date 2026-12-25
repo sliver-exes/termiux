@@ -12,6 +12,7 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Add or edit a host. [host] null means a new one; [prefill] seeds the form
 /// of a new host (quick start from the empty state, quick connect).
@@ -26,7 +27,7 @@ class HostEditor extends StatefulWidget {
   State<HostEditor> createState() => _HostEditorState();
 }
 
-class _HostEditorState extends State<HostEditor> {
+class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
   late final Host? _seed = widget.host ?? widget.prefill;
@@ -266,7 +267,7 @@ class _HostEditorState extends State<HostEditor> {
             key: const Key('saveHost'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

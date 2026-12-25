@@ -206,15 +206,24 @@ class RecordStore {
   Future<List<SyncRecord>> merge(Iterable<SyncRecord> incoming) async {
     _checkOpen();
     final applied = <SyncRecord>[];
+    final previous = <String, SyncRecord?>{};
     for (final record in incoming) {
       final local = _records[record.id];
       if (local == null || record.winsOver(local)) {
+        previous.putIfAbsent(record.id, () => local);
         _records[record.id] = record;
         applied.add(record);
       }
     }
     if (applied.isNotEmpty) {
-      await _persist();
+      try {
+        await _persist();
+      } catch (_) {
+        for (final record in applied) {
+          _rollback(record.id, record, previous[record.id]);
+        }
+        rethrow;
+      }
       for (final record in applied) {
         _changes.add(RecordChange(record, fromSync: true));
       }
@@ -226,17 +235,25 @@ class RecordStore {
   /// remote copy is gone). Live records are never touched. Emits no change.
   Future<int> purgeTombstones(Iterable<String> ids) async {
     _checkOpen();
-    var removed = 0;
+    final gone = <SyncRecord>[];
     for (final id in ids) {
-      if (_records[id]?.deleted ?? false) {
+      final record = _records[id];
+      if (record != null && record.deleted) {
         _records.remove(id);
-        removed++;
+        gone.add(record);
       }
     }
-    if (removed > 0) {
-      await _persist();
+    if (gone.isNotEmpty) {
+      try {
+        await _persist();
+      } catch (_) {
+        for (final record in gone) {
+          _records.putIfAbsent(record.id, () => record);
+        }
+        rethrow;
+      }
     }
-    return removed;
+    return gone.length;
   }
 
   /// Completes when every write started so far has finished (tests use this
@@ -254,9 +271,28 @@ class RecordStore {
   }
 
   Future<void> _commit(SyncRecord record) async {
+    final previous = _records[record.id];
     _records[record.id] = record;
-    await _persist();
+    try {
+      await _persist();
+    } catch (_) {
+      _rollback(record.id, record, previous);
+      rethrow;
+    }
     _changes.add(RecordChange(record));
+  }
+
+  // Puts [previous] back when the write of [failed] did not reach the disk,
+  // unless a later write has already replaced it.
+  void _rollback(String id, SyncRecord failed, SyncRecord? previous) {
+    if (!identical(_records[id], failed)) {
+      return;
+    }
+    if (previous == null) {
+      _records.remove(id);
+    } else {
+      _records[id] = previous;
+    }
   }
 
   void _checkOpen() {

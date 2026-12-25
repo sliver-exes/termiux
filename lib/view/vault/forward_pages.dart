@@ -7,6 +7,7 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// One-line description of a rule, for lists.
 String describeForward(PortForward f) {
@@ -82,7 +83,8 @@ class ForwardEditor extends StatefulWidget {
   State<ForwardEditor> createState() => _ForwardEditorState();
 }
 
-class _ForwardEditorState extends State<ForwardEditor> {
+class _ForwardEditorState extends State<ForwardEditor>
+    with SaveGuard<ForwardEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
   late final _label = TextEditingController(text: widget.forward?.label);
@@ -179,7 +181,7 @@ class _ForwardEditorState extends State<ForwardEditor> {
             key: const Key('saveForward'),
             tooltip: 'Save',
             icon: const Icon(Icons.check_rounded),
-            onPressed: _save,
+            onPressed: saving ? null : () => guardedSave(_save),
           ),
         ],
       ),

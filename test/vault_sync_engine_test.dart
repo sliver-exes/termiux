@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/testing/fake_rclone.dart';
 
@@ -435,4 +436,63 @@ void main() {
       },
     );
   });
+
+  group('bursts and edits during a run', () {
+    test('pulling many records emits few states', () async {
+      final (a, b) = await pair();
+      for (var i = 0; i < 200; i++) {
+        await a.host('r$i', 'label $i');
+      }
+      await a.engine.syncNow();
+      var emissions = 0;
+      final sub = b.engine.stateChanges.listen((_) => emissions++);
+      await b.engine.syncNow();
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+      expect(b.store.query(RecordType.host), hasLength(200));
+      expect(emissions, lessThan(10));
+    });
+
+    test('an edit made after the snapshot is pushed without a new trigger',
+        () async {
+      final hooked = _HookedRclone(remoteRoot);
+      final a = await SyncDevice.create(
+        'a',
+        hooked,
+        tmp,
+        clock: () => now,
+        config: _cfg,
+      );
+      await a.engine.createVault('correct horse battery');
+      await a.host('h1', 'first');
+      hooked.beforeCopy = () => a.host('late', 'edited mid-sync');
+
+      await a.engine.syncNow();
+      await a.engine.syncNow(); // joins the follow-up run, if one started
+
+      expect(a.engine.pendingCount, 0);
+      expect(
+        File(p.join(recordsDir().path, 'late.bin')).existsSync(),
+        isTrue,
+      );
+    });
+  });
+}
+
+/// Runs [beforeCopy] once, just before the first `copy` of a sync (which is
+/// after the run took its pending snapshot).
+class _HookedRclone extends FakeRclone {
+  _HookedRclone(super.root);
+
+  Future<void> Function()? beforeCopy;
+
+  @override
+  Future<RcloneResult> run(List<String> args, {Duration? timeout}) async {
+    final hook = beforeCopy;
+    if (args.first == 'copy' && hook != null) {
+      beforeCopy = null;
+      await hook();
+    }
+    return super.run(args, timeout: timeout);
+  }
 }

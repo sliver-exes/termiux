@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/group_tree.dart';
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
@@ -44,6 +45,7 @@ class HostsPage extends StatelessWidget {
     final groups = s.groups.list();
     final groupIds = {for (final g in groups) g.id};
     final here = group?.id;
+    final cyclic = cyclicGroupIds(groups);
     // A host or group whose parent was deleted shows at the top level.
     bool inHere(String? parent) => here == null
         ? (parent == null || !groupIds.contains(parent))
@@ -52,7 +54,7 @@ class HostsPage extends StatelessWidget {
     int updated(String id) => s.store.get(id)?.updatedAt ?? 0;
     return [
       for (final g in groups)
-        if (inHere(g.parentId))
+        if (inHere(g.parentId) || (here == null && cyclic.contains(g.id)))
           ListEntry(
             id: g.id,
             title: g.name,

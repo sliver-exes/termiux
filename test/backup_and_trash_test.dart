@@ -244,6 +244,27 @@ void main() {
       expect(names(cloudBackups()), hasLength(2));
     });
 
+    test('listing reads only the head of each cloud backup', () async {
+      final a = await device('a');
+      await a.engine.createVault(_pass);
+      await a.host('h1', 'x');
+      await a.backup.runNow();
+      now += 1000;
+      await a.backup.runNow();
+      for (final f in localBackups(a).listSync()) {
+        f.deleteSync();
+      }
+      rclone.log.clear();
+
+      final listed = await a.backup.list();
+
+      expect(listed.where((i) => i.source == BackupSource.cloud), hasLength(2));
+      expect(listed.first.header.count, 1);
+      final cats = rclone.log.where((c) => c.first == 'cat');
+      expect(cats, hasLength(2));
+      expect(cats.every((c) => c.contains('--count')), isTrue);
+    });
+
     test('schedule: due at start, then daily or weekly', () async {
       final (a, _) = await pair();
       expect(await a.backup.runIfDue(), isNotNull); // default daily
@@ -448,5 +469,13 @@ void main() {
       expect(recordsDir('records-g2').existsSync(), isFalse);
       expect(a.engine.isConfigured, isTrue);
     });
+  });
+
+  test('overlapping settings saves all finish and the last one wins', () async {
+    final store = BackupSettingsStore(File(p.join(tmp.path, 'settings.json')));
+    await Future.wait([
+      for (var i = 1; i <= 20; i++) store.save(BackupSettings()..keep = i),
+    ]);
+    expect((await store.load()).keep, 20);
   });
 }

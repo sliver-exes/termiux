@@ -38,10 +38,23 @@ class RecordRepository<T extends RecordModel> {
     // ignore: close_sinks
     late final StreamController<List<T>> controller;
     StreamSubscription<RecordChange>? sub;
+    var queued = false;
     controller = StreamController<List<T>>(
       onListen: () {
         controller.add(list());
-        sub = _store.changes(type: _type).listen((_) => controller.add(list()));
+        // A merge emits one change per record; list once per burst.
+        sub = _store.changes(type: _type).listen((_) {
+          if (queued) {
+            return;
+          }
+          queued = true;
+          scheduleMicrotask(() {
+            queued = false;
+            if (!controller.isClosed) {
+              controller.add(list());
+            }
+          });
+        });
       },
       onCancel: () => sub?.cancel(),
     );

@@ -26,7 +26,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
-import com.termux.terminal.TerminalColors;
 import com.termux.view.TerminalRenderer;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
@@ -151,20 +150,21 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     }
 
     private void setColors(Map<String, Object> c) {
-        int[] scheme = TerminalColors.COLOR_SCHEME.mDefaultColors;
+        int[] scheme = session.getDefaultColors();
         Object palette = c.get("palette");
         if (palette instanceof List) {
             List<?> l = (List<?>) palette;
-            for (int i = 0; i < l.size() && i < 16; i++) scheme[i] = ((Number) l.get(i)).intValue();
+            for (int i = 0; i < l.size() && i < 16; i++) {
+                if (l.get(i) instanceof Number) scheme[i] = ((Number) l.get(i)).intValue();
+            }
         }
         if (c.get("foreground") instanceof Number) scheme[TextStyle.COLOR_INDEX_FOREGROUND] = ((Number) c.get("foreground")).intValue();
         if (c.get("background") instanceof Number) scheme[TextStyle.COLOR_INDEX_BACKGROUND] = ((Number) c.get("background")).intValue();
         if (c.get("cursor") instanceof Number) scheme[TextStyle.COLOR_INDEX_CURSOR] = ((Number) c.get("cursor")).intValue();
-        TerminalEmulator emulator = session.getEmulator();
-        if (emulator != null) {
-            emulator.mColors.reset();
-            view.onScreenUpdated();
-        }
+        session.setDefaultColors(scheme);
+        // Tabs without a view keep their own copy: a theme change reaches them here.
+        SessionRegistry.applyColorsToDetached(scheme);
+        if (session.getEmulator() != null) view.onScreenUpdated();
     }
 
     private void setCursorStyle(int style) {

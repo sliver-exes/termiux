@@ -42,6 +42,30 @@ public final class RemoteTerminalSession extends TerminalSession {
         mListener = listener;
     }
 
+    /** Colour defaults of this session, applied when the emulator is created (null: the static scheme). */
+    private int[] mDefaultColors;
+
+    /**
+     * Sets the default colours (indexed 0..{@link TextStyle#NUM_INDEXED_COLORS}) of this session only, and
+     * resets its current colours to them. Shorter arrays set the leading entries.
+     */
+    public void setDefaultColors(int[] colors) {
+        if (mDefaultColors == null) mDefaultColors = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
+        System.arraycopy(colors, 0, mDefaultColors, 0, Math.min(colors.length, mDefaultColors.length));
+        applyDefaultColors();
+    }
+
+    /** The default colours in force for this session. */
+    public int[] getDefaultColors() {
+        return (mDefaultColors != null ? mDefaultColors : TerminalColors.COLOR_SCHEME.mDefaultColors).clone();
+    }
+
+    private void applyDefaultColors() {
+        if (mEmulator == null || mDefaultColors == null) return;
+        System.arraycopy(mDefaultColors, 0, mEmulator.mColors.mDefaultColors, 0, mDefaultColors.length);
+        mEmulator.mColors.reset();
+    }
+
     /** Remote output into the emulator; buffered until the emulator exists. */
     public void appendOutput(byte[] data, int offset, int count) {
         if (count <= 0) return;
@@ -71,6 +95,7 @@ public final class RemoteTerminalSession extends TerminalSession {
     @Override
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        applyDefaultColors();
         mListener.onResize(columns, rows);
         if (mPending != null) {
             byte[] pending = mPending.toByteArray();

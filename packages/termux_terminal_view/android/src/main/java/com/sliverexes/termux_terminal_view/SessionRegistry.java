@@ -125,6 +125,13 @@ final class SessionRegistry {
         return true;
     }
 
+    /** A theme change: sessions without a view take the new defaults too (shown ones get their own configure). */
+    static void applyColorsToDetached(int[] scheme) {
+        for (Entry e : ENTRIES.values()) {
+            if (e.owner == null) e.session.setDefaultColors(scheme);
+        }
+    }
+
     static boolean contains(String id) {
         return ENTRIES.containsKey(id);
     }

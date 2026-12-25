@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/crypto/rust_vault_crypto.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
@@ -97,7 +98,15 @@ class Services {
       crypto: crypto,
     );
     try {
-      await store.open();
+      try {
+        await store.open();
+      } on FormatException {
+        // Truncated or garbled file, or a key that is not valid base64.
+        throw StoreKeyMissing(store.file);
+      } on VaultCryptoException {
+        // The file does not open with the stored key.
+        throw StoreKeyMissing(store.file);
+      }
     } on StoreKeyMissing catch (lost) {
       if (onKeyMissing == null) {
         rethrow;

@@ -55,7 +55,9 @@ v0.118.3):
     copying within one row, so insert-character (CSI @) keeps the colours
     (termux-app PR #5424 by kukirin-ui, issue #5415; not merged upstream).
     Marked "PATCH".
- 7. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 7. terminal/TerminalEmulator.java: backspace clamps the cursor column at 0, so
+    DECLRMM margins cannot push it to -1 (termux-app PR #5517). Marked "PATCH".
+ 8. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

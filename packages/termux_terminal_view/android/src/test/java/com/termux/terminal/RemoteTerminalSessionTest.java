@@ -217,4 +217,17 @@ public class RemoteTerminalSessionTest {
         assertEquals("\033OA", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, true, false));
         assertEquals("\033[A", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, false, false));
     }
+
+    @Test
+    public void erasingARowClearsItsLineWrapFlag() {
+        TerminalBuffer buffer = new TerminalBuffer(10, 20, 5);
+        buffer.setLineWrap(1);
+        assertTrue(buffer.getLineWrap(1));
+        buffer.blockSet(0, 1, 10, 1, ' ', 0L);
+        assertFalse(buffer.getLineWrap(1));
+        // A partial erase that stops short of the right edge keeps the flag.
+        buffer.setLineWrap(2);
+        buffer.blockSet(0, 2, 5, 1, ' ', 0L);
+        assertTrue(buffer.getLineWrap(2));
+    }
 }

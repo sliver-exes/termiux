@@ -37,7 +37,11 @@ class TransferQueue extends ChangeNotifier {
   final List<TransferJob> jobs = [];
   bool _running = false;
 
+  /// Finished jobs kept in the list; older ones are dropped when a job is added.
+  static const _maxFinished = 50;
+
   TransferJob add(TransferJob job) {
+    _pruneFinished();
     jobs.add(job);
     job.addListener(notifyListeners);
     notifyListeners();
@@ -50,6 +54,16 @@ class TransferQueue extends ChangeNotifier {
     if (job.state == JobState.queued) {
       job._update(() => job.state = JobState.cancelled);
     }
+  }
+
+  void _pruneFinished() {
+    var finished = jobs.where((j) => !j.active).length;
+    jobs.removeWhere((j) {
+      if (j.active || finished <= _maxFinished) return false;
+      finished--;
+      j.removeListener(notifyListeners);
+      return true;
+    });
   }
 
   void clearFinished() {

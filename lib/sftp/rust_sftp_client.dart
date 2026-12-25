@@ -62,7 +62,11 @@ class RustSftpClient implements SftpClient {
 
   @override
   Stream<Uint8List> read(String path, {int offset = 0}) =>
-      _h.readStream(path: path, offset: BigInt.from(offset));
+      _h.readStream(path: path, offset: BigInt.from(offset)).handleError((
+        Object e,
+      ) {
+        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
+      });
 
   @override
   Future<void> write(
@@ -96,7 +100,7 @@ class RustSftpClient implements SftpClient {
       _g(() => _h.rename(from: from, to: to));
 
   @override
-  Future<void> close() => _h.close();
+  Future<void> close() => _g(() => _h.close());
 
   /// Deletes a file or a whole directory tree (links are not followed).
   Future<void> deleteRecursive(String path) =>

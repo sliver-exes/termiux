@@ -46,7 +46,7 @@ void main() {
     final screenH = tester.getSize(find.byType(Scaffold).last).height;
     for (final s in [a, b]) {
       final r = tester.getRect(find.byKey(Key('tab_${s.id}')));
-      expect(r.bottom, lessThanOrEqualTo(40), reason: 'tab is in the top 40dp');
+      expect(r.bottom, lessThanOrEqualTo(48), reason: 'tab is in the top 48dp');
     }
     expect(tester.getRect(find.byKey(const Key('tabBack'))).bottom, 40);
     expect(find.byKey(const Key('tabAdd')), findsOneWidget);

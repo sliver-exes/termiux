@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 778980963;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1447049484;
 
 // Section: executor
 
@@ -63,26 +63,19 @@ fn wire__crate__api__common__CancelToken_cancel_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -111,26 +104,19 @@ fn wire__crate__api__common__CancelToken_is_cancelled_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -138,9 +124,7 @@ fn wire__crate__api__common__CancelToken_is_cancelled_impl(
                     }
                 }
                 let api_that_guard = api_that_guard.unwrap();
-                let output_ok = Ok::<_, ()>(crate::api::common::CancelToken::is_cancelled(
-                    &*api_that_guard,
-                ))?;
+                let output_ok = Ok::<_, ()>(crate::api::common::CancelToken::is_cancelled(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -159,14 +143,9 @@ fn wire__crate__api__common__CancelToken_new_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::common::CancelToken::new())?;
@@ -188,26 +167,19 @@ fn wire__crate__api__ssh__ForwardHandle_port_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -215,8 +187,7 @@ fn wire__crate__api__ssh__ForwardHandle_port_impl(
                     }
                 }
                 let api_that_guard = api_that_guard.unwrap();
-                let output_ok =
-                    Ok::<_, ()>(crate::api::ssh::ForwardHandle::port(&*api_that_guard))?;
+                let output_ok = Ok::<_, ()>(crate::api::ssh::ForwardHandle::port(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -236,34 +207,24 @@ fn wire__crate__api__ssh__ForwardHandle_stop_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -293,42 +254,30 @@ fn wire__crate__api__sftp__SftpHandle_canonicalize_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::canonicalize(&*api_that_guard, api_path)
-                                .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::canonicalize(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -351,17 +300,13 @@ fn wire__crate__api__sftp__SftpHandle_chmod_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             let api_mode = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -369,28 +314,18 @@ fn wire__crate__api__sftp__SftpHandle_chmod_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::chmod(
-                            &*api_that_guard,
-                            api_path,
-                            api_mode,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::chmod(&*api_that_guard, api_path, api_mode).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -413,34 +348,24 @@ fn wire__crate__api__sftp__SftpHandle_close_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -470,44 +395,31 @@ fn wire__crate__api__sftp__SftpHandle_delete_recursive_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::delete_recursive(
-                            &*api_that_guard,
-                            api_path,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::delete_recursive(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -522,68 +434,27 @@ fn wire__crate__api__sftp__SftpHandle_download_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "SftpHandle_download",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_remote_path = <String>::sse_decode(&mut deserializer);
-            let api_local_path = <String>::sse_decode(&mut deserializer);
-            let api_sink = <StreamSink<
-                crate::api::sftp::TransferProgress,
-                flutter_rust_bridge::for_generated::SseCodec,
-            >>::sse_decode(&mut deserializer);
-            let api_cancel = <CancelToken>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::error::TxError>(
-                    (move || async move {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "SftpHandle_download", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(&mut deserializer);
+let api_remote_path = <String>::sse_decode(&mut deserializer);
+let api_local_path = <String>::sse_decode(&mut deserializer);
+let api_sink = <StreamSink<crate::api::sftp::TransferProgress,flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(&mut deserializer);
+let api_cancel = <CancelToken>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::error::TxError>((move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
-                        for i in decode_indices_ {
-                            match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
-                                _ => unreachable!(),
-                            }
-                        }
-                        let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::download(
-                            &*api_that_guard,
-                            api_remote_path,
-                            api_local_path,
-                            api_sink,
-                            api_cancel,
-                        )
-                        .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
+let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false)]);
+        for i in decode_indices_ {
+            match i {
+                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
+                _ => unreachable!(),
             }
-        },
-    )
+        }
+        let api_that_guard = api_that_guard.unwrap();
+ let output_ok = crate::api::sftp::SftpHandle::download(&*api_that_guard, api_remote_path, api_local_path, api_sink, api_cancel).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
 }
 fn wire__crate__api__sftp__SftpHandle_exists_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -599,42 +470,30 @@ fn wire__crate__api__sftp__SftpHandle_exists_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::exists(&*api_that_guard, api_path)
-                                .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::exists(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -657,41 +516,30 @@ fn wire__crate__api__sftp__SftpHandle_list_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::list(&*api_that_guard, api_path).await?;
+                        let output_ok = crate::api::sftp::SftpHandle::list(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -714,41 +562,84 @@ fn wire__crate__api__sftp__SftpHandle_mkdir_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::mkdir(&*api_that_guard, api_path).await?;
+                        let output_ok = crate::api::sftp::SftpHandle::mkdir(&*api_that_guard, api_path).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sftp__SftpHandle_open_reader_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SftpHandle_open_reader",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_offset = <u64>::sse_decode(&mut deserializer);
+            let api_cancel = <CancelToken>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::error::TxError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::sftp::SftpHandle::open_reader(
+                            &*api_that_guard,
+                            api_path,
+                            api_offset,
+                            api_cancel,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -771,42 +662,30 @@ fn wire__crate__api__sftp__SftpHandle_open_writer_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::open_writer(&*api_that_guard, api_path)
-                                .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::open_writer(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -829,109 +708,30 @@ fn wire__crate__api__sftp__SftpHandle_read_link_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::error::TxError>(
-                    (move || async move {
-                        let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
-                        for i in decode_indices_ {
-                            match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
-                                _ => unreachable!(),
-                            }
-                        }
-                        let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::read_link(&*api_that_guard, api_path)
-                                .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
-}
-fn wire__crate__api__sftp__SftpHandle_read_stream_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "SftpHandle_read_stream",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            let api_offset = <u64>::sse_decode(&mut deserializer);
-            let api_sink =
-                <StreamSink<Vec<u8>, flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
                     &mut deserializer,
                 );
+            let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::read_stream(
-                            &*api_that_guard,
-                            api_path,
-                            api_offset,
-                            api_sink,
-                        )
-                        .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::read_link(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -954,17 +754,13 @@ fn wire__crate__api__sftp__SftpHandle_read_text_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             let api_max_bytes = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -972,28 +768,18 @@ fn wire__crate__api__sftp__SftpHandle_read_text_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::read_text(
-                            &*api_that_guard,
-                            api_path,
-                            api_max_bytes,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::read_text(&*api_that_guard, api_path, api_max_bytes).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1016,42 +802,30 @@ fn wire__crate__api__sftp__SftpHandle_remove_dir_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::remove_dir(&*api_that_guard, api_path)
-                                .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::remove_dir(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1074,42 +848,30 @@ fn wire__crate__api__sftp__SftpHandle_remove_file_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::remove_file(&*api_that_guard, api_path)
-                                .await?;
+                        let output_ok = crate::api::sftp::SftpHandle::remove_file(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1132,17 +894,13 @@ fn wire__crate__api__sftp__SftpHandle_rename_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_from = <String>::sse_decode(&mut deserializer);
             let api_to = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -1150,28 +908,18 @@ fn wire__crate__api__sftp__SftpHandle_rename_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::rename(
-                            &*api_that_guard,
-                            api_from,
-                            api_to,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::rename(&*api_that_guard, api_from, api_to).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1194,41 +942,30 @@ fn wire__crate__api__sftp__SftpHandle_stat_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpHandle::stat(&*api_that_guard, api_path).await?;
+                        let output_ok = crate::api::sftp::SftpHandle::stat(&*api_that_guard, api_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1251,17 +988,13 @@ fn wire__crate__api__sftp__SftpHandle_symlink_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_target = <String>::sse_decode(&mut deserializer);
             let api_link_path = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -1269,28 +1002,18 @@ fn wire__crate__api__sftp__SftpHandle_symlink_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::symlink(
-                            &*api_that_guard,
-                            api_target,
-                            api_link_path,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::symlink(&*api_that_guard, api_target, api_link_path).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1305,68 +1028,27 @@ fn wire__crate__api__sftp__SftpHandle_upload_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "SftpHandle_upload",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_local_path = <String>::sse_decode(&mut deserializer);
-            let api_remote_path = <String>::sse_decode(&mut deserializer);
-            let api_sink = <StreamSink<
-                crate::api::sftp::TransferProgress,
-                flutter_rust_bridge::for_generated::SseCodec,
-            >>::sse_decode(&mut deserializer);
-            let api_cancel = <CancelToken>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::error::TxError>(
-                    (move || async move {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "SftpHandle_upload", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(&mut deserializer);
+let api_local_path = <String>::sse_decode(&mut deserializer);
+let api_remote_path = <String>::sse_decode(&mut deserializer);
+let api_sink = <StreamSink<crate::api::sftp::TransferProgress,flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(&mut deserializer);
+let api_cancel = <CancelToken>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::error::TxError>((move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
-                        for i in decode_indices_ {
-                            match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
-                                _ => unreachable!(),
-                            }
-                        }
-                        let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::upload(
-                            &*api_that_guard,
-                            api_local_path,
-                            api_remote_path,
-                            api_sink,
-                            api_cancel,
-                        )
-                        .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
+let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false)]);
+        for i in decode_indices_ {
+            match i {
+                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
+                _ => unreachable!(),
             }
-        },
-    )
+        }
+        let api_that_guard = api_that_guard.unwrap();
+ let output_ok = crate::api::sftp::SftpHandle::upload(&*api_that_guard, api_local_path, api_remote_path, api_sink, api_cancel).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
 }
 fn wire__crate__api__sftp__SftpHandle_write_text_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -1382,17 +1064,13 @@ fn wire__crate__api__sftp__SftpHandle_write_text_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_path = <String>::sse_decode(&mut deserializer);
             let api_text = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -1400,28 +1078,63 @@ fn wire__crate__api__sftp__SftpHandle_write_text_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::sftp::SftpHandle::write_text(
-                            &*api_that_guard,
-                            api_path,
-                            api_text,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::sftp::SftpHandle::write_text(&*api_that_guard, api_path, api_text).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__sftp__SftpReader_next_chunk_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SftpReader_next_chunk",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>>::sse_decode(
+                    &mut deserializer,
+                );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::error::TxError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::sftp::SftpReader::next_chunk(&*api_that_guard).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1444,40 +1157,29 @@ fn wire__crate__api__sftp__SftpWriter_finish_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpWriter::finish(&*api_that_guard).await?;
+                        let output_ok = crate::api::sftp::SftpWriter::finish(&*api_that_guard).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1500,41 +1202,30 @@ fn wire__crate__api__sftp__SftpWriter_write_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_data = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::sftp::SftpWriter::write(&*api_that_guard, api_data).await?;
+                        let output_ok = crate::api::sftp::SftpWriter::write(&*api_that_guard, api_data).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1556,26 +1247,19 @@ fn wire__crate__api__ssh__ShellHandle_close_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -1604,26 +1288,19 @@ fn wire__crate__api__ssh__ShellHandle_exit_status_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -1631,8 +1308,7 @@ fn wire__crate__api__ssh__ShellHandle_exit_status_impl(
                     }
                 }
                 let api_that_guard = api_that_guard.unwrap();
-                let output_ok =
-                    Ok::<_, ()>(crate::api::ssh::ShellHandle::exit_status(&*api_that_guard))?;
+                let output_ok = Ok::<_, ()>(crate::api::ssh::ShellHandle::exit_status(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1652,38 +1328,26 @@ fn wire__crate__api__ssh__ShellHandle_output_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_sink =
-                <StreamSink<Vec<u8>, flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
                     &mut deserializer,
                 );
+            let api_sink =
+                <StreamSink<Vec<u8>, flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -1712,28 +1376,21 @@ fn wire__crate__api__ssh__ShellHandle_resize_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_cols = <u32>::sse_decode(&mut deserializer);
             let api_rows = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -1762,27 +1419,20 @@ fn wire__crate__api__ssh__ShellHandle_write_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_data = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -1812,34 +1462,24 @@ fn wire__crate__api__ssh__SshSession_close_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -1869,40 +1509,29 @@ fn wire__crate__api__ssh__SshSession_detect_os_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok =
-                            crate::api::ssh::SshSession::detect_os(&*api_that_guard).await?;
+                        let output_ok = crate::api::ssh::SshSession::detect_os(&*api_that_guard).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1925,17 +1554,13 @@ fn wire__crate__api__ssh__SshSession_exec_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_command = <String>::sse_decode(&mut deserializer);
             let api_stdin = <Option<Vec<u8>>>::sse_decode(&mut deserializer);
             let api_timeout_secs = <u32>::sse_decode(&mut deserializer);
@@ -1944,18 +1569,12 @@ fn wire__crate__api__ssh__SshSession_exec_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -1989,17 +1608,13 @@ fn wire__crate__api__ssh__SshSession_forward_dynamic_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_bind_host = <String>::sse_decode(&mut deserializer);
             let api_bind_port = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2007,18 +1622,12 @@ fn wire__crate__api__ssh__SshSession_forward_dynamic_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2051,17 +1660,13 @@ fn wire__crate__api__ssh__SshSession_forward_local_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_bind_host = <String>::sse_decode(&mut deserializer);
             let api_bind_port = <u32>::sse_decode(&mut deserializer);
             let api_dest_host = <String>::sse_decode(&mut deserializer);
@@ -2071,18 +1676,12 @@ fn wire__crate__api__ssh__SshSession_forward_local_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2117,17 +1716,13 @@ fn wire__crate__api__ssh__SshSession_forward_remote_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_remote_bind = <String>::sse_decode(&mut deserializer);
             let api_remote_port = <u32>::sse_decode(&mut deserializer);
             let api_local_host = <String>::sse_decode(&mut deserializer);
@@ -2137,18 +1732,12 @@ fn wire__crate__api__ssh__SshSession_forward_remote_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2182,26 +1771,19 @@ fn wire__crate__api__ssh__SshSession_host_key_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -2209,8 +1791,7 @@ fn wire__crate__api__ssh__SshSession_host_key_impl(
                     }
                 }
                 let api_that_guard = api_that_guard.unwrap();
-                let output_ok =
-                    Ok::<_, ()>(crate::api::ssh::SshSession::host_key(&*api_that_guard))?;
+                let output_ok = Ok::<_, ()>(crate::api::ssh::SshSession::host_key(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -2229,26 +1810,19 @@ fn wire__crate__api__ssh__SshSession_is_closed_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                ]);
                 for i in decode_indices_ {
                     match i {
                         0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
@@ -2256,8 +1830,7 @@ fn wire__crate__api__ssh__SshSession_is_closed_impl(
                     }
                 }
                 let api_that_guard = api_that_guard.unwrap();
-                let output_ok =
-                    Ok::<_, ()>(crate::api::ssh::SshSession::is_closed(&*api_that_guard))?;
+                let output_ok = Ok::<_, ()>(crate::api::ssh::SshSession::is_closed(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -2277,17 +1850,13 @@ fn wire__crate__api__ssh__SshSession_open_shell_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_cols = <u32>::sse_decode(&mut deserializer);
             let api_rows = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2295,28 +1864,18 @@ fn wire__crate__api__ssh__SshSession_open_shell_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::ssh::SshSession::open_shell(
-                            &*api_that_guard,
-                            api_cols,
-                            api_rows,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::ssh::SshSession::open_shell(&*api_that_guard, api_cols, api_rows).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2339,34 +1898,24 @@ fn wire__crate__api__ssh__SshSession_wait_closed_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
                         let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
+                                0 => api_that_guard = Some(api_that.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2395,14 +1944,9 @@ fn wire__crate__api__ssh__evaluate_known_host_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_known_fingerprint = <Option<String>>::sse_decode(&mut deserializer);
             let api_presented_fingerprint = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2430,14 +1974,9 @@ fn wire__crate__api__keys__fingerprint_of_public_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_public_openssh = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -2463,14 +2002,9 @@ fn wire__crate__api__keys__generate_key_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_kind = <crate::api::keys::KeyKind>::sse_decode(&mut deserializer);
             let api_comment = <String>::sse_decode(&mut deserializer);
             let api_passphrase = <Option<String>>::sse_decode(&mut deserializer);
@@ -2478,9 +2012,7 @@ fn wire__crate__api__keys__generate_key_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::keys::generate_key(api_kind, api_comment, api_passphrase)
-                                .await?;
+                        let output_ok = crate::api::keys::generate_key(api_kind, api_comment, api_passphrase).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2503,14 +2035,9 @@ fn wire__crate__api__keys__import_key_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_data = <String>::sse_decode(&mut deserializer);
             let api_passphrase = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2537,14 +2064,9 @@ fn wire__crate__api__common__init_app_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
@@ -2571,20 +2093,14 @@ fn wire__crate__api__os_detect__parse_os_probe_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_output = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
-                    let output_ok =
-                        Ok::<_, ()>(crate::api::os_detect::parse_os_probe(&api_output))?;
+                    let output_ok = Ok::<_, ()>(crate::api::os_detect::parse_os_probe(&api_output))?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2605,21 +2121,15 @@ fn wire__crate__api__keys__public_key_of_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_private_key = <String>::sse_decode(&mut deserializer);
             let api_passphrase = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::error::TxError>((move || {
-                    let output_ok =
-                        crate::api::keys::public_key_of(api_private_key, api_passphrase)?;
+                    let output_ok = crate::api::keys::public_key_of(api_private_key, api_passphrase)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2640,14 +2150,9 @@ fn wire__crate__api__vault__random_bytes_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_len = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -2673,36 +2178,24 @@ fn wire__crate__api__sftp__sftp_open_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_session = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_session_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_session,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_session, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_session_guard =
-                                        Some(api_session.lockable_decode_async_ref().await)
-                                }
+                                0 => api_session_guard = Some(api_session.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2722,18 +2215,46 @@ fn wire__crate__api__ssh__ssh_connect_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "ssh_connect", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
-            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ssh_connect",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_endpoint = <crate::api::ssh::SshEndpoint>::sse_decode(&mut deserializer);
-let api_auth = <crate::api::ssh::SshAuth>::sse_decode(&mut deserializer);
-let api_jumps = <Vec<crate::api::ssh::SshHop>>::sse_decode(&mut deserializer);
-let api_verify_host_key = decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_keyboard_interactive = decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
-                    transform_result_sse::<_, crate::api::error::TxError>((move || async move {
-                         let output_ok = crate::api::ssh::ssh_connect(api_endpoint, api_auth, api_jumps, api_verify_host_key, api_keyboard_interactive).await?;   std::result::Result::Ok(output_ok)
-                    })().await)
-                } })
+            let api_auth = <crate::api::ssh::SshAuth>::sse_decode(&mut deserializer);
+            let api_jumps = <Vec<crate::api::ssh::SshHop>>::sse_decode(&mut deserializer);
+            let api_verify_host_key = decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_keyboard_interactive =
+                decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::error::TxError>(
+                    (move || async move {
+                        let output_ok = crate::api::ssh::ssh_connect(
+                            api_endpoint,
+                            api_auth,
+                            api_jumps,
+                            api_verify_host_key,
+                            api_keyboard_interactive,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
 }
 fn wire__crate__api__transfer__transfer_cancel_detached_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -2749,17 +2270,13 @@ fn wire__crate__api__transfer__transfer_cancel_detached_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_tmp = <String>::sse_decode(&mut deserializer);
             let api_pid = <i64>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2767,30 +2284,19 @@ fn wire__crate__api__transfer__transfer_cancel_detached_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_source_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_source,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_source, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_source_guard =
-                                        Some(api_source.lockable_decode_async_ref().await)
-                                }
+                                0 => api_source_guard = Some(api_source.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_source_guard = api_source_guard.unwrap();
-                        let output_ok = crate::api::transfer::transfer_cancel_detached(
-                            &*api_source_guard,
-                            api_tmp,
-                            api_pid,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::transfer::transfer_cancel_detached(&*api_source_guard, api_tmp, api_pid)
+                                .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2813,19 +2319,14 @@ fn wire__crate__api__transfer__transfer_finalize_detached_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
-            let api_dest_session =
-                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
+            let api_dest_session = <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
             let api_tmp = <String>::sse_decode(&mut deserializer);
             let api_marker = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -2833,20 +2334,12 @@ fn wire__crate__api__transfer__transfer_finalize_detached_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_source_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_source,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_source, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_source_guard =
-                                        Some(api_source.lockable_decode_async_ref().await)
-                                }
+                                0 => api_source_guard = Some(api_source.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -2880,46 +2373,31 @@ fn wire__crate__api__transfer__transfer_poll_detached_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
             let api_tmp = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_source_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_source,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_source, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_source_guard =
-                                        Some(api_source.lockable_decode_async_ref().await)
-                                }
+                                0 => api_source_guard = Some(api_source.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
                         let api_source_guard = api_source_guard.unwrap();
-                        let output_ok = crate::api::transfer::transfer_poll_detached(
-                            &*api_source_guard,
-                            api_tmp,
-                        )
-                        .await?;
+                        let output_ok =
+                            crate::api::transfer::transfer_poll_detached(&*api_source_guard, api_tmp).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2942,21 +2420,15 @@ fn wire__crate__api__transfer__transfer_server_to_server_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
-            let api_dest_session =
-                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
-            let api_request =
-                <crate::api::transfer::TransferRequest>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
+            let api_dest_session = <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
+            let api_request = <crate::api::transfer::TransferRequest>::sse_decode(&mut deserializer);
             let api_sink = <StreamSink<
                 crate::api::transfer::TransferEvent,
                 flutter_rust_bridge::for_generated::SseCodec,
@@ -2967,20 +2439,12 @@ fn wire__crate__api__transfer__transfer_server_to_server_impl(
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_source_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_source,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_source, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_source_guard =
-                                        Some(api_source.lockable_decode_async_ref().await)
-                                }
+                                0 => api_source_guard = Some(api_source.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -3015,40 +2479,26 @@ fn wire__crate__api__transfer__transfer_start_detached_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-            >>::sse_decode(&mut deserializer);
-            let api_dest_session =
-                <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
-            let api_request =
-                <crate::api::transfer::DetachedRequest>::sse_decode(&mut deserializer);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                    &mut deserializer,
+                );
+            let api_dest_session = <Option<RustAutoOpaqueMoi<SshSession>>>::sse_decode(&mut deserializer);
+            let api_request = <crate::api::transfer::DetachedRequest>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
                         let mut api_source_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_source,
-                                    0,
-                                    false,
-                                )],
-                            );
+                        let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_source, 0, false),
+                        ]);
                         for i in decode_indices_ {
                             match i {
-                                0 => {
-                                    api_source_guard =
-                                        Some(api_source.lockable_decode_async_ref().await)
-                                }
+                                0 => api_source_guard = Some(api_source.lockable_decode_async_ref().await),
                                 _ => unreachable!(),
                             }
                         }
@@ -3080,20 +2530,14 @@ fn wire__crate__api__vault__vault_aad_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_record_id = <String>::sse_decode(&mut deserializer);
             let api_record_type = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
-                let output_ok =
-                    Ok::<_, ()>(crate::api::vault::vault_aad(api_record_id, api_record_type))?;
+                let output_ok = Ok::<_, ()>(crate::api::vault::vault_aad(api_record_id, api_record_type))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -3113,22 +2557,16 @@ fn wire__crate__api__vault__vault_create_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_passphrase = <String>::sse_decode(&mut deserializer);
             let api_params = <Option<crate::api::vault::KdfParams>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::vault::vault_create(api_passphrase, api_params).await?;
+                        let output_ok = crate::api::vault::vault_create(api_passphrase, api_params).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -3150,14 +2588,9 @@ fn wire__crate__api__vault__vault_default_params_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::vault::vault_default_params())?;
@@ -3180,22 +2613,16 @@ fn wire__crate__api__vault__vault_derive_key_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_passphrase = <String>::sse_decode(&mut deserializer);
             let api_params = <crate::api::vault::KdfParams>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::vault::vault_derive_key(api_passphrase, api_params).await?;
+                        let output_ok = crate::api::vault::vault_derive_key(api_passphrase, api_params).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -3217,14 +2644,9 @@ fn wire__crate__api__vault__vault_is_v2_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_sealed = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
@@ -3247,14 +2669,9 @@ fn wire__crate__api__vault__vault_make_key_check_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, crate::api::error::TxError>((move || {
@@ -3278,14 +2695,9 @@ fn wire__crate__api__vault__vault_open_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_sealed = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
@@ -3313,14 +2725,9 @@ fn wire__crate__api__vault__vault_seal_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_plain = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
@@ -3348,23 +2755,16 @@ fn wire__crate__api__vault__vault_unlock_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_passphrase = <String>::sse_decode(&mut deserializer);
             let api_header_json = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::error::TxError>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::vault::vault_unlock(api_passphrase, api_header_json)
-                                .await?;
+                        let output_ok = crate::api::vault::vault_unlock(api_passphrase, api_header_json).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -3386,20 +2786,14 @@ fn wire__crate__api__vault__vault_verify_key_impl(
         },
         move || {
             let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
             };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_check = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
-                let output_ok =
-                    Ok::<_, ()>(crate::api::vault::vault_verify_key(api_key, api_check))?;
+                let output_ok = Ok::<_, ()>(crate::api::vault::vault_verify_key(api_key, api_check))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -3410,11 +2804,8 @@ fn wire__crate__api__vault__vault_verify_key_impl(
 
 fn decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
-) -> impl Fn(
-    String,
-    String,
-    Vec<crate::api::ssh::KbdPrompt>,
-) -> flutter_rust_bridge::DartFnFuture<Option<Vec<String>>> {
+) -> impl Fn(String, String, Vec<crate::api::ssh::KbdPrompt>) -> flutter_rust_bridge::DartFnFuture<Option<Vec<String>>>
+{
     use flutter_rust_bridge::IntoDart;
 
     async fn body(
@@ -3428,17 +2819,15 @@ fn decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_Any
             arg1.into_into_dart().into_dart(),
             arg2.into_into_dart().into_dart(),
         ];
-        let message = FLUTTER_RUST_BRIDGE_HANDLER
-            .dart_fn_invoke(dart_opaque, args)
-            .await;
+        let message = FLUTTER_RUST_BRIDGE_HANDLER.dart_fn_invoke(dart_opaque, args).await;
 
         let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
             0 => std::result::Result::Ok(<Option<Vec<String>>>::sse_decode(&mut deserializer)),
-            1 => std::result::Result::Err(
-                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
-            ),
+            1 => std::result::Result::Err(<flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(
+                &mut deserializer,
+            )),
             _ => unreachable!(),
         };
         deserializer.end();
@@ -3447,12 +2836,7 @@ fn decode_DartFn_Inputs_String_String_list_kbd_prompt_Output_opt_list_String_Any
     }
 
     move |arg0: String, arg1: String, arg2: Vec<crate::api::ssh::KbdPrompt>| {
-        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
-            dart_opaque.clone(),
-            arg0,
-            arg1,
-            arg2,
-        ))
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone(), arg0, arg1, arg2))
     }
 }
 fn decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
@@ -3460,22 +2844,17 @@ fn decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
 ) -> impl Fn(crate::api::ssh::HostKeyInfo) -> flutter_rust_bridge::DartFnFuture<bool> {
     use flutter_rust_bridge::IntoDart;
 
-    async fn body(
-        dart_opaque: flutter_rust_bridge::DartOpaque,
-        arg0: crate::api::ssh::HostKeyInfo,
-    ) -> bool {
+    async fn body(dart_opaque: flutter_rust_bridge::DartOpaque, arg0: crate::api::ssh::HostKeyInfo) -> bool {
         let args = vec![arg0.into_into_dart().into_dart()];
-        let message = FLUTTER_RUST_BRIDGE_HANDLER
-            .dart_fn_invoke(dart_opaque, args)
-            .await;
+        let message = FLUTTER_RUST_BRIDGE_HANDLER.dart_fn_invoke(dart_opaque, args).await;
 
         let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
             0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
-            1 => std::result::Result::Err(
-                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
-            ),
+            1 => std::result::Result::Err(<flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(
+                &mut deserializer,
+            )),
             _ => unreachable!(),
         };
         deserializer.end();
@@ -3484,10 +2863,7 @@ fn decode_DartFn_Inputs_host_key_info_Output_bool_AnyhowException(
     }
 
     move |arg0: crate::api::ssh::HostKeyInfo| {
-        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
-            dart_opaque.clone(),
-            arg0,
-        ))
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone(), arg0))
     }
 }
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
@@ -3498,6 +2874,9 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>
@@ -3522,9 +2901,10 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
 impl SseDecode for RustAutoOpaqueMoi<SshSession> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_decode(inner);
     }
 }
@@ -3532,9 +2912,10 @@ impl SseDecode for RustAutoOpaqueMoi<SshSession> {
 impl SseDecode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3542,9 +2923,10 @@ impl SseDecode for CancelToken {
 impl SseDecode for ForwardHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3552,9 +2934,21 @@ impl SseDecode for ForwardHandle {
 impl SseDecode for SftpHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_decode(
+                deserializer,
+            );
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for SftpReader {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3562,9 +2956,10 @@ impl SseDecode for SftpHandle {
 impl SseDecode for SftpWriter {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3572,9 +2967,10 @@ impl SseDecode for SftpWriter {
 impl SseDecode for ShellHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3582,9 +2978,10 @@ impl SseDecode for ShellHandle {
 impl SseDecode for SshSession {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
-            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>,
-        >>::sse_decode(deserializer);
+        let mut inner =
+            <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_decode(
+                deserializer,
+            );
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
@@ -3597,9 +2994,7 @@ impl SseDecode for flutter_rust_bridge::DartOpaque {
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3607,9 +3002,7 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3617,9 +3010,7 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3627,9 +3018,7 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3637,9 +3026,7 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3647,9 +3034,15 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>
-{
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
@@ -3665,12 +3058,7 @@ impl SseDecode for StreamSink<Vec<u8>, flutter_rust_bridge::for_generated::SseCo
     }
 }
 
-impl SseDecode
-    for StreamSink<
-        crate::api::transfer::TransferEvent,
-        flutter_rust_bridge::for_generated::SseCodec,
-    >
-{
+impl SseDecode for StreamSink<crate::api::transfer::TransferEvent, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <String>::sse_decode(deserializer);
@@ -3678,9 +3066,7 @@ impl SseDecode
     }
 }
 
-impl SseDecode
-    for StreamSink<crate::api::sftp::TransferProgress, flutter_rust_bridge::for_generated::SseCodec>
-{
+impl SseDecode for StreamSink<crate::api::sftp::TransferProgress, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <String>::sse_decode(deserializer);
@@ -3816,10 +3202,12 @@ impl SseDecode for crate::api::ssh::ExecResult {
         let mut var_stdout = <Vec<u8>>::sse_decode(deserializer);
         let mut var_stderr = <Vec<u8>>::sse_decode(deserializer);
         let mut var_exitCode = <Option<u32>>::sse_decode(deserializer);
+        let mut var_truncated = <bool>::sse_decode(deserializer);
         return crate::api::ssh::ExecResult {
             stdout: var_stdout,
             stderr: var_stderr,
             exit_code: var_exitCode,
+            truncated: var_truncated,
         };
     }
 }
@@ -3881,10 +3269,7 @@ impl SseDecode for crate::api::ssh::KbdPrompt {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_text = <String>::sse_decode(deserializer);
         let mut var_echo = <bool>::sse_decode(deserializer);
-        return crate::api::ssh::KbdPrompt {
-            text: var_text,
-            echo: var_echo,
-        };
+        return crate::api::ssh::KbdPrompt { text: var_text, echo: var_echo };
     }
 }
 
@@ -3895,12 +3280,7 @@ impl SseDecode for crate::api::vault::KdfParams {
         let mut var_t = <u32>::sse_decode(deserializer);
         let mut var_p = <u32>::sse_decode(deserializer);
         let mut var_salt = <Vec<u8>>::sse_decode(deserializer);
-        return crate::api::vault::KdfParams {
-            m_kib: var_mKib,
-            t: var_t,
-            p: var_p,
-            salt: var_salt,
-        };
+        return crate::api::vault::KdfParams { m_kib: var_mKib, t: var_t, p: var_p, salt: var_salt };
     }
 }
 
@@ -4090,11 +3470,7 @@ impl SseDecode for crate::api::os_detect::OsInfo {
         let mut var_osId = <String>::sse_decode(deserializer);
         let mut var_prettyName = <String>::sse_decode(deserializer);
         let mut var_arch = <String>::sse_decode(deserializer);
-        return crate::api::os_detect::OsInfo {
-            os_id: var_osId,
-            pretty_name: var_prettyName,
-            arch: var_arch,
-        };
+        return crate::api::os_detect::OsInfo { os_id: var_osId, pretty_name: var_prettyName, arch: var_arch };
     }
 }
 
@@ -4161,10 +3537,7 @@ impl SseDecode for crate::api::ssh::SshHop {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_endpoint = <crate::api::ssh::SshEndpoint>::sse_decode(deserializer);
         let mut var_auth = <crate::api::ssh::SshAuth>::sse_decode(deserializer);
-        return crate::api::ssh::SshHop {
-            endpoint: var_endpoint,
-            auth: var_auth,
-        };
+        return crate::api::ssh::SshHop { endpoint: var_endpoint, auth: var_auth };
     }
 }
 
@@ -4214,11 +3587,7 @@ impl SseDecode for crate::api::sftp::TransferProgress {
         let mut var_transferred = <u64>::sse_decode(deserializer);
         let mut var_total = <u64>::sse_decode(deserializer);
         let mut var_done = <bool>::sse_decode(deserializer);
-        return crate::api::sftp::TransferProgress {
-            transferred: var_transferred,
-            total: var_total,
-            done: var_done,
-        };
+        return crate::api::sftp::TransferProgress { transferred: var_transferred, total: var_total, done: var_done };
     }
 }
 
@@ -4308,10 +3677,7 @@ impl SseDecode for crate::api::error::TxError {
             11 => {
                 let mut var_host = <String>::sse_decode(deserializer);
                 let mut var_port = <u16>::sse_decode(deserializer);
-                return crate::api::error::TxError::DestUnreachable {
-                    host: var_host,
-                    port: var_port,
-                };
+                return crate::api::error::TxError::DestUnreachable { host: var_host, port: var_port };
             }
             12 => {
                 let mut var_field0 = <String>::sse_decode(deserializer);
@@ -4373,10 +3739,7 @@ impl SseDecode for crate::api::vault::VaultCreated {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_headerJson = <String>::sse_decode(deserializer);
         let mut var_key = <Vec<u8>>::sse_decode(deserializer);
-        return crate::api::vault::VaultCreated {
-            header_json: var_headerJson,
-            key: var_key,
-        };
+        return crate::api::vault::VaultCreated { header_json: var_headerJson, key: var_key };
     }
 }
 
@@ -4390,102 +3753,56 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         5 => wire__crate__api__ssh__ForwardHandle_stop_impl(port, ptr, rust_vec_len, data_len),
-        6 => {
-            wire__crate__api__sftp__SftpHandle_canonicalize_impl(port, ptr, rust_vec_len, data_len)
-        }
+        6 => wire__crate__api__sftp__SftpHandle_canonicalize_impl(port, ptr, rust_vec_len, data_len),
         7 => wire__crate__api__sftp__SftpHandle_chmod_impl(port, ptr, rust_vec_len, data_len),
         8 => wire__crate__api__sftp__SftpHandle_close_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__sftp__SftpHandle_delete_recursive_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
+        9 => wire__crate__api__sftp__SftpHandle_delete_recursive_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__sftp__SftpHandle_download_impl(port, ptr, rust_vec_len, data_len),
         11 => wire__crate__api__sftp__SftpHandle_exists_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__sftp__SftpHandle_list_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__sftp__SftpHandle_mkdir_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
-            wire__crate__api__sftp__SftpHandle_open_writer_impl(port, ptr, rust_vec_len, data_len)
-        }
-        15 => wire__crate__api__sftp__SftpHandle_read_link_impl(port, ptr, rust_vec_len, data_len),
-        16 => {
-            wire__crate__api__sftp__SftpHandle_read_stream_impl(port, ptr, rust_vec_len, data_len)
-        }
+        14 => wire__crate__api__sftp__SftpHandle_open_reader_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__sftp__SftpHandle_open_writer_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__sftp__SftpHandle_read_link_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__sftp__SftpHandle_read_text_impl(port, ptr, rust_vec_len, data_len),
         18 => wire__crate__api__sftp__SftpHandle_remove_dir_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
-            wire__crate__api__sftp__SftpHandle_remove_file_impl(port, ptr, rust_vec_len, data_len)
-        }
+        19 => wire__crate__api__sftp__SftpHandle_remove_file_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__sftp__SftpHandle_rename_impl(port, ptr, rust_vec_len, data_len),
         21 => wire__crate__api__sftp__SftpHandle_stat_impl(port, ptr, rust_vec_len, data_len),
         22 => wire__crate__api__sftp__SftpHandle_symlink_impl(port, ptr, rust_vec_len, data_len),
         23 => wire__crate__api__sftp__SftpHandle_upload_impl(port, ptr, rust_vec_len, data_len),
         24 => wire__crate__api__sftp__SftpHandle_write_text_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__sftp__SftpWriter_finish_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__sftp__SftpWriter_write_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__ssh__ShellHandle_output_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__ssh__SshSession_close_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__ssh__SshSession_detect_os_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__ssh__SshSession_exec_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__ssh__SshSession_forward_dynamic_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        36 => {
-            wire__crate__api__ssh__SshSession_forward_local_impl(port, ptr, rust_vec_len, data_len)
-        }
-        37 => {
-            wire__crate__api__ssh__SshSession_forward_remote_impl(port, ptr, rust_vec_len, data_len)
-        }
-        40 => wire__crate__api__ssh__SshSession_open_shell_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__ssh__SshSession_wait_closed_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__keys__fingerprint_of_public_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__keys__generate_key_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__keys__import_key_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__common__init_app_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__os_detect__parse_os_probe_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__keys__public_key_of_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__vault__random_bytes_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__transfer__transfer_cancel_detached_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        53 => wire__crate__api__transfer__transfer_finalize_detached_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        54 => wire__crate__api__transfer__transfer_poll_detached_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        55 => wire__crate__api__transfer__transfer_server_to_server_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        56 => wire__crate__api__transfer__transfer_start_detached_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        58 => wire__crate__api__vault__vault_create_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__vault__vault_derive_key_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__vault__vault_open_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__vault__vault_seal_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__vault__vault_unlock_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__sftp__SftpReader_next_chunk_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__sftp__SftpWriter_finish_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sftp__SftpWriter_write_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__ssh__ShellHandle_output_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__ssh__SshSession_close_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__ssh__SshSession_detect_os_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__ssh__SshSession_exec_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__ssh__SshSession_forward_dynamic_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__ssh__SshSession_forward_local_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__ssh__SshSession_forward_remote_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__ssh__SshSession_open_shell_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__ssh__SshSession_wait_closed_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__keys__fingerprint_of_public_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__keys__generate_key_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__keys__import_key_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__common__init_app_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__os_detect__parse_os_probe_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__keys__public_key_of_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__vault__random_bytes_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__transfer__transfer_cancel_detached_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__transfer__transfer_finalize_detached_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__transfer__transfer_poll_detached_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__transfer__transfer_server_to_server_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__transfer__transfer_start_detached_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__vault__vault_create_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__vault__vault_derive_key_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__vault__vault_open_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__vault__vault_seal_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__vault__vault_unlock_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4502,18 +3819,18 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__common__CancelToken_is_cancelled_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__common__CancelToken_new_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__ssh__ForwardHandle_port_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__ssh__ShellHandle_close_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__ssh__ShellHandle_exit_status_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__ssh__ShellHandle_resize_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__ssh__ShellHandle_write_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__ssh__SshSession_host_key_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__ssh__SshSession_is_closed_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__ssh__evaluate_known_host_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__vault__vault_aad_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__vault__vault_default_params_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__vault__vault_is_v2_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__vault__vault_make_key_check_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__vault__vault_verify_key_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__ssh__ShellHandle_close_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__ssh__ShellHandle_exit_status_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__ssh__ShellHandle_resize_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ssh__ShellHandle_write_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__ssh__SshSession_host_key_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__ssh__SshSession_is_closed_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__ssh__evaluate_known_host_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__vault__vault_aad_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__vault__vault_default_params_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__vault__vault_is_v2_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__vault__vault_make_key_check_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__vault__vault_verify_key_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4523,8 +3840,7 @@ fn pde_ffi_dispatcher_sync_impl(
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<CancelToken> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<CancelToken> {}
@@ -4538,8 +3854,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<CancelToken>> for CancelToken 
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<ForwardHandle> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<ForwardHandle> {}
@@ -4553,8 +3868,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ForwardHandle>> for ForwardHan
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<SftpHandle> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<SftpHandle> {}
@@ -4566,10 +3880,23 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<SftpHandle>> for SftpHandle {
 }
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<SftpReader> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<SftpReader> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<SftpReader>> for SftpReader {
+    fn into_into_dart(self) -> FrbWrapper<SftpReader> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<SftpWriter> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<SftpWriter> {}
@@ -4583,8 +3910,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<SftpWriter>> for SftpWriter {
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<ShellHandle> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<ShellHandle> {}
@@ -4598,8 +3924,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ShellHandle>> for ShellHandle 
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<SshSession> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
-            .into_dart()
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0).into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<SshSession> {}
@@ -4624,13 +3949,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DestAuth {
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DestAuth
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DestAuth>
-    for crate::api::transfer::DestAuth
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DestAuth {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DestAuth> for crate::api::transfer::DestAuth {
     fn into_into_dart(self) -> crate::api::transfer::DestAuth {
         self
     }
@@ -4648,13 +3968,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DestSpec {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DestSpec
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DestSpec>
-    for crate::api::transfer::DestSpec
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DestSpec {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DestSpec> for crate::api::transfer::DestSpec {
     fn into_into_dart(self) -> crate::api::transfer::DestSpec {
         self
     }
@@ -4675,13 +3990,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DetachedPoll {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DetachedPoll
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedPoll>
-    for crate::api::transfer::DetachedPoll
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DetachedPoll {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedPoll> for crate::api::transfer::DetachedPoll {
     fn into_into_dart(self) -> crate::api::transfer::DetachedPoll {
         self
     }
@@ -4698,10 +4008,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DetachedRequest {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DetachedRequest
-{
-}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DetachedRequest {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedRequest>
     for crate::api::transfer::DetachedRequest
 {
@@ -4721,13 +4028,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DetachedState {
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DetachedState
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedState>
-    for crate::api::transfer::DetachedState
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DetachedState {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedState> for crate::api::transfer::DetachedState {
     fn into_into_dart(self) -> crate::api::transfer::DetachedState {
         self
     }
@@ -4744,10 +4046,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::DetachedTransfer {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::DetachedTransfer
-{
-}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::DetachedTransfer {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::DetachedTransfer>
     for crate::api::transfer::DetachedTransfer
 {
@@ -4762,14 +4061,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::ssh::ExecResult {
             self.stdout.into_into_dart().into_dart(),
             self.stderr.into_into_dart().into_dart(),
             self.exit_code.into_into_dart().into_dart(),
+            self.truncated.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ssh::ExecResult {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::ExecResult>
-    for crate::api::ssh::ExecResult
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::ExecResult> for crate::api::ssh::ExecResult {
     fn into_into_dart(self) -> crate::api::ssh::ExecResult {
         self
     }
@@ -4788,9 +4086,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ssh::HostKeyInfo {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ssh::HostKeyInfo {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::HostKeyInfo>
-    for crate::api::ssh::HostKeyInfo
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::HostKeyInfo> for crate::api::ssh::HostKeyInfo {
     fn into_into_dart(self) -> crate::api::ssh::HostKeyInfo {
         self
     }
@@ -4815,11 +4111,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::HostTrust> for crate::ap
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ssh::KbdPrompt {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.text.into_into_dart().into_dart(),
-            self.echo.into_into_dart().into_dart(),
-        ]
-        .into_dart()
+        [self.text.into_into_dart().into_dart(), self.echo.into_into_dart().into_dart()].into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ssh::KbdPrompt {}
@@ -4841,9 +4133,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::KdfParams {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::vault::KdfParams {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::KdfParams>
-    for crate::api::vault::KdfParams
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::KdfParams> for crate::api::vault::KdfParams {
     fn into_into_dart(self) -> crate::api::vault::KdfParams {
         self
     }
@@ -4879,9 +4169,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::keys::KeyPairInfo {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::keys::KeyPairInfo {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::keys::KeyPairInfo>
-    for crate::api::keys::KeyPairInfo
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::keys::KeyPairInfo> for crate::api::keys::KeyPairInfo {
     fn into_into_dart(self) -> crate::api::keys::KeyPairInfo {
         self
     }
@@ -4898,9 +4186,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::os_detect::OsInfo {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::os_detect::OsInfo {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::os_detect::OsInfo>
-    for crate::api::os_detect::OsInfo
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::os_detect::OsInfo> for crate::api::os_detect::OsInfo {
     fn into_into_dart(self) -> crate::api::os_detect::OsInfo {
         self
     }
@@ -4922,13 +4208,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::sftp::SftpEntryInfo {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sftp::SftpEntryInfo
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sftp::SftpEntryInfo>
-    for crate::api::sftp::SftpEntryInfo
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sftp::SftpEntryInfo {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sftp::SftpEntryInfo> for crate::api::sftp::SftpEntryInfo {
     fn into_into_dart(self) -> crate::api::sftp::SftpEntryInfo {
         self
     }
@@ -4964,9 +4245,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ssh::SshEndpoint {
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ssh::SshEndpoint {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::SshEndpoint>
-    for crate::api::ssh::SshEndpoint
-{
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::SshEndpoint> for crate::api::ssh::SshEndpoint {
     fn into_into_dart(self) -> crate::api::ssh::SshEndpoint {
         self
     }
@@ -4974,11 +4253,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ssh::SshEndpoint>
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ssh::SshHop {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.endpoint.into_into_dart().into_dart(),
-            self.auth.into_into_dart().into_dart(),
-        ]
-        .into_dart()
+        [self.endpoint.into_into_dart().into_dart(), self.auth.into_into_dart().into_dart()].into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ssh::SshHop {}
@@ -4994,12 +4269,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::TransferEvent {
             crate::api::transfer::TransferEvent::Started { tool } => {
                 [0.into_dart(), tool.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::transfer::TransferEvent::Progress {
-                bytes,
-                percent,
-                rate,
-                eta,
-            } => [
+            crate::api::transfer::TransferEvent::Progress { bytes, percent, rate, eta } => [
                 1.into_dart(),
                 bytes.into_into_dart().into_dart(),
                 percent.into_into_dart().into_dart(),
@@ -5010,28 +4280,18 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::TransferEvent {
             crate::api::transfer::TransferEvent::Log { line } => {
                 [2.into_dart(), line.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::transfer::TransferEvent::Finished {
-                exit_code,
-                cleanup_ok,
-            } => [
-                3.into_dart(),
-                exit_code.into_into_dart().into_dart(),
-                cleanup_ok.into_into_dart().into_dart(),
-            ]
-            .into_dart(),
+            crate::api::transfer::TransferEvent::Finished { exit_code, cleanup_ok } => {
+                [3.into_dart(), exit_code.into_into_dart().into_dart(), cleanup_ok.into_into_dart().into_dart()]
+                    .into_dart()
+            }
             _ => {
                 unimplemented!("");
             }
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::TransferEvent
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::TransferEvent>
-    for crate::api::transfer::TransferEvent
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::TransferEvent {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::TransferEvent> for crate::api::transfer::TransferEvent {
     fn into_into_dart(self) -> crate::api::transfer::TransferEvent {
         self
     }
@@ -5047,13 +4307,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::sftp::TransferProgress {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::sftp::TransferProgress
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::sftp::TransferProgress>
-    for crate::api::sftp::TransferProgress
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::sftp::TransferProgress {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sftp::TransferProgress> for crate::api::sftp::TransferProgress {
     fn into_into_dart(self) -> crate::api::sftp::TransferProgress {
         self
     }
@@ -5070,10 +4325,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::TransferRequest {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::TransferRequest
-{
-}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::TransferRequest {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::TransferRequest>
     for crate::api::transfer::TransferRequest
 {
@@ -5092,10 +4344,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::transfer::TransferSummary {
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::transfer::TransferSummary
-{
-}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::transfer::TransferSummary {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::transfer::TransferSummary>
     for crate::api::transfer::TransferSummary
 {
@@ -5108,12 +4357,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::error::TxError {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             crate::api::error::TxError::AuthFailed => [0.into_dart()].into_dart(),
-            crate::api::error::TxError::HostKeyRejected {
-                host,
-                port,
-                key_type,
-                fingerprint,
-            } => [
+            crate::api::error::TxError::HostKeyRejected { host, port, key_type, fingerprint } => [
                 1.into_dart(),
                 host.into_into_dart().into_dart(),
                 port.into_into_dart().into_dart(),
@@ -5124,30 +4368,21 @@ impl flutter_rust_bridge::IntoDart for crate::api::error::TxError {
             crate::api::error::TxError::Connect(field0) => {
                 [2.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::error::TxError::Ssh(field0) => {
-                [3.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
+            crate::api::error::TxError::Ssh(field0) => [3.into_dart(), field0.into_into_dart().into_dart()].into_dart(),
             crate::api::error::TxError::Sftp(field0) => {
                 [4.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::error::TxError::Io(field0) => {
-                [5.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::error::TxError::Key(field0) => {
-                [6.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
+            crate::api::error::TxError::Io(field0) => [5.into_dart(), field0.into_into_dart().into_dart()].into_dart(),
+            crate::api::error::TxError::Key(field0) => [6.into_dart(), field0.into_into_dart().into_dart()].into_dart(),
             crate::api::error::TxError::PassphraseRequired => [7.into_dart()].into_dart(),
             crate::api::error::TxError::WrongPassphrase => [8.into_dart()].into_dart(),
             crate::api::error::TxError::Vault(field0) => {
                 [9.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::error::TxError::Cancelled => [10.into_dart()].into_dart(),
-            crate::api::error::TxError::DestUnreachable { host, port } => [
-                11.into_dart(),
-                host.into_into_dart().into_dart(),
-                port.into_into_dart().into_dart(),
-            ]
-            .into_dart(),
+            crate::api::error::TxError::DestUnreachable { host, port } => {
+                [11.into_dart(), host.into_into_dart().into_dart(), port.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::error::TxError::MissingTool(field0) => {
                 [12.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
@@ -5169,20 +4404,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::error::TxError> for crate::ap
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::vault::VaultCreated {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.header_json.into_into_dart().into_dart(),
-            self.key.into_into_dart().into_dart(),
-        ]
-        .into_dart()
+        [self.header_json.into_into_dart().into_dart(), self.key.into_into_dart().into_dart()].into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::vault::VaultCreated
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::VaultCreated>
-    for crate::api::vault::VaultCreated
-{
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::vault::VaultCreated {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::VaultCreated> for crate::api::vault::VaultCreated {
     fn into_into_dart(self) -> crate::api::vault::VaultCreated {
         self
     }
@@ -5198,49 +4424,80 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
 impl SseEncode for RustAutoOpaqueMoi<SshSession> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_encode(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_encode(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for ForwardHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for SftpHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for SftpReader {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for SftpWriter {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for ShellHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
 impl SseEncode for SshSession {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>>::sse_encode(
+            flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self),
+            serializer,
+        );
     }
 }
 
@@ -5251,9 +4508,7 @@ impl SseEncode for flutter_rust_bridge::DartOpaque {
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5262,9 +4517,7 @@ impl SseEncode
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5273,9 +4526,7 @@ impl SseEncode
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5284,9 +4535,7 @@ impl SseEncode
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5295,9 +4544,7 @@ impl SseEncode
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5306,9 +4553,16 @@ impl SseEncode
     }
 }
 
-impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>
-{
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -5324,21 +4578,14 @@ impl SseEncode for StreamSink<Vec<u8>, flutter_rust_bridge::for_generated::SseCo
     }
 }
 
-impl SseEncode
-    for StreamSink<
-        crate::api::transfer::TransferEvent,
-        flutter_rust_bridge::for_generated::SseCodec,
-    >
-{
+impl SseEncode for StreamSink<crate::api::transfer::TransferEvent, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         unimplemented!("")
     }
 }
 
-impl SseEncode
-    for StreamSink<crate::api::sftp::TransferProgress, flutter_rust_bridge::for_generated::SseCodec>
-{
+impl SseEncode for StreamSink<crate::api::sftp::TransferProgress, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         unimplemented!("")
@@ -5446,6 +4693,7 @@ impl SseEncode for crate::api::ssh::ExecResult {
         <Vec<u8>>::sse_encode(self.stdout, serializer);
         <Vec<u8>>::sse_encode(self.stderr, serializer);
         <Option<u32>>::sse_encode(self.exit_code, serializer);
+        <bool>::sse_encode(self.truncated, serializer);
     }
 }
 
@@ -5494,10 +4742,7 @@ impl SseEncode for i64 {
 impl SseEncode for isize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer
-            .cursor
-            .write_i64::<NativeEndian>(self as _)
-            .unwrap();
+        serializer.cursor.write_i64::<NativeEndian>(self as _).unwrap();
     }
 }
 
@@ -5737,12 +4982,7 @@ impl SseEncode for crate::api::transfer::TransferEvent {
                 <i32>::sse_encode(0, serializer);
                 <String>::sse_encode(tool, serializer);
             }
-            crate::api::transfer::TransferEvent::Progress {
-                bytes,
-                percent,
-                rate,
-                eta,
-            } => {
+            crate::api::transfer::TransferEvent::Progress { bytes, percent, rate, eta } => {
                 <i32>::sse_encode(1, serializer);
                 <u64>::sse_encode(bytes, serializer);
                 <u32>::sse_encode(percent, serializer);
@@ -5753,10 +4993,7 @@ impl SseEncode for crate::api::transfer::TransferEvent {
                 <i32>::sse_encode(2, serializer);
                 <String>::sse_encode(line, serializer);
             }
-            crate::api::transfer::TransferEvent::Finished {
-                exit_code,
-                cleanup_ok,
-            } => {
+            crate::api::transfer::TransferEvent::Finished { exit_code, cleanup_ok } => {
                 <i32>::sse_encode(3, serializer);
                 <i32>::sse_encode(exit_code, serializer);
                 <bool>::sse_encode(cleanup_ok, serializer);
@@ -5803,12 +5040,7 @@ impl SseEncode for crate::api::error::TxError {
             crate::api::error::TxError::AuthFailed => {
                 <i32>::sse_encode(0, serializer);
             }
-            crate::api::error::TxError::HostKeyRejected {
-                host,
-                port,
-                key_type,
-                fingerprint,
-            } => {
+            crate::api::error::TxError::HostKeyRejected { host, port, key_type, fingerprint } => {
                 <i32>::sse_encode(1, serializer);
                 <String>::sse_encode(host, serializer);
                 <u16>::sse_encode(port, serializer);
@@ -5904,10 +5136,7 @@ impl SseEncode for () {
 impl SseEncode for usize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer
-            .cursor
-            .write_u64::<NativeEndian>(self as _)
-            .unwrap();
+        serializer.cursor.write_u64::<NativeEndian>(self as _).unwrap();
     }
 }
 
@@ -5930,9 +5159,7 @@ mod io {
     use crate::api::common::*;
     use crate::api::sftp::*;
     use crate::api::ssh::*;
-    use flutter_rust_bridge::for_generated::byteorder::{
-        NativeEndian, ReadBytesExt, WriteBytesExt,
-    };
+    use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
     use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
@@ -5944,28 +5171,36 @@ mod io {
     pub extern "C" fn frbgen_termiux_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_termiux_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_termiux_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForwardHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_termiux_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForwardHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
@@ -5980,6 +5215,20 @@ mod io {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_termiux_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSftpReader(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_termiux_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSftpReader(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>::decrement_strong_count(ptr as _);
     }
 
     #[unsafe(no_mangle)]
@@ -6000,14 +5249,18 @@ mod io {
     pub extern "C" fn frbgen_termiux_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShellHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_termiux_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShellHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[unsafe(no_mangle)]
@@ -6039,9 +5292,7 @@ mod web {
     use crate::api::common::*;
     use crate::api::sftp::*;
     use crate::api::ssh::*;
-    use flutter_rust_bridge::for_generated::byteorder::{
-        NativeEndian, ReadBytesExt, WriteBytesExt,
-    };
+    use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
     use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
@@ -6055,28 +5306,36 @@ mod web {
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForwardHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerForwardHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ForwardHandle>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]
@@ -6091,6 +5350,20 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSftpReader(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSftpReader(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]
@@ -6111,14 +5384,18 @@ mod web {
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShellHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::increment_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::increment_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShellHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::decrement_strong_count(ptr as _);
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>::decrement_strong_count(
+            ptr as _,
+        );
     }
 
     #[wasm_bindgen]

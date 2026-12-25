@@ -88,6 +88,7 @@ sealed class DestAuth with _$DestAuth {
   const factory DestAuth.password(String field0) = DestAuth_Password;
 }
 
+/// The destination host of a server-to-server transfer.
 class DestSpec {
   /// Address as the SOURCE host reaches it.
   final String host;
@@ -126,6 +127,7 @@ class DestSpec {
           hostKeyOpenssh == other.hostKeyOpenssh;
 }
 
+/// One poll of a detached transfer.
 class DetachedPoll {
   final DetachedState state;
   final int exitCode;
@@ -177,6 +179,7 @@ class DetachedPoll {
           tail == other.tail;
 }
 
+/// A transfer that keeps running on the server after the app closes.
 class DetachedRequest {
   /// Files and folders on the source host. Folders are copied whole.
   final List<String> sourcePaths;
@@ -211,6 +214,7 @@ class DetachedRequest {
           preferScp == other.preferScp;
 }
 
+/// Lifecycle of a detached transfer.
 enum DetachedState {
   running,
 
@@ -276,6 +280,7 @@ sealed class TransferEvent with _$TransferEvent {
   }) = TransferEvent_Finished;
 }
 
+/// A transfer run from the source host to a destination host.
 class TransferRequest {
   final String sourcePath;
   final DestSpec dest;
@@ -309,6 +314,7 @@ class TransferRequest {
           preferScp == other.preferScp;
 }
 
+/// Outcome of a finished transfer.
 class TransferSummary {
   final String tool;
   final int exitCode;

@@ -12,6 +12,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<OsInfo> parseOsProbe({required String output}) =>
     RustLib.instance.api.crateApiOsDetectParseOsProbe(output: output);
 
+/// Operating system of a remote host, from its probe output.
 class OsInfo {
   /// Simple Icons slug (ubuntu, debian, ..., windows, linux for generic).
   final String osId;

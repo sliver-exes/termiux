@@ -9,81 +9,117 @@ import 'error.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'ssh.dart';
 
-// These functions are ignored because they are not marked as `pub`: `entry`, `join`, `lossy`
+// These functions are ignored because they are not marked as `pub`: `commit_part`, `download_part`, `entry`, `is_dir_mode`, `is_part_name`, `join`, `lossy`, `or_cancel`, `part_path`, `private_attrs`, `reap`, `replace_with`, `sweep_dir_once`, `sweep_stale_parts`, `upload_part`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `download_cb`, `read_cb`, `upload_cb`
 
+/// Opens the SFTP subsystem on `session`.
 Future<SftpHandle> sftpOpen({required SshSession session}) =>
     RustLib.instance.api.crateApiSftpSftpOpen(session: session);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpHandle>>
 abstract class SftpHandle implements RustOpaqueInterface {
+  /// Resolves `path` to an absolute path on the server.
   Future<String> canonicalize({required String path});
 
   /// chmod: [mode] is the permission bits, for example 0o755.
   Future<void> chmod({required String path, required int mode});
 
+  /// Closes the SFTP channel; later calls fail.
   Future<void> close();
 
   /// Deletes a file, a symlink or a directory tree. Symlinks are removed,
-  /// never followed.
+  /// never followed. Entry types come from the directory listing (no lstat
+  /// per entry), and up to [DELETE_PARALLEL] file removals run at once;
+  /// directories go last, deepest first.
   Future<void> deleteRecursive({required String path});
 
-  /// Downloads to a local file. Progress is pushed to [sink]; [cancel]
-  /// removes the partial local file and returns `Cancelled`.
+  /// Downloads to a local file. The bytes go to `<local_path>.termiux-part`,
+  /// which replaces `local_path` once complete. Progress is pushed to
+  /// [sink]; [cancel] or any failure removes only the part file and returns
+  /// the error (`Cancelled` for a cancel), so a file already at `local_path`
+  /// is never deleted.
   Stream<TransferProgress> download({
     required String remotePath,
     required String localPath,
     required CancelToken cancel,
   });
 
+  /// True when `path` exists.
   Future<bool> exists({required String path});
 
   /// Lists a directory with stat info. Symlinks are resolved (a link to a
   /// directory reports `is_dir` and `is_symlink`).
   Future<List<SftpEntryInfo>> list({required String path});
 
+  /// Creates the directory `path`.
   Future<void> mkdir({required String path});
+
+  /// Opens `path` for pulling chunks from byte [offset]. A task reads at
+  /// most [READ_CREDIT] chunks ahead of [SftpReader::next_chunk], so a slow
+  /// consumer never makes the whole file pile up in memory. [cancel] stops
+  /// the task, even while a read is stuck on the network.
+  Future<SftpReader> openReader({
+    required String path,
+    required BigInt offset,
+    required CancelToken cancel,
+  });
 
   /// Opens (create or truncate) a file for streaming writes.
   Future<SftpWriter> openWriter({required String path});
 
+  /// Returns the target of the symlink `path`.
   Future<String> readLink({required String path});
-
-  /// Streams file bytes from [offset] into [sink].
-  Stream<Uint8List> readStream({required String path, required BigInt offset});
 
   /// Small text file (UTF-8, lossy). Refuses files above [max_bytes].
   Future<String> readText({required String path, required BigInt maxBytes});
 
+  /// Deletes the empty directory `path`.
   Future<void> removeDir({required String path});
 
+  /// Deletes the file `path`.
   Future<void> removeFile({required String path});
 
+  /// Renames or moves `from` to `to`.
   Future<void> rename({required String from, required String to});
 
+  /// Reads the attributes of `path`, following symlinks.
   Future<SftpEntryInfo> stat({required String path});
 
   /// Creates a symlink at [link_path] pointing to [target].
   Future<void> symlink({required String target, required String linkPath});
 
-  /// Uploads a local file; [cancel] removes the partial remote file.
+  /// Uploads a local file. The bytes go to `<remote_path>.termiux-part`,
+  /// which replaces `remote_path` once complete; [cancel] or a failure
+  /// removes only the part file, so an existing file is never left half
+  /// written. The caller decides beforehand whether replacing is wanted.
   Stream<TransferProgress> upload({
     required String localPath,
     required String remotePath,
     required CancelToken cancel,
   });
 
+  /// Replaces the file `path` with UTF-8 `text`. The text goes to a part
+  /// file that is renamed over `path`, so a dropped link never leaves the
+  /// original empty or half written.
   Future<void> writeText({required String path, required String text});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpReader>>
+abstract class SftpReader implements RustOpaqueInterface {
+  /// Next chunk, or `None` at end of file.
+  Future<Uint8List?> nextChunk();
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SftpWriter>>
 abstract class SftpWriter implements RustOpaqueInterface {
+  /// Flushes and closes the remote file.
   Future<void> finish();
 
   /// Appends [data]; returns total bytes written so far.
   Future<BigInt> write({required List<int> data});
 }
 
+/// One directory entry as the UI shows it.
 class SftpEntryInfo {
   final String name;
   final bool isDir;
@@ -141,6 +177,7 @@ class SftpEntryInfo {
           symlinkTarget == other.symlinkTarget;
 }
 
+/// Progress of one file transfer, reported while it runs.
 class TransferProgress {
   final BigInt transferred;
 

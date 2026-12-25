@@ -11,9 +11,12 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `HeaderJson`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
+/// Default Argon2id parameters with a fresh salt.
 KdfParams vaultDefaultParams() =>
     RustLib.instance.api.crateApiVaultVaultDefaultParams();
 
+/// `len` random bytes from the OS generator. Async, so FRB runs it on its
+/// worker pool; `len` is capped at 4096.
 Future<Uint8List> randomBytes({required int len}) =>
     RustLib.instance.api.crateApiVaultRandomBytes(len: len);
 
@@ -33,6 +36,8 @@ Future<Uint8List> vaultDeriveKey({
   params: params,
 );
 
+/// Encrypts `plain`; output is `version | nonce | ciphertext | tag`. Async, so
+/// FRB runs it on its worker pool instead of the UI isolate.
 Future<Uint8List> vaultSeal({
   required List<int> key,
   required List<int> plain,
@@ -43,6 +48,8 @@ Future<Uint8List> vaultSeal({
   aad: aad,
 );
 
+/// Decrypts data from [`vault_seal`]; fails on a wrong key, AAD or tampering.
+/// Async, like [`vault_seal`].
 Future<Uint8List> vaultOpen({
   required List<int> key,
   required List<int> sealed,
@@ -53,12 +60,15 @@ Future<Uint8List> vaultOpen({
   aad: aad,
 );
 
+/// True when `sealed` has the current format byte and a plausible length.
 bool vaultIsV2({required List<int> sealed}) =>
     RustLib.instance.api.crateApiVaultVaultIsV2(sealed: sealed);
 
+/// Makes a small blob that proves a key is the right one without revealing it.
 Uint8List vaultMakeKeyCheck({required List<int> key}) =>
     RustLib.instance.api.crateApiVaultVaultMakeKeyCheck(key: key);
 
+/// Checks `key` against a blob from [`vault_make_key_check`].
 bool vaultVerifyKey({required List<int> key, required List<int> check}) =>
     RustLib.instance.api.crateApiVaultVaultVerifyKey(key: key, check: check);
 
@@ -81,6 +91,7 @@ Future<Uint8List> vaultUnlock({
   headerJson: headerJson,
 );
 
+/// Argon2id cost parameters and salt.
 class KdfParams {
   final int mKib;
   final int t;
@@ -108,6 +119,7 @@ class KdfParams {
           salt == other.salt;
 }
 
+/// A new vault: its header and derived key.
 class VaultCreated {
   /// JSON header to store next to the vault (no secrets in it).
   final String headerJson;

@@ -48,8 +48,10 @@ Future<String> fingerprintOfPublic({required String publicOpenssh}) => RustLib
     .api
     .crateApiKeysFingerprintOfPublic(publicOpenssh: publicOpenssh);
 
+/// Key algorithms the app can generate.
 enum KeyKind { ed25519, rsa4096 }
 
+/// A key pair in OpenSSH text form with its fingerprint.
 class KeyPairInfo {
   /// Unencrypted OpenSSH private key (or encrypted when a passphrase was
   /// given to [`generate_key`]).

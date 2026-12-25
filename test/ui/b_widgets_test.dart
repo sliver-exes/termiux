@@ -411,8 +411,6 @@ void main() {
         hasTapAction: true,
         hasFocusAction: true,
         isFocusable: true,
-        hasEnabledState: true,
-        isEnabled: true,
       ),
     );
     h.dispose();

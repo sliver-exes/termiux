@@ -165,8 +165,11 @@ class HostsPage extends StatelessWidget {
         final live = groups.list().where((g) => g.id == open.id).firstOrNull;
         if (live == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) {
-              Navigator.of(context).maybePop();
+            // Remove this page's own route: a page opened above it (an
+            // editor) stays, and a second callback finds it already gone.
+            final route = ModalRoute.of(context);
+            if (context.mounted && route != null && route.isActive) {
+              route.navigator?.removeRoute(route);
             }
           });
           return const Scaffold();

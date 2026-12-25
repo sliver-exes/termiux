@@ -374,13 +374,14 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_name, _text, _pass]),
-    builder: (context, _) => LeaveGuard(
+    child: _editor(context),
+    builder: (context, child) => LeaveGuard(
       busy: _busy,
       dirty:
           _name.text.isNotEmpty ||
           _pass.text.isNotEmpty ||
           _text.text != (widget.initialText ?? ''),
-      child: _editor(context),
+      child: child!,
     ),
   );
 

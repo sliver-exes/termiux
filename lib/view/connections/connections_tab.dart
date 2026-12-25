@@ -153,12 +153,14 @@ const _previewStyle = TextStyle(
 
 const _previewLines = 9;
 
-/// Box height that always fits [_previewLines] lines at the current text scale.
-double _previewHeight(BuildContext context) =>
-    _previewLines *
-        MediaQuery.textScalerOf(context).scale(_previewStyle.fontSize!) *
-        _previewStyle.height! +
-    2 * AppSpace.s12;
+/// Preview box height: 156 at 1x text scale (unchanged), growing with the
+/// text scale so the same line count still fits.
+double _previewHeight(BuildContext context) {
+  final extra =
+      MediaQuery.textScalerOf(context).scale(_previewStyle.fontSize!) -
+      _previewStyle.fontSize!;
+  return 156 + _previewLines * _previewStyle.height! * extra;
+}
 
 class _SessionTileState extends State<_SessionTile> {
   AppSession get session => widget.session;
@@ -295,19 +297,19 @@ class _SessionTileState extends State<_SessionTile> {
                     ),
                     child: ExcludeSemantics(
                       child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: RepaintBoundary(
-                        child: ValueListenableBuilder<String>(
-                          valueListenable: _text,
-                          builder: (_, text, _) => Text(
-                            text,
-                            maxLines: _previewLines,
-                            overflow: TextOverflow.clip,
-                            style: _previewStyle.copyWith(color: b.fg2),
+                        alignment: Alignment.bottomLeft,
+                        child: RepaintBoundary(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _text,
+                            builder: (_, text, _) => Text(
+                              text,
+                              maxLines: _previewLines,
+                              overflow: TextOverflow.clip,
+                              style: _previewStyle.copyWith(color: b.fg2),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     ),
                   ),
                 ),

@@ -169,7 +169,8 @@ class VaultSyncEngine implements SyncEngine {
 
   SyncState _currentState() => SyncState(
     !isConfigured
-        ? SyncPhase.disabled
+        // A reset after a damaged state file carries an error to show.
+        ? (_local.lastError != null ? SyncPhase.error : SyncPhase.disabled)
         : _syncing
         ? SyncPhase.syncing
         : _local.lastError != null

@@ -174,7 +174,7 @@ void main() {
     },
   );
 
-  testWidgets('BTabBar: 36 dp strip, selects on tap', (tester) async {
+  testWidgets('BTabBar: 48 dp hit strip, selects on tap', (tester) async {
     var index = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -190,7 +190,7 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byType(BTabBar)).height, AppSize.tab);
+    expect(tester.getSize(find.byType(BTabBar)).height, AppSize.hit);
     await tester.tap(find.text('db-1'));
     await tester.pump();
     expect(index, 1);

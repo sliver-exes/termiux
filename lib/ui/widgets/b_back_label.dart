@@ -7,6 +7,28 @@ class BBackLabel extends StatelessWidget {
 
   final String label;
 
+  /// Width for the app bar's `leadingWidth`: the arrow, the paddings and the
+  /// label at the current text scale, never under the 84.6 dp minimum nor over
+  /// half the screen.
+  static double leadingWidth(BuildContext context, String label) {
+    const chrome = 4.2 + 12.2 + 24 + 4.9 + 8;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final w = chrome + painter.width.ceilToDouble() + 4;
+    painter.dispose();
+    final cap = MediaQuery.sizeOf(context).width * 0.5;
+    return w.clamp(84.6 + 4.2, cap < 88.8 ? 88.8 : cap);
+  }
+
   @override
   Widget build(BuildContext context) {
     final back = MaterialLocalizations.of(context).backButtonTooltip;

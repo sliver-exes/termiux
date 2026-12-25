@@ -2,9 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/ssh/remote_ops.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_progress.dart';
+import 'package:termiux/ui/widgets/b_status_dot.dart';
 import 'package:termiux/view/transfer/host_session.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
 import 'package:termiux/view/transfer/transfers.dart';
@@ -126,38 +131,84 @@ class _TransfersScreenState extends State<TransfersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _c,
-    builder: (context, _) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Transfers'),
-        actions: [
-          if (_c.records.any((r) => !r.isRunning))
-            TextButton(
-              key: const Key('clearFinished'),
-              onPressed: _c.clearFinished,
-              child: const Text('Clear finished'),
-            ),
-        ],
-      ),
-      body: _c.records.isEmpty
-          ? const EmptyState(
-              icon: Icons.swap_vert_rounded,
-              title: 'No transfers yet',
-              text: 'Uploads and downloads show up here.',
-            )
-          : ListView.separated(
-              itemCount: _c.records.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) => _tile(_c.records[i]),
-            ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Transfers'),
+      actions: [
+        ValueListenableBuilder<int>(
+          valueListenable: _c.structure,
+          builder: (_, _, _) => _c.records.any((r) => !r.isRunning)
+              ? TextButton(
+                  key: const Key('clearFinished'),
+                  onPressed: _c.clearFinished,
+                  child: const Text('Clear finished'),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
+    body: ValueListenableBuilder<int>(
+      valueListenable: _c.structure,
+      builder: (context, _, _) {
+        final records = _c.records;
+        if (records.isEmpty) {
+          return const BEmptyState(
+            icon: Icons.swap_vert_rounded,
+            title: 'No transfers yet',
+            text: 'Uploads and downloads show up here.',
+          );
+        }
+        return ListView.builder(
+          itemCount: records.length,
+          findChildIndexCallback: (k) {
+            final id = (k as ValueKey<String>).value;
+            final i = records.indexWhere((r) => 'transfer-${r.id}' == id);
+            return i < 0 ? null : i;
+          },
+          itemBuilder: (_, i) {
+            final r = records[i];
+            return _TransferTile(
+              key: ValueKey('transfer-${r.id}'),
+              record: r,
+              controller: _c,
+              onReattach: () => unawaited(_reattach(r)),
+              onRetry: () => unawaited(_retry(r)),
+            );
+          },
+        );
+      },
     ),
   );
+}
 
-  Widget _tile(TransferRecord r) {
+/// One row. Listens to its own record, so a poll repaints only the rows whose
+/// fields changed.
+class _TransferTile extends StatelessWidget {
+  const _TransferTile({
+    super.key,
+    required this.record,
+    required this.controller,
+    required this.onReattach,
+    required this.onRetry,
+  });
+
+  final TransferRecord record;
+  final TransfersController controller;
+  final VoidCallback onReattach;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: record,
+    builder: (context, _) => _body(context, record),
+  );
+
+  Widget _body(BuildContext context, TransferRecord r) {
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
     final n = r.paths.length;
     final what = n == 1 ? r.paths.first.split('/').last : '$n items';
-    final watched = _c.isWatched(r);
+    final watched = controller.isWatched(r);
     final status = switch (r.status) {
       TransferStatus.running =>
         r.percent == 0 && r.rate.isEmpty
@@ -168,61 +219,101 @@ class _TransfersScreenState extends State<TransfersScreen> {
       TransferStatus.cancelled => 'Cancelled',
       TransferStatus.died => 'Stopped',
     };
-    return Padding(
-      key: Key('transfer-${r.id}'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$what  ${r.srcLabel} → ${r.dstLabel}:${r.destPath}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 6),
-          if (r.isRunning)
-            LinearProgressIndicator(
-              value: r.percent == 0 ? null : r.percent / 100,
-            ),
-          const SizedBox(height: 4),
-          Text(status),
-          if (r.message.isNotEmpty)
+    final dot = switch (r.status) {
+      TransferStatus.running => b.accent,
+      TransferStatus.done => b.p.ok,
+      TransferStatus.failed || TransferStatus.died => b.p.bad,
+      TransferStatus.cancelled => b.fg3,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: b.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.screen,
+          vertical: AppSpace.rowV,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              r.message,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              what,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium!.copyWith(color: b.fg),
             ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            children: [
-              if (r.isRunning && watched)
-                OutlinedButton(
-                  key: Key('cancel-${r.id}'),
-                  onPressed: () => unawaited(_c.cancel(r)),
-                  child: const Text('Cancel'),
-                ),
-              if (r.isRunning && !watched)
-                OutlinedButton(
-                  key: Key('reattach-${r.id}'),
-                  onPressed: () => unawaited(_reattach(r)),
-                  child: const Text('Re-attach'),
-                ),
-              if (r.status == TransferStatus.failed ||
-                  r.status == TransferStatus.died ||
-                  r.status == TransferStatus.cancelled)
-                OutlinedButton(
-                  key: Key('retry-${r.id}'),
-                  onPressed: () => unawaited(_retry(r)),
-                  child: const Text('Resume'),
-                ),
-              if (!r.isRunning)
-                TextButton(
-                  key: Key('remove-${r.id}'),
-                  onPressed: () => unawaited(_c.remove(r)),
-                  child: const Text('Remove'),
-                ),
+            const SizedBox(height: 2),
+            Text(
+              '${r.srcLabel} → ${r.dstLabel}:${r.destPath}',
+              style: text.bodySmall!.copyWith(
+                color: b.fg3Text,
+                fontFamily: AppFont.mono,
+              ),
+            ),
+            if (r.isRunning) ...[
+              const SizedBox(height: 8),
+              BProgress(value: r.percent / 100),
             ],
-          ),
-        ],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                BStatusDot(dot),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    status,
+                    style: text.bodySmall!.copyWith(color: b.fg2),
+                  ),
+                ),
+              ],
+            ),
+            if (r.message.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  r.message,
+                  style: text.bodySmall!.copyWith(color: b.p.bad),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (r.isRunning && watched)
+                  BButton(
+                    key: Key('cancel-${r.id}'),
+                    label: 'Cancel',
+                    primary: false,
+                    onPressed: () => unawaited(controller.cancel(r)),
+                  ),
+                if (r.isRunning && !watched)
+                  BButton(
+                    key: Key('reattach-${r.id}'),
+                    label: 'Re-attach',
+                    primary: false,
+                    onPressed: onReattach,
+                  ),
+                if (r.status == TransferStatus.failed ||
+                    r.status == TransferStatus.died ||
+                    r.status == TransferStatus.cancelled)
+                  BButton(
+                    key: Key('retry-${r.id}'),
+                    label: 'Resume',
+                    primary: false,
+                    onPressed: onRetry,
+                  ),
+                if (!r.isRunning)
+                  TextButton(
+                    key: Key('remove-${r.id}'),
+                    onPressed: () => unawaited(controller.remove(r)),
+                    child: const Text('Remove'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

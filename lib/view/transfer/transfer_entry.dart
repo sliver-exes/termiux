@@ -2,14 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_status.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/ssh/remote_ops.dart';
 import 'package:termiux/ssh/rust_ssh_connector.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_progress.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
@@ -402,42 +404,44 @@ class _TransferScreenState extends State<TransferScreen> {
       const SizedBox(width: 8),
       Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: OutlinedButton(
+        child: BButton(
           key: Key(source ? 'browseSrc' : 'browseDst'),
+          primary: false,
           onPressed: () => unawaited(_browse(source)),
-          child: const Text('Browse'),
+          label: 'Browse',
         ),
       ),
     ],
   );
 
   Widget _form(BuildContext context) {
+    final b = context.b;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.screen),
       children: [
-        TxBanner(
+        BPanel(
           key: const Key('directNotice'),
+          tint: b.accentText,
+          padding: const EdgeInsets.all(AppSpace.s12),
           child: Row(
             children: [
-              Icon(Icons.swap_horiz_rounded, color: context.tx.accentText),
+              Icon(Icons.swap_horiz_rounded, color: b.accentText),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Data goes directly from source to destination; nothing passes through this phone.',
-                  style: TextStyle(color: context.tx.accentText),
+                  style: TextStyle(color: b.accentText),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        Text('Source', style: Theme.of(context).textTheme.titleSmall),
+        const BSectionHeader('Source'),
         const SizedBox(height: 8),
         _hostPicker(true),
         const SizedBox(height: 8),
         _pathField(true),
-        const SizedBox(height: 20),
-        Text('Destination', style: Theme.of(context).textTheme.titleSmall),
+        const BSectionHeader('Destination'),
         const SizedBox(height: 8),
         _hostPicker(false),
         const SizedBox(height: 8),
@@ -452,11 +456,11 @@ class _TransferScreenState extends State<TransferScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        FilledButton.icon(
+        BButton(
           key: const Key('startTransfer'),
           onPressed: () => unawaited(_start()),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Start transfer'),
+          icon: Icons.play_arrow_rounded,
+          label: 'Start transfer',
         ),
       ],
     );
@@ -475,10 +479,7 @@ class _TransferScreenState extends State<TransferScreen> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 16),
-          LinearProgressIndicator(
-            key: const Key('transferProgress'),
-            value: _fraction,
-          ),
+          BProgress(key: const Key('transferProgress'), value: _fraction ?? 0),
           const SizedBox(height: 8),
           Text(_progressText, key: const Key('progressText')),
           if (!_viaRelay) ...[
@@ -492,10 +493,11 @@ class _TransferScreenState extends State<TransferScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          OutlinedButton(
+          BButton(
             key: const Key('cancelTransfer'),
+            primary: false,
             onPressed: _cancel,
-            child: const Text('Cancel'),
+            label: 'Cancel',
           ),
         ],
       ),
@@ -560,28 +562,30 @@ class _TransferScreenState extends State<TransferScreen> {
         ],
         if (o == _Outcome.unreachable) ...[
           const SizedBox(height: 16),
-          TxBanner(
+          BPanel(
             key: const Key('relayWarning'),
-            tone: TxTone.warning,
+            tint: context.b.p.warn,
+            padding: const EdgeInsets.all(AppSpace.s12),
             child: Text(
               'You can relay the copy through this phone instead. Every byte '
               'is downloaded and uploaded by the phone, which uses mobile data '
               'if you are not on Wi-Fi and is much slower.',
-              style: TextStyle(color: context.tx.warn),
+              style: TextStyle(color: context.b.p.warn),
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton(
+          BButton(
             key: const Key('relayButton'),
+            label: 'Relay through this phone',
             onPressed: () => unawaited(_relay()),
-            child: const Text('Relay through this phone'),
           ),
         ],
         const SizedBox(height: 16),
-        OutlinedButton(
+        BButton(
           key: const Key('transferDone'),
+          primary: false,
           onPressed: ok ? () => Navigator.of(context).pop() : _again,
-          child: Text(ok ? 'Done' : 'Back'),
+          label: ok ? 'Done' : 'Back',
         ),
       ],
     );

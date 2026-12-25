@@ -435,7 +435,7 @@ class VaultSyncEngine implements SyncEngine {
       await remote.copy(dir, down.path, filesFrom: list.path);
       for (final id in fetch) {
         final file = File(p.join(down.path, '$id.bin'));
-        if (!file.existsSync()) {
+        if (!await file.exists()) {
           unreadable++;
           continue;
         }
@@ -770,7 +770,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<Directory> _freshDir(String name) async {
     final d = Directory(p.join(stagingDir.path, name));
-    if (d.existsSync()) {
+    if (await d.exists()) {
       await d.delete(recursive: true);
     }
     await d.create(recursive: true);
@@ -779,7 +779,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<void> _wipeStaging() async {
     try {
-      if (stagingDir.existsSync()) {
+      if (await stagingDir.exists()) {
         await stagingDir.delete(recursive: true);
       }
     } on FileSystemException {

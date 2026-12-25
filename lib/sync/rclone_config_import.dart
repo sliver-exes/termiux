@@ -12,7 +12,7 @@ Future<List<String>> importRcloneConfig({
   required String sourcePath,
 }) async {
   final dest = File(runner.configPath);
-  final backup = dest.existsSync() ? await dest.readAsBytes() : null;
+  final backup = await dest.exists() ? await dest.readAsBytes() : null;
   await dest.parent.create(recursive: true);
   final tmp = File('${dest.path}.tmp');
   await tmp.writeAsBytes(await File(sourcePath).readAsBytes(), flush: true);

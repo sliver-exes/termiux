@@ -37,9 +37,9 @@ class DirBackupFolder implements BackupFolder {
 
   @override
   Future<List<BackupFile>> list({String prefix = ''}) async {
-    if (!dir.existsSync()) return const [];
+    if (!await dir.exists()) return const [];
     return [
-      for (final e in dir.listSync())
+      await for (final e in dir.list())
         if (e is File &&
             p.basename(e.path).startsWith(prefix) &&
             !e.path.endsWith('.part'))

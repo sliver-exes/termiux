@@ -39,7 +39,7 @@ RcloneBinaryLocator androidRcloneLocator([
   final dir = nativeLibraryDir ?? androidNativeLibraryDir;
   return () async {
     final path = p.join(await dir(), 'librclone.so');
-    return File(path).existsSync() ? path : null;
+    return await File(path).exists() ? path : null;
   };
 }
 
@@ -53,7 +53,7 @@ RcloneBinaryLocator linuxRcloneLocator({String? exeDir, String? pathEnv}) {
       p.join(base, 'bin', 'rclone'),
       p.join(base, 'lib', 'rclone'),
     ]) {
-      if (File(candidate).existsSync()) {
+      if (await File(candidate).exists()) {
         return candidate;
       }
     }
@@ -63,7 +63,7 @@ RcloneBinaryLocator linuxRcloneLocator({String? exeDir, String? pathEnv}) {
         continue;
       }
       final candidate = p.join(dir, 'rclone');
-      if (File(candidate).existsSync()) {
+      if (await File(candidate).exists()) {
         return candidate;
       }
     }

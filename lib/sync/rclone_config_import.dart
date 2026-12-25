@@ -51,7 +51,10 @@ Future<void> _private(String path) async {
   if (Platform.isAndroid || Platform.isLinux || Platform.isMacOS) {
     final r = await Process.run('chmod', ['600', path]);
     if (r.exitCode != 0) {
-      throw FileSystemException('Could not make the rclone config private', path);
+      throw FileSystemException(
+        'Could not make the rclone config private',
+        path,
+      );
     }
   }
 }

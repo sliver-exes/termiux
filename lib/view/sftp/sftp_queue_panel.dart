@@ -30,6 +30,8 @@ class SftpQueuePanel extends StatelessWidget {
     final b = context.b;
     final text = Theme.of(context).textTheme;
     final active = jobs.where((j) => j.active).length;
+    // Grows with the text scale so a name plus an error line never overflows.
+    final rowHeight = MediaQuery.textScalerOf(context).scale(_rowHeight);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: b.surf,
@@ -81,10 +83,10 @@ class SftpQueuePanel extends StatelessWidget {
             ),
             if (open)
               SizedBox(
-                height: math.min(_maxHeight, jobs.length * _rowHeight),
+                height: math.min(_maxHeight, jobs.length * rowHeight),
                 child: ListView.builder(
                   padding: EdgeInsets.zero,
-                  itemExtent: _rowHeight,
+                  itemExtent: rowHeight,
                   itemCount: jobs.length,
                   itemBuilder: (_, i) => _JobRow(job: jobs[i], queue: queue),
                 ),

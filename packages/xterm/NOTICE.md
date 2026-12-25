@@ -15,4 +15,11 @@ lines safely"), version 4.0.0, MIT licence (see `LICENSE`).
   Files: `lib/src/ui/painter.dart`, `lib/src/ui/render.dart`,
   `lib/src/terminal_view.dart`.
 
+- Patches in this copy (termiux, marked `PATCH (termiux)` in the code), both
+  from open xterm.dart pull requests that are not merged upstream: `CSI`
+  sequences with a private prefix (`>`, `?`, ...) ending in `m` are no longer
+  treated as SGR (PR #244), and SGR 22 clears bold as well as faint (PR #246).
+  File: `lib/src/core/escape/parser.dart`, tests in
+  `test/src/core/escape/parser_test.dart`.
+
 Everything else is unchanged.

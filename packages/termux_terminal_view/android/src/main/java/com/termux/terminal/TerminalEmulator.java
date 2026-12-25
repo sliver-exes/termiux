@@ -592,7 +592,8 @@ public final class TerminalEmulator {
                         setCursorRowCol(previousRow, mRightMargin - 1);
                     }
                 } else {
-                    setCursorCol(mCursorCol - 1);
+                    // PATCH (termux_terminal_view): never go left of column 0 (termux-app PR #5517).
+                    setCursorCol(Math.max(0, mCursorCol - 1));
                 }
                 break;
             case 9: // Horizontal tab (HT, \t) - move to next tab stop, but not past edge of screen

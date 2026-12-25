@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'package:termiux/data/models/host.dart';
@@ -54,31 +56,60 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
       for (final r in _reconnectors.values) {
         r.nudge();
       }
+      // After Doze or a long stay in the background a "connected" session may
+      // be dead without any network callback having fired.
+      unawaited(_probeConnected());
     }
   }
 
   /// Starts listening for default-network changes (Android).
   void observeNetwork([NetworkChangeBridge? bridge]) =>
-      (bridge ?? NetworkChangeBridge()).listen(networkChanged);
+      (bridge ?? NetworkChangeBridge()).listen(_scheduleNetworkChanged);
+
+  /// A Wi-Fi/cellular flap fires many callbacks; they collapse into one pass.
+  static const networkDebounce = Duration(milliseconds: 300);
+  Timer? _networkDebounce;
+
+  void _scheduleNetworkChanged() {
+    _networkDebounce?.cancel();
+    _networkDebounce = Timer(networkDebounce, () {
+      _networkDebounce = null;
+      unawaited(networkChanged());
+    });
+  }
 
   /// How a live connection is checked after a network change (tests inject).
   Future<bool> Function(SshConnection conn) probe = connectionAlive;
 
-  /// The default network changed. Terminals waiting to reconnect retry now;
-  /// each live one is probed, and one that does not answer within the probe
-  /// timeout is dropped and handed to the reconnect logic at once.
+  /// The default network changed. Terminals waiting to reconnect retry now
+  /// (an attempt started on the old network is cancelled); every connected
+  /// session, SFTP included, is probed, and one that does not answer within
+  /// the probe timeout is dropped and handed to the reconnect logic at once.
   Future<void> networkChanged() async {
     for (final s in terminals) {
-      if (s.status == SessionStatus.dropped) _reconnectors[s.id]?.nudge();
+      if (s.status == SessionStatus.dropped) {
+        _reconnectors[s.id]?.nudge();
+      }
     }
-    await Future.wait([
-      for (final s in terminals)
-        if (s.status == SessionStatus.connected && s.connection != null)
-          _probeAfterChange(s, s.connection!),
-    ]);
+    await _probeConnected();
   }
 
-  Future<void> _probeAfterChange(AppSession s, SshConnection conn) async {
+  Future<void> _probeConnected() => Future.wait([
+    for (final s in _sessions)
+      if (s.status == SessionStatus.connected && s.connection != null)
+        _probeAfterChange(s, s.connection!),
+  ]);
+
+  /// Sessions with a probe running; a second request joins it.
+  final Map<String, Future<void>> _probing = {};
+
+  Future<void> _probeAfterChange(AppSession s, SshConnection conn) {
+    return _probing[s.id] ??= _probeOnce(s, conn).whenComplete(
+      () => _probing.remove(s.id),
+    );
+  }
+
+  Future<void> _probeOnce(AppSession s, SshConnection conn) async {
     final alive = await probe(conn);
     if (alive ||
         !identical(s.connection, conn) ||
@@ -125,8 +156,9 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
 
   AppSession create(Host host, SessionKind kind) {
     final s = AppSession(id: 's${++_seq}', host: host, kind: kind);
-    s.addListener(_changed);
     final factory = reconnectFactory;
+    // The controller listens first, so a drop already shows its waiting phase
+    // when the manager counts live sessions (no service flicker).
     if (kind == SessionKind.terminal && factory != null) {
       _reconnectors[s.id] = ReconnectController(
         session: s,
@@ -134,6 +166,7 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
         timers: reconnectTimers,
       );
     }
+    s.addListener(_changed);
     _sessions.add(s);
     _changed();
     return s;
@@ -155,20 +188,34 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
     // on a dead link; the network close is bounded.
     s.removeListener(_changed);
     _sessions.remove(s);
+    if (selectedTerminalId == s.id) selectedTerminalId = null;
+    if (selectedSftpId == s.id) selectedSftpId = null;
+    s.typedPassword = null;
+    s.clearRawHistory();
     _changed();
     try {
       await s.close().timeout(const Duration(seconds: 3));
     } on Object {
       // Timed out or already gone.
     }
+    // Views still detaching must not hit a disposed notifier.
+    scheduleMicrotask(s.dispose);
   }
 
   Future<void> closeAll() =>
       Future.wait([for (final s in List.of(_sessions)) close(s)]);
 
   void _changed() {
+    // A dropped session counts only while it is reconnecting; one that gave
+    // up or ended must not pin the service and its notification.
     final live = _sessions
-        .where((s) => s.status != SessionStatus.closed)
+        .where(
+          (s) => switch (s.status) {
+            SessionStatus.connecting || SessionStatus.connected => true,
+            SessionStatus.dropped => s.reconnect.active,
+            SessionStatus.closed => false,
+          },
+        )
         .length;
     _service.update(live);
     notifyListeners();

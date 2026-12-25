@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:termiux/app/services.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/reconnect_controller.dart';
@@ -16,6 +18,9 @@ class ServicesReconnectConnector implements ReconnectConnector {
 
   final AppSession session;
   final Services services;
+
+  /// Upper bound of one attempt; an attempt on a dead network would hang.
+  static const connectTimeout = Duration(seconds: 20);
 
   @override
   Future<ReconnectResult> connect(int cols, int rows) async {
@@ -43,7 +48,7 @@ class ServicesReconnectConnector implements ReconnectConnector {
     var interaction = false;
     final SshConnection conn;
     try {
-      conn = await services.ssh.connect(
+      final pending = services.ssh.connect(
         SshTarget(
           host: host.address,
           port: host.port,
@@ -55,6 +60,16 @@ class ServicesReconnectConnector implements ReconnectConnector {
         keyboardInteractive: (name, instructions, questions) {
           interaction = true;
           return null;
+        },
+      );
+      conn = await pending.timeout(
+        connectTimeout,
+        onTimeout: () {
+          // A connection that completes later is closed, not leaked.
+          unawaited(
+            pending.then<void>((c) => c.close(), onError: (Object _) {}),
+          );
+          throw const SshException('Connection attempt timed out');
         },
       );
     } on SshException catch (e) {

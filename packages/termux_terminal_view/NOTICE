@@ -48,7 +48,10 @@ v0.118.3):
  4. Not vendored: terminal-emulator/src/main/jni (termux.c, Android.mk). The
     remote session has no pty, so the native library is not built or loaded.
     terminal/JNI.java is kept so TerminalSession compiles; it is never reached.
- 5. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 5. terminal/TerminalRow.java: clear() also resets mLineWrap, so a recycled
+    scrollback row is not a wrapped line any more (termux-app commit 72b82e6b,
+    PR #5453). Marked "PATCH".
+ 6. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

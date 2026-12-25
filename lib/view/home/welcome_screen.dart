@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
 
 /// First-run screen. Termiux is local-first: nothing needs an account, and
 /// sync (through rclone) is optional and set up later under Settings.
@@ -61,107 +62,94 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Tx.splashNavy;
-    const navy2 = Tx.splashNavy2;
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: navy,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [navy, navy2],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: LayoutBuilder(
-                // Portrait is unchanged; short or large-text screens scroll.
-                builder: (context, box) => SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: box.maxHeight),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20.2, 0, 20.2, 33.5),
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 177.1),
-                            Container(
-                              width: 126,
-                              height: 126,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(30),
-                                color: Tx.darkGrey2,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Tx.blue.withValues(alpha: 0.35),
-                                    blurRadius: 60,
-                                    spreadRadius: 6,
-                                  ),
-                                ],
+      backgroundColor: b.bg,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: LayoutBuilder(
+              // Portrait is unchanged; short or large-text screens scroll.
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20.2, 0, 20.2, 33.5),
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 120),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: b.surf,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.panel,
                               ),
-                              child: const Icon(
+                              border: Border.all(color: b.line),
+                            ),
+                            child: SizedBox(
+                              width: 96,
+                              height: 96,
+                              child: Icon(
                                 Icons.terminal_rounded,
-                                color: Tx.blueLight,
-                                size: 64,
+                                color: b.accent,
+                                size: 48,
                               ),
                             ),
-                            const SizedBox(height: 40.9),
-                            Text(
-                              _step == 0 ? 'SSH made simple' : 'Start local',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Tx.white,
-                                fontSize: 36,
-                                height: 1.25,
-                                fontWeight: FontWeight.w700,
+                          ),
+                          const SizedBox(height: 40.9),
+                          Text(
+                            _step == 0 ? 'SSH made simple' : 'Start local',
+                            textAlign: TextAlign.center,
+                            style: text.headlineMedium?.copyWith(
+                              color: b.fg,
+                              fontSize: 32,
+                            ),
+                          ),
+                          const SizedBox(height: 4.9),
+                          Text(
+                            _step == 0
+                                ? 'private, encrypted and fully offline'
+                                : 'Termiux works fully offline and needs no account. '
+                                      'You can sync your vault through any rclone '
+                                      'remote at any time.',
+                            textAlign: TextAlign.center,
+                            style: text.bodyMedium?.copyWith(
+                              color: b.fg2,
+                              fontSize: 16,
+                              height: 1.4,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (_step == 0)
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                key: const Key('getStarted'),
+                                onPressed: () => setState(() => _step = 1),
+                                child: const Text('Get started'),
+                              ),
+                            )
+                          else ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                key: const Key('continueLocal'),
+                                onPressed: () =>
+                                    widget.onDone(openSync: false),
+                                child: const Text('Continue without sync'),
                               ),
                             ),
-                            const SizedBox(height: 4.9),
-                            Text(
-                              _step == 0
-                                  ? 'private, encrypted and fully offline'
-                                  : 'Termiux works fully offline and needs no account. '
-                                        'You can sync your vault through any rclone '
-                                        'remote at any time.',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Tx.white,
-                                fontSize: 18,
-                                height: 1.25,
-                              ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              key: const Key('setUpSync'),
+                              onPressed: _syncInfo,
+                              child: const Text('Set up sync with rclone'),
                             ),
-                            const Spacer(),
-                            if (_step == 0)
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton(
-                                  key: const Key('getStarted'),
-                                  onPressed: () => setState(() => _step = 1),
-                                  child: const Text('Get started'),
-                                ),
-                              )
-                            else ...[
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton(
-                                  key: const Key('continueLocal'),
-                                  onPressed: () =>
-                                      widget.onDone(openSync: false),
-                                  child: const Text('Continue without sync'),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextButton(
-                                key: const Key('setUpSync'),
-                                onPressed: _syncInfo,
-                                child: const Text('Set up sync with rclone'),
-                              ),
-                            ],
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ),

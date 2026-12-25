@@ -44,16 +44,15 @@ class BNavBar extends StatefulWidget {
 }
 
 class _BNavBarState extends State<BNavBar> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: AppMotion.enter,
-  );
+  late final AnimationController _c;
   late Animation<double> _pos;
   CurvedAnimation? _curve;
 
   @override
   void initState() {
     super.initState();
+    // Created here, not lazily: dispose must never create the controller.
+    _c = AnimationController(vsync: this, duration: AppMotion.enter);
     _pos = AlwaysStoppedAnimation(widget.selectedIndex.toDouble());
   }
 

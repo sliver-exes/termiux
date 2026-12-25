@@ -48,10 +48,7 @@ void main() {
       }
     }
     final handle = tester.ensureSemantics();
-    expect(
-      find.bySemanticsLabel('${a.title}, connected'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('${a.title}, connected'), findsOneWidget);
     expect(find.bySemanticsLabel('Close ${a.title}'), findsOneWidget);
     handle.dispose();
   });
@@ -98,9 +95,7 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(
-      launcher((c) => startConnect(c, hostsOut.first)),
-    );
+    await tester.pumpWidget(launcher((c) => startConnect(c, hostsOut.first)));
     await tester.tap(find.byKey(const Key('launch')));
     await settle(tester);
     expect(find.byKey(const Key('hostKeyFirstUse')), findsOneWidget);
@@ -132,10 +127,7 @@ void main() {
     expect(find.byKey(const Key('quickConnectError')), findsNothing);
     await tester.tap(find.text('Connect'));
     await tester.pump();
-    expect(
-      tester.widget<TextField>(field).controller!.text,
-      isEmpty,
-    );
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     await settle(tester, 2);
   });
 }

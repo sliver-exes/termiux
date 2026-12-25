@@ -69,7 +69,10 @@ class ConnectionsTab extends StatelessWidget {
                 )
               : ListView.builder(
                   key: const ValueKey('list'),
-                  padding: const EdgeInsets.only(top: AppSpace.s8, bottom: AppSpace.s18),
+                  padding: const EdgeInsets.only(
+                    top: AppSpace.s8,
+                    bottom: AppSpace.s18,
+                  ),
                   itemCount: sessions.length,
                   itemBuilder: (ctx, i) => _SessionTile(
                     key: ValueKey(sessions[i].id),
@@ -323,8 +326,7 @@ class _SessionTileState extends State<_SessionTile> {
                   tooltip: 'Close',
                   color: b.fg2,
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  onPressed: () =>
-                      unawaited(SessionManager.instance.close(s)),
+                  onPressed: () => unawaited(SessionManager.instance.close(s)),
                 ),
               ],
             ),

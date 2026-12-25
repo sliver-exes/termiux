@@ -280,25 +280,25 @@ class _EntryListPageState extends State<EntryListPage> {
     final ok = skip
         ? true
         : await showBDialog<bool>(
-      context: context,
-      builder: (context) => BDialog(
-        title: Text('Remove $n $noun?'),
-        content: const Text(
-          'They go to Recently deleted, where you can restore them for 90 days.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            key: const Key('confirmDelete'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
+            context: context,
+            builder: (context) => BDialog(
+              title: Text('Remove $n $noun?'),
+              content: const Text(
+                'They go to Recently deleted, where you can restore them for 90 days.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  key: const Key('confirmDelete'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Remove'),
+                ),
+              ],
+            ),
+          );
     if (ok != true) {
       return;
     }
@@ -486,7 +486,8 @@ class _EntryListPageState extends State<EntryListPage> {
       },
       child: Scaffold(
         appBar: _appBar(context),
-        floatingActionButton: (fab == null && widget.onAdd == null) || _selecting
+        floatingActionButton:
+            (fab == null && widget.onAdd == null) || _selecting
             ? null
             : FloatingActionButton(
                 key: const Key('fab'),
@@ -544,7 +545,10 @@ class _EntryListPageState extends State<EntryListPage> {
     );
   }
 
-  Widget _list(BuildContext context, List<(String?, List<ListEntry>)> sections) {
+  Widget _list(
+    BuildContext context,
+    List<(String?, List<ListEntry>)> sections,
+  ) {
     // Two-line rows: title + subtitle grow with the text scale so nothing clips.
     final extent = math.max(
       AppSize.hit + AppSpace.s8,

@@ -8,7 +8,9 @@ Widget _host(Widget child, {double scale = 1}) => MaterialApp(
       size: const Size(320, 640),
       textScaler: TextScaler.linear(scale),
     ),
-    child: Scaffold(body: Padding(padding: const EdgeInsets.all(12), child: child)),
+    child: Scaffold(
+      body: Padding(padding: const EdgeInsets.all(12), child: child),
+    ),
   ),
 );
 
@@ -107,9 +109,9 @@ void main() {
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const _Editor()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const _Editor())),
               child: const Text('open'),
             ),
           ),
@@ -139,7 +141,6 @@ class _Editor extends StatefulWidget {
 
 class _EditorState extends State<_Editor> with SaveGuard<_Editor> {
   @override
-  Widget build(BuildContext context) => guardPop(
-    Scaffold(body: TextField(onChanged: (_) => markEdited())),
-  );
+  Widget build(BuildContext context) =>
+      guardPop(Scaffold(body: TextField(onChanged: (_) => markEdited())));
 }

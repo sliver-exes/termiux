@@ -172,9 +172,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'No snippets yet. Add them in Vaults > Snippets.',
-                  ),
+                  const Text('No snippets yet. Add them in Vaults > Snippets.'),
                   const SizedBox(height: 12),
                   FilledButton(
                     key: const Key('newSnippet'),

@@ -47,7 +47,8 @@ class SnippetsPage extends StatelessWidget {
       empty: (ctx) => const BEmptyState(
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
-        text: 'Save your most used commands as snippets to reuse them in one click.',
+        text:
+            'Save your most used commands as snippets to reuse them in one click.',
       ),
     );
   }
@@ -142,7 +143,10 @@ class _SnippetEditorState extends State<SnippetEditor>
                     textCapitalization: TextCapitalization.none,
                     minLines: 4,
                     maxLines: 12,
-                    style: const TextStyle(fontFamily: AppFont.mono, fontSize: 13),
+                    style: const TextStyle(
+                      fontFamily: AppFont.mono,
+                      fontSize: 13,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Command',
                       alignLabelWithHint: true,

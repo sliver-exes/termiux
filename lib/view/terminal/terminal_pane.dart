@@ -439,20 +439,19 @@ class _TerminalPaneState extends State<TerminalPane> {
         final dropped = s.status == SessionStatus.dropped;
         // Built once per session change and reused by every keyboard-inset
         // frame, so the terminal view is not reconfigured while it animates.
-        final body = RepaintBoundary(child: Stack(
-                  children: [
-                    IgnorePointer(
-                      ignoring: connecting,
-                      child: _termux
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: _prefsLoaded
-                                  ? TermuxTerminalView(
-                                      controller: _termuxController,
-                                    )
-                                  : const SizedBox.shrink(),
-                            )
-                          : RepaintBoundary(
+        final body = RepaintBoundary(
+          child: Stack(
+            children: [
+              IgnorePointer(
+                ignoring: connecting,
+                child: _termux
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _prefsLoaded
+                            ? TermuxTerminalView(controller: _termuxController)
+                            : const SizedBox.shrink(),
+                      )
+                    : RepaintBoundary(
                         child: PinchZoomDetector(
                           onStart: _zoomStart,
                           onScale: _zoomUpdate,
@@ -460,40 +459,41 @@ class _TerminalPaneState extends State<TerminalPane> {
                           child: ValueListenableBuilder<double>(
                             valueListenable: _fontSizeN,
                             builder: (context, fontSize, _) => TerminalView(
-                            s.terminal,
-                            key: _viewKey,
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            autofocus: _inputEnabled,
-                            theme: theme,
-                            boldAsBright: _brightBold,
-                            textScaler: TextScaler.noScaling,
-                            textStyle: TerminalStyle(
-                              fontSize: fontSize,
-                              height: 1.18,
-                              fontFamily: _font.family,
+                              s.terminal,
+                              key: _viewKey,
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              autofocus: _inputEnabled,
+                              theme: theme,
+                              boldAsBright: _brightBold,
+                              textScaler: TextScaler.noScaling,
+                              textStyle: TerminalStyle(
+                                fontSize: fontSize,
+                                height: 1.18,
+                                fontFamily: _font.family,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              keyboardType: TextInputType.visiblePassword,
+                              cursorType: TerminalCursorType.block,
+                              alwaysShowCursor: true,
+                              deleteDetection: true,
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            keyboardType: TextInputType.visiblePassword,
-                            cursorType: TerminalCursorType.block,
-                            alwaysShowCursor: true,
-                            deleteDetection: true,
-                          ),
                           ),
                         ),
                       ),
-                    ),
-                    if (connecting)
-                      const Center(
-                        child: CircularProgressIndicator(
-                          semanticsLabel: 'Connecting',
-                        ),
-                      ),
-                  ],
-                ));
+              ),
+              if (connecting)
+                const Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Connecting',
+                  ),
+                ),
+            ],
+          ),
+        );
         return ColoredBox(
           color: theme.background,
           child: SettledKeyboardInset(
@@ -503,141 +503,149 @@ class _TerminalPaneState extends State<TerminalPane> {
               final rawInset = raw > floor ? raw : floor;
               final settledInset = settled > floor ? settled : floor;
               return Padding(
-              // The Scaffold does not resize: the bar rides the live inset,
-              // the terminal is laid out once per keyboard open/close.
-              padding: EdgeInsets.only(bottom: rawInset),
-              child: Column(
-            children: [
-              if (dropped && s.reconnect.active)
-                Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: Material(
-                  key: const Key('reconnectingBanner'),
-                  color: terminalStatusBannerBackgroundColor(colorScheme),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: terminalStatusBannerForegroundColor(
-                              colorScheme,
+                // The Scaffold does not resize: the bar rides the live inset,
+                // the terminal is laid out once per keyboard open/close.
+                padding: EdgeInsets.only(bottom: rawInset),
+                child: Column(
+                  children: [
+                    if (dropped && s.reconnect.active)
+                      Semantics(
+                        liveRegion: true,
+                        container: true,
+                        child: Material(
+                          key: const Key('reconnectingBanner'),
+                          color: terminalStatusBannerBackgroundColor(
+                            colorScheme,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: terminalStatusBannerForegroundColor(
+                                      colorScheme,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Reconnecting… (attempt ${s.reconnect.attempt})',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          terminalStatusBannerForegroundColor(
+                                            colorScheme,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Reconnecting… (attempt ${s.reconnect.attempt})',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: terminalStatusBannerForegroundColor(
-                                colorScheme,
-                              ),
+                      )
+                    else if (dropped)
+                      Semantics(
+                        liveRegion: true,
+                        container: true,
+                        child: Material(
+                          key: const Key('reconnectBanner'),
+                          color: terminalStatusBannerBackgroundColor(
+                            colorScheme,
+                          ),
+                          // One tap target: the Reconnect button (no InkWell around
+                          // the whole row).
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    s.reconnect.phase == ReconnectPhase.gaveUp
+                                        ? 'Disconnected'
+                                        : s.lastError ?? 'Connection lost',
+                                    style: TextStyle(
+                                      color:
+                                          terminalStatusBannerForegroundColor(
+                                            colorScheme,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  key: const Key('reconnectButton'),
+                                  onPressed: widget.onReconnect,
+                                  child: const Text('Reconnect'),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ))
-              else if (dropped)
-                Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: Material(
-                  key: const Key('reconnectBanner'),
-                  color: terminalStatusBannerBackgroundColor(colorScheme),
-                  // One tap target: the Reconnect button (no InkWell around
-                  // the whole row).
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.reconnect.phase == ReconnectPhase.gaveUp
-                                ? 'Disconnected'
-                                : s.lastError ?? 'Connection lost',
-                            style: TextStyle(
-                              color: terminalStatusBannerForegroundColor(
-                                colorScheme,
-                              ),
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          key: const Key('reconnectButton'),
-                          onPressed: widget.onReconnect,
-                          child: const Text('Reconnect'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, cons) {
-                    final h = (cons.maxHeight + rawInset - settledInset)
-                        .clamp(0.0, double.infinity);
-                    return ClipRect(
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: h,
-                        maxHeight: h,
-                        child: body,
                       ),
-                    );
-                  },
-                ),
-              ),
-              if (!connecting)
-                ListenableBuilder(
-                  listenable: AppPreferences.instance,
-                  builder: (context, _) => KeyboardUp(
-                   builder: (context, keyboardUp) {
-                    final mode = AppPreferences.instance.extraKeysBar;
-                    final show = switch (mode) {
-                      'always' => true,
-                      'never' => false,
-                      _ => keyboardUp,
-                    };
-                    // No animation of its own: the bar follows the keyboard
-                    // inset in the same frame, so nothing lags behind it.
-                    if (!show) return const SizedBox.shrink();
-                    // Only the bar follows Ctrl/Alt, not the terminal view.
-                    return ListenableBuilder(
-                      listenable: Listenable.merge([_ctrlN, _altN]),
-                      builder: (context, _) => TerminalExtraKeysBar(
-                        ctrl: _ctrlN.value,
-                        alt: _altN.value,
-                        onKey: _sendSpecialKey,
-                        onText: _sendShortcutText,
-                        onToggleCtrl: _tapCtrl,
-                        onToggleAlt: _tapAlt,
-                        onFocusKeyboard: _focusKeyboard,
-                        onToggleKeyboard: _toggleKeyboard,
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, cons) {
+                          final h = (cons.maxHeight + rawInset - settledInset)
+                              .clamp(0.0, double.infinity);
+                          return ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.topCenter,
+                              minHeight: h,
+                              maxHeight: h,
+                              child: body,
+                            ),
+                          );
+                        },
                       ),
-                    );
-                   },
-                  ),
+                    ),
+                    if (!connecting)
+                      ListenableBuilder(
+                        listenable: AppPreferences.instance,
+                        builder: (context, _) => KeyboardUp(
+                          builder: (context, keyboardUp) {
+                            final mode = AppPreferences.instance.extraKeysBar;
+                            final show = switch (mode) {
+                              'always' => true,
+                              'never' => false,
+                              _ => keyboardUp,
+                            };
+                            // No animation of its own: the bar follows the keyboard
+                            // inset in the same frame, so nothing lags behind it.
+                            if (!show) return const SizedBox.shrink();
+                            // Only the bar follows Ctrl/Alt, not the terminal view.
+                            return ListenableBuilder(
+                              listenable: Listenable.merge([_ctrlN, _altN]),
+                              builder: (context, _) => TerminalExtraKeysBar(
+                                ctrl: _ctrlN.value,
+                                alt: _altN.value,
+                                onKey: _sendSpecialKey,
+                                onText: _sendShortcutText,
+                                onToggleCtrl: _tapCtrl,
+                                onToggleAlt: _tapAlt,
+                                onFocusKeyboard: _focusKeyboard,
+                                onToggleKeyboard: _toggleKeyboard,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-          );
-          },
+              );
+            },
           ),
         );
       },

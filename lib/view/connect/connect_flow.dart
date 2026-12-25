@@ -193,10 +193,7 @@ class _StepRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.s8),
           Expanded(
-            child: Text(
-              _stepLabel(step, sftp),
-              style: TextStyle(color: text),
-            ),
+            child: Text(_stepLabel(step, sftp), style: TextStyle(color: text)),
           ),
           Text(
             word,
@@ -442,7 +439,9 @@ class _SecretViewState extends State<_SecretView> {
               tooltip: _hide
                   ? (isPass ? 'Show password' : 'Show passphrase')
                   : (isPass ? 'Hide password' : 'Hide passphrase'),
-              icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+              icon: Icon(
+                _hide ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+              ),
               onPressed: () => setState(() => _hide = !_hide),
             ),
           ),

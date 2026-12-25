@@ -53,9 +53,9 @@ mixin SaveGuard<T extends StatefulWidget> on State<T> {
       await save();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(saveErrorMessage(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(saveErrorMessage(e))));
       }
     } finally {
       if (mounted) {

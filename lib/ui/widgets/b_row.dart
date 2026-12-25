@@ -70,7 +70,9 @@ class BRow extends StatelessWidget {
             highlightColor: b.surf2,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                border: divider ? Border(bottom: BorderSide(color: b.line)) : null,
+                border: divider
+                    ? Border(bottom: BorderSide(color: b.line))
+                    : null,
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: AppSize.hit),

@@ -208,10 +208,7 @@ class _ForwardEditorState extends State<ForwardEditor>
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _explain[_kind]!,
-                  style: TextStyle(color: b.fg2),
-                ),
+                child: Text(_explain[_kind]!, style: TextStyle(color: b.fg2)),
               ),
               EditorSection(
                 children: [

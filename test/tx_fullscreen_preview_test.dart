@@ -190,7 +190,11 @@ void main() {
     await tester.runAsync(() async {
       t = await _open(const Host(id: 'h1', label: 'alpha', address: 'a'));
       final conn = Ui2Connection(
-        ChmodSftp(files: {'/readme.txt': [104, 105]}),
+        ChmodSftp(
+          files: {
+            '/readme.txt': [104, 105],
+          },
+        ),
       );
       f = SessionManager.instance.create(
         const Host(id: 'h2', label: 'beta', address: 'b'),

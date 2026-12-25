@@ -91,39 +91,42 @@ class KeychainPage extends StatelessWidget {
 }
 
 /// "New SSH key": Generate, Paste, or Import from a file.
-Future<void> showNewKeySheet(BuildContext context) => showBActionSheet(context, [
-  BSheetItem(
-    Icons.auto_awesome_rounded,
-    'Generate',
-    () => pushPage<void>(context, const KeyGenerateEditor()),
-    key: const Key('keyGenerate'),
-  ),
-  BSheetItem(
-    Icons.content_paste_rounded,
-    'Paste',
-    () => pushPage<void>(context, const KeyImportEditor()),
-    key: const Key('keyPaste'),
-  ),
-  BSheetItem(Icons.upload_file_rounded, 'Import from file', () async {
-    String? text;
-    try {
-      final f = await FilePicker.pickFile(dialogTitle: 'Choose a private key');
-      if (f?.path != null) {
-        text = await File(f!.path!).readAsString();
-      }
-    } on Object catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not read the file: $e')));
-      }
-      return;
-    }
-    if (text != null && context.mounted) {
-      await pushPage<void>(context, KeyImportEditor(initialText: text));
-    }
-  }, key: const Key('keyFile')),
-], title: 'New SSH key');
+Future<void> showNewKeySheet(BuildContext context) =>
+    showBActionSheet(context, [
+      BSheetItem(
+        Icons.auto_awesome_rounded,
+        'Generate',
+        () => pushPage<void>(context, const KeyGenerateEditor()),
+        key: const Key('keyGenerate'),
+      ),
+      BSheetItem(
+        Icons.content_paste_rounded,
+        'Paste',
+        () => pushPage<void>(context, const KeyImportEditor()),
+        key: const Key('keyPaste'),
+      ),
+      BSheetItem(Icons.upload_file_rounded, 'Import from file', () async {
+        String? text;
+        try {
+          final f = await FilePicker.pickFile(
+            dialogTitle: 'Choose a private key',
+          );
+          if (f?.path != null) {
+            text = await File(f!.path!).readAsString();
+          }
+        } on Object catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not read the file: $e')),
+            );
+          }
+          return;
+        }
+        if (text != null && context.mounted) {
+          await pushPage<void>(context, KeyImportEditor(initialText: text));
+        }
+      }, key: const Key('keyFile')),
+    ], title: 'New SSH key');
 
 Future<SshKey> _saveKeyInfo(
   KeyInfo info, {

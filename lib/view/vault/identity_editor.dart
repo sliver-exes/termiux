@@ -102,8 +102,9 @@ class _IdentityEditorState extends State<IdentityEditor>
                     decoration: InputDecoration(
                       labelText: 'Password',
                       suffixIcon: IconButton(
-                        tooltip:
-                            _showPassword ? 'Hide password' : 'Show password',
+                        tooltip: _showPassword
+                            ? 'Hide password'
+                            : 'Show password',
                         icon: Icon(
                           _showPassword
                               ? Icons.visibility_off_outlined

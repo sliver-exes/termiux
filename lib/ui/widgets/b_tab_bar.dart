@@ -36,7 +36,8 @@ class _BTabBarState extends State<BTabBar> {
   @override
   void didUpdateWidget(BTabBar old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index || old.labels.length != widget.labels.length) {
+    if (old.index != widget.index ||
+        old.labels.length != widget.labels.length) {
       _reveal();
     }
   }
@@ -113,9 +114,7 @@ class _BTabBarState extends State<BTabBar> {
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s12,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12),
                   child: Center(
                     child: Text(
                       widget.labels[i],

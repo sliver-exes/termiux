@@ -67,16 +67,26 @@ void main() {
   testWidgets('BBackLabel.leadingWidth grows with text scale', (t) async {
     late double w1, w2;
     await t.pumpWidget(
-      _host(Builder(builder: (c) {
-        w1 = BBackLabel.leadingWidth(c, 'Settings');
-        return const SizedBox();
-      })),
+      _host(
+        Builder(
+          builder: (c) {
+            w1 = BBackLabel.leadingWidth(c, 'Settings');
+            return const SizedBox();
+          },
+        ),
+      ),
     );
     await t.pumpWidget(
-      _host(Builder(builder: (c) {
-        w2 = BBackLabel.leadingWidth(c, 'Settings');
-        return const SizedBox();
-      }), scale: 2, width: 800),
+      _host(
+        Builder(
+          builder: (c) {
+            w2 = BBackLabel.leadingWidth(c, 'Settings');
+            return const SizedBox();
+          },
+        ),
+        scale: 2,
+        width: 800,
+      ),
     );
     expect(w2, greaterThan(w1));
   });

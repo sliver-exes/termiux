@@ -102,7 +102,8 @@ class _SessionTab extends StatelessWidget {
 
   Future<void> _closeMenu(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (box == null || overlay == null) return;
     final pos = RelativeRect.fromRect(
       box.localToGlobal(Offset.zero, ancestor: overlay) & const Size(1, 1),

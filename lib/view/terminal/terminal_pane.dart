@@ -526,12 +526,16 @@ class _TerminalPaneState extends State<TerminalPane> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'Reconnecting… (attempt ${s.reconnect.attempt})',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: terminalStatusBannerForegroundColor(
-                              colorScheme,
+                        Expanded(
+                          child: Text(
+                            'Reconnecting… (attempt ${s.reconnect.attempt})',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: terminalStatusBannerForegroundColor(
+                                colorScheme,
+                              ),
                             ),
                           ),
                         ),

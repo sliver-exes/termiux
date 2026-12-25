@@ -50,12 +50,7 @@ class _Pane extends ChangeNotifier {
 /// Selected items of one pane are copied into the other pane's folder
 /// directly from server to server; the phone relay is a warned fallback.
 class DualSftpScreen extends StatefulWidget {
-  const DualSftpScreen({
-    super.key,
-    this.hosts,
-    this.connect,
-    this.controller,
-  });
+  const DualSftpScreen({super.key, this.hosts, this.connect, this.controller});
 
   final List<Host>? hosts;
 
@@ -435,43 +430,44 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     body: SafeArea(
       top: false,
       child: LayoutBuilder(
-      builder: (context, box) {
-        if (box.maxWidth >= 720) {
-          return Row(
+        builder: (context, box) {
+          if (box.maxWidth >= 720) {
+            return Row(
+              children: [
+                Expanded(child: _paneView(0)),
+                VerticalDivider(width: 1, color: context.b.line),
+                Expanded(child: _paneView(1)),
+              ],
+            );
+          }
+          return Column(
             children: [
-              Expanded(child: _paneView(0)),
-              VerticalDivider(width: 1, color: context.b.line),
-              Expanded(child: _paneView(1)),
-            ],
-          );
-        }
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.s8),
-              child: ListenableBuilder(
-                listenable: _anyPane,
-                builder: (_, _) => SegmentedButton<int>(
-                  key: const Key('paneToggle'),
-                  segments: [
-                    ButtonSegment(value: 0, label: Text(_title(0))),
-                    ButtonSegment(value: 1, label: Text(_title(1))),
-                  ],
-                  selected: {_active},
-                  onSelectionChanged: (s) => setState(() => _active = s.first),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.s8),
+                child: ListenableBuilder(
+                  listenable: _anyPane,
+                  builder: (_, _) => SegmentedButton<int>(
+                    key: const Key('paneToggle'),
+                    segments: [
+                      ButtonSegment(value: 0, label: Text(_title(0))),
+                      ButtonSegment(value: 1, label: Text(_title(1))),
+                    ],
+                    selected: {_active},
+                    onSelectionChanged: (s) =>
+                        setState(() => _active = s.first),
+                  ),
                 ),
               ),
-            ),
-            // Both panes stay alive so the hidden one keeps its scroll.
-            Expanded(
-              child: IndexedStack(
-                index: _active,
-                children: [_paneView(0), _paneView(1)],
+              // Both panes stay alive so the hidden one keeps its scroll.
+              Expanded(
+                child: IndexedStack(
+                  index: _active,
+                  children: [_paneView(0), _paneView(1)],
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
       ),
     ),
     bottomNavigationBar: ListenableBuilder(
@@ -498,7 +494,10 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s12,
+            vertical: AppSpace.s8,
+          ),
           child: Row(
             children: [
               Flexible(child: Text('${a.selected.length} selected')),
@@ -526,10 +525,8 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     );
   }
 
-  Widget _paneView(int i) => ListenableBuilder(
-    listenable: _panes[i],
-    builder: (_, _) => _paneBody(i),
-  );
+  Widget _paneView(int i) =>
+      ListenableBuilder(listenable: _panes[i], builder: (_, _) => _paneBody(i));
 
   Widget _paneBody(int i) {
     final pane = _panes[i];
@@ -618,10 +615,10 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     }
     if (pane.entries.isEmpty) {
       return const BEmptyState(
-      icon: Icons.folder_open_rounded,
-      title: 'Empty folder',
-      text: 'There are no files here.',
-    );
+        icon: Icons.folder_open_rounded,
+        title: 'Empty folder',
+        text: 'There are no files here.',
+      );
     }
     final b = context.b;
     final extent = MediaQuery.textScalerOf(context).scale(_rowHeight);

@@ -29,7 +29,11 @@ class SftpBreadcrumb extends StatelessWidget {
     } else {
       crumbs.add(('/', '/', const Key('crumb_root')));
     }
-    for (var i = parts.length > 2 ? parts.length - 2 : 0; i < parts.length; i++) {
+    for (
+      var i = parts.length > 2 ? parts.length - 2 : 0;
+      i < parts.length;
+      i++
+    ) {
       crumbs.add((parts[i], targets[i], Key('crumb_${targets[i]}')));
     }
     if (parts.isEmpty) {
@@ -45,7 +49,11 @@ class SftpBreadcrumb extends StatelessWidget {
             width: 4,
             child: OverflowBox(
               maxWidth: 20,
-              child: Icon(Icons.chevron_right_rounded, size: 20, color: b.fg3Text),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: b.fg3Text,
+              ),
             ),
           ),
         );
@@ -84,9 +92,9 @@ class SftpBreadcrumb extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(left: 4),
         child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        reverse: true,
-        child: Row(children: children),
+          scrollDirection: Axis.horizontal,
+          reverse: true,
+          child: Row(children: children),
         ),
       ),
     );

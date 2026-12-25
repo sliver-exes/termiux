@@ -175,8 +175,12 @@ class _SftpScreenState extends State<SftpScreen> {
   List<SftpEntry> get _visible {
     final q = _query.value;
     final key = (_entries, _sort, _showHidden, q);
-    if (_visibleKey case (final List<SftpEntry> e, final SftpSort s, final bool h, final String t)
-        when identical(e, _entries) && s == _sort && h == _showHidden && t == q) {
+    if (_visibleKey case (
+      final List<SftpEntry> e,
+      final SftpSort s,
+      final bool h,
+      final String t,
+    ) when identical(e, _entries) && s == _sort && h == _showHidden && t == q) {
       return _visibleCache;
     }
     _visibleKey = key;
@@ -511,7 +515,11 @@ class _SftpScreenState extends State<SftpScreen> {
                     () => unawaited(_download(e)),
                   ),
                   if (e.size <= 262144)
-                    tile(Icons.edit_note_rounded, 'Edit', () => unawaited(_edit(e))),
+                    tile(
+                      Icons.edit_note_rounded,
+                      'Edit',
+                      () => unawaited(_edit(e)),
+                    ),
                 ],
                 tile(
                   Icons.drive_file_rename_outline_rounded,
@@ -564,8 +572,11 @@ class _SftpScreenState extends State<SftpScreen> {
     final h = scaler.scale(AppSize.hit);
     final compact =
         scaler.scale(1) > 1.3 || MediaQuery.sizeOf(context).width < 400;
-    Widget box(Widget child, {double width = 48}) =>
-        SizedBox(width: width, height: h, child: Center(child: child));
+    Widget box(Widget child, {double width = 48}) => SizedBox(
+      width: width,
+      height: h,
+      child: Center(child: child),
+    );
     if (_selected.isNotEmpty) {
       return SizedBox(
         height: h,
@@ -653,7 +664,10 @@ class _SftpScreenState extends State<SftpScreen> {
       child: Row(
         children: [
           Expanded(
-            child: SftpBreadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
+            child: SftpBreadcrumb(
+              path: _path,
+              onGo: (d) => unawaited(_load(d)),
+            ),
           ),
           if (!picking && compact)
             box(
@@ -716,7 +730,9 @@ class _SftpScreenState extends State<SftpScreen> {
           case 'selectAll':
             _sel.value = {..._selected, for (final e in _visible) e.name};
           case 'invert':
-            _sel.value = {for (final e in _visible) e.name}.difference(_selected);
+            _sel.value = {
+              for (final e in _visible) e.name,
+            }.difference(_selected);
           default:
             if (v.startsWith('extra:')) {
               widget.extraActions[int.parse(v.substring(6))].onTap();
@@ -724,7 +740,10 @@ class _SftpScreenState extends State<SftpScreen> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'mkdir', child: BMenuRow(Icons.create_new_folder_rounded, 'New folder')),
+        const PopupMenuItem(
+          value: 'mkdir',
+          child: BMenuRow(Icons.create_new_folder_rounded, 'New folder'),
+        ),
         const PopupMenuDivider(),
         const PopupMenuItem(
           key: Key('sftpSelectAll'),
@@ -758,7 +777,10 @@ class _SftpScreenState extends State<SftpScreen> {
           checked: _showHidden,
           child: const Text('Show hidden files'),
         ),
-        const PopupMenuItem(value: 'refresh', child: BMenuRow(Icons.refresh_rounded, 'Refresh')),
+        const PopupMenuItem(
+          value: 'refresh',
+          child: BMenuRow(Icons.refresh_rounded, 'Refresh'),
+        ),
         if (widget.extraActions.isNotEmpty) const PopupMenuDivider(),
         for (var i = 0; i < widget.extraActions.length; i++)
           PopupMenuItem(
@@ -790,103 +812,103 @@ class _SftpScreenState extends State<SftpScreen> {
           ? 'Select'
           : null,
       child: InkWell(
-      key: Key('sftpEntry_${e.name}'),
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: b.surf2,
-      onTap: () {
-        if (_selected.isNotEmpty) {
-          _toggleSelect(e);
-        } else if (e.isDirectory) {
-          unawaited(_load(joinRemote(_path, e.name)));
-        } else if (widget.onPick == null) {
-          _actions(e);
-        }
-      },
-      onLongPress: widget.onPick != null
-          ? null
-          : widget.onTransfer != null
-          ? () => _toggleSelect(e)
-          : () => _actions(e),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: picked ? b.accentSoft : null,
-          border: Border(bottom: BorderSide(color: b.line)),
-        ),
-        child: SizedBox(
-          height: _rowHeight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.screen),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: AppSize.rowIcon,
-                  child: _selected.isNotEmpty
-                      ? ExcludeSemantics(
-                          child: Checkbox(
-                            key: Key('sftpCheck_${e.name}'),
-                            value: picked,
-                            onChanged: (_) => _toggleSelect(e),
-                          ),
-                        )
-                      : Icon(
-                          e.isDirectory
-                              ? Icons.folder_rounded
-                              : e.isSymlink
-                              ? Icons.link_rounded
-                              : Icons.insert_drive_file_rounded,
-                          size: 22,
-                          color: e.isDirectory ? b.accentText : b.fg2,
-                        ),
-                ),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              e.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.titleMedium!.copyWith(
-                                color: b.fg,
-                                fontFamily: AppFont.mono,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
+        key: Key('sftpEntry_${e.name}'),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: b.surf2,
+        onTap: () {
+          if (_selected.isNotEmpty) {
+            _toggleSelect(e);
+          } else if (e.isDirectory) {
+            unawaited(_load(joinRemote(_path, e.name)));
+          } else if (widget.onPick == null) {
+            _actions(e);
+          }
+        },
+        onLongPress: widget.onPick != null
+            ? null
+            : widget.onTransfer != null
+            ? () => _toggleSelect(e)
+            : () => _actions(e),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: picked ? b.accentSoft : null,
+            border: Border(bottom: BorderSide(color: b.line)),
+          ),
+          child: SizedBox(
+            height: _rowHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.screen),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: AppSize.rowIcon,
+                    child: _selected.isNotEmpty
+                        ? ExcludeSemantics(
+                            child: Checkbox(
+                              key: Key('sftpCheck_${e.name}'),
+                              value: picked,
+                              onChanged: (_) => _toggleSelect(e),
                             ),
+                          )
+                        : Icon(
+                            e.isDirectory
+                                ? Icons.folder_rounded
+                                : e.isSymlink
+                                ? Icons.link_rounded
+                                : Icons.insert_drive_file_rounded,
+                            size: 22,
+                            color: e.isDirectory ? b.accentText : b.fg2,
                           ),
-                          if (!e.isDirectory) ...[
-                            const SizedBox(width: AppSpace.s8),
-                            Text(_size(e.size), style: mono),
-                          ],
-                        ],
-                      ),
-                      if (perm.isNotEmpty || date.isNotEmpty)
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                         Row(
                           children: [
                             Expanded(
                               child: Text(
-                                perm,
+                                e.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: mono,
+                                style: theme.titleMedium!.copyWith(
+                                  color: b.fg,
+                                  fontFamily: AppFont.mono,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
-                            Text(date, style: mono),
+                            if (!e.isDirectory) ...[
+                              const SizedBox(width: AppSpace.s8),
+                              Text(_size(e.size), style: mono),
+                            ],
                           ],
                         ),
-                    ],
+                        if (perm.isNotEmpty || date.isNotEmpty)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  perm,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: mono,
+                                ),
+                              ),
+                              Text(date, style: mono),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -909,7 +931,11 @@ class _SftpScreenState extends State<SftpScreen> {
               children: [
                 SizedBox(
                   width: AppSize.rowIcon,
-                  child: Icon(Icons.folder_rounded, size: 22, color: b.accentText),
+                  child: Icon(
+                    Icons.folder_rounded,
+                    size: 22,
+                    color: b.accentText,
+                  ),
                 ),
                 const SizedBox(width: AppSpace.s12),
                 Text(

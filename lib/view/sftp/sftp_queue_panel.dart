@@ -128,9 +128,7 @@ class _JobRow extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  job.upload
-                      ? Icons.upload_rounded
-                      : Icons.download_rounded,
+                  job.upload ? Icons.upload_rounded : Icons.download_rounded,
                   size: 20,
                   color: b.fg2,
                 ),

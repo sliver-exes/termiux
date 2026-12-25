@@ -639,7 +639,9 @@ impl SshSession {
                 r = &mut run => r?,
                 _ = tokio::time::sleep(Duration::from_secs(timeout_secs as u64)) => {
                     token.cancel();
-                    let _ = run.await;
+                    // Bounded: cancel is only observed once the exec loop runs,
+                    // so a stalled open/send must not hang the timeout path.
+                    let _ = tokio::time::timeout(Duration::from_secs(5), run).await;
                     return Err(TxError::Ssh(format!("command timed out after {timeout_secs}s")));
                 }
             }

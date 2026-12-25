@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/ssh/tx_error_message.dart';
 import 'package:termiux/src/rust/api/common.dart' as rc;
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/sftp.dart' as rs;
@@ -33,7 +34,7 @@ class RustSftpClient implements SftpClient {
     try {
       return await f();
     } on TxError catch (e) {
-      throw SftpException(e.toString());
+      throw SftpException(txErrorMessage(e));
     }
   }
 
@@ -61,7 +62,11 @@ class RustSftpClient implements SftpClient {
 
   @override
   Stream<Uint8List> read(String path, {int offset = 0}) =>
-      _h.readStream(path: path, offset: BigInt.from(offset));
+      _h.readStream(path: path, offset: BigInt.from(offset)).handleError((
+        Object e,
+      ) {
+        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
+      });
 
   @override
   Future<void> write(
@@ -95,7 +100,7 @@ class RustSftpClient implements SftpClient {
       _g(() => _h.rename(from: from, to: to));
 
   @override
-  Future<void> close() => _h.close();
+  Future<void> close() => _g(() => _h.close());
 
   /// Deletes a file or a whole directory tree (links are not followed).
   Future<void> deleteRecursive(String path) =>
@@ -146,6 +151,6 @@ class RustSftpClient implements SftpClient {
       .map((p) => SftpProgress(p.transferred.toInt(), p.total.toInt(), p.done))
       .handleError((Object e) {
         if (e is TxError_Cancelled) throw const SftpException('Cancelled');
-        throw e is TxError ? SftpException(e.toString()) : e;
+        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
       });
 }

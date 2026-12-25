@@ -4,6 +4,7 @@ import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/ssh/remote_ops.dart';
 import 'package:termiux/ssh/rust_ssh_connector.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ssh/tx_error_message.dart';
 
 void main() {
   group('mapTxError', () {
@@ -46,5 +47,13 @@ void main() {
       RustVaultCrypto(memoryKib: 1024, iterations: 2, parallelism: 4).kdf,
       'argon2id;m=1024;t=2;p=4',
     );
+  });
+
+  group('txErrorMessage', () {
+    test('matches the Rust Display text, not the debug string', () {
+      expect(txErrorMessage(const TxError.authFailed()), 'Authentication failed');
+      expect(txErrorMessage(const TxError.sftp('no such file')), 'SFTP error: no such file');
+      expect(txErrorMessage(const TxError.cancelled()), 'Cancelled');
+    });
   });
 }

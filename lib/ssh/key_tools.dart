@@ -1,6 +1,7 @@
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/keys.dart' as rk;
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ssh/tx_error_message.dart';
 
 enum GeneratedKeyKind { ed25519, rsa4096 }
 
@@ -56,7 +57,7 @@ class KeyTools {
         ),
       );
     } on TxError catch (e) {
-      throw SshException(e.toString());
+      throw SshException(txErrorMessage(e));
     }
   }
 
@@ -70,7 +71,7 @@ class KeyTools {
     } on TxError_WrongPassphrase {
       throw const SshKeyPassphraseException(wrong: true);
     } on TxError catch (e) {
-      throw SshException(e.toString());
+      throw SshException(txErrorMessage(e));
     }
   }
 

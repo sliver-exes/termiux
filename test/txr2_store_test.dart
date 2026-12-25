@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
+import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/data/store/record_repository.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
 
@@ -124,5 +126,30 @@ void main() {
     expect(r.type, RecordType.unknown);
     expect(r.toJson()['type'], 'newer');
     expect(RecordType.tryFromName('newer'), isNull);
+  });
+
+  test('watch builds the typed list once per change for all listeners', () async {
+    final s = RecordStore(file: file, secrets: secrets, writeDelay: Duration.zero);
+    await s.open();
+    var builds = 0;
+    final repo = RecordRepository<Snippet>(s, RecordType.snippet, (r) {
+      builds++;
+      return Snippet.fromRecord(r);
+    });
+    final a = <int>[];
+    final b = <int>[];
+    final subA = repo.watch().listen((l) => a.add(l.length));
+    final subB = repo.watch().listen((l) => b.add(l.length));
+    await Future<void>.delayed(Duration.zero);
+    expect(a, [0]);
+    expect(b, [0]);
+    await s.upsert(RecordType.snippet, {'name': 'x', 'command': 'ls'});
+    await Future<void>.delayed(Duration.zero);
+    expect(a.last, 1);
+    expect(b.last, 1);
+    // One record mapped once for the two listeners.
+    expect(builds, 1);
+    await subA.cancel();
+    await subB.cancel();
   });
 }

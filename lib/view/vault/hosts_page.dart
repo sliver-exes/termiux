@@ -7,6 +7,8 @@ import 'package:termiux/core/ui/os_icons.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_input.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/dual_sftp_screen.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
@@ -60,7 +62,7 @@ class HostsPage extends StatelessWidget {
             title: g.name,
             subtitle: _count(hosts.where((h) => h.groupId == g.id).length),
             subtitleIcon: Icons.dns_rounded,
-            leading: const TxIconTile(icon: Icons.dashboard_rounded),
+            leading: const TxIconTile(icon: Icons.dashboard_rounded, size: 30),
             section: 'Groups',
             updatedAt: updated(g.id),
             onOpen: (ctx) => Navigator.of(ctx).push(
@@ -78,7 +80,7 @@ class HostsPage extends StatelessWidget {
             title: h.label.isEmpty ? h.address : h.label,
             subtitle: _subtitle(h),
             subtitleIcon: Icons.terminal_rounded,
-            leading: OsTile(osId: h.osId, size: 40),
+            leading: OsTile(osId: h.osId, size: 30),
             section: 'Hosts',
             searchText: '${h.address} ${h.username} ${h.tags.join(' ')}',
             tags: h.tags,
@@ -235,20 +237,19 @@ class _HostsEmptyState extends State<_HostsEmpty> {
 
   @override
   Widget build(BuildContext context) {
-    return EmptyState(
+    return BEmptyState(
       icon: Icons.dns_rounded,
       title: 'Create host',
       text: 'Save your connection details as hosts to connect in one tap.',
       actionLabel: 'Continue',
       onAction: _continue,
-      child: TextField(
+      child: BInput(
         key: const Key('quickHostField'),
         controller: _controller,
         textInputAction: TextInputAction.go,
         onSubmitted: (_) => _continue(),
-        decoration: const InputDecoration(
-          labelText: 'Type IP address or hostname',
-        ),
+        labelText: 'Type IP address or hostname',
+        mono: true,
       ),
     );
   }

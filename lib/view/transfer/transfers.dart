@@ -110,12 +110,21 @@ class _Watch {
 /// connection is open. Killing the app never stops a copy; on the next start
 /// the records come back as running and can be re-attached.
 class TransfersController extends ChangeNotifier {
-  TransfersController({this.pollInterval = const Duration(seconds: 3)});
+  TransfersController({
+    this.pollInterval = const Duration(seconds: 3),
+    this.saveDelay = const Duration(milliseconds: 500),
+  });
 
   static final TransfersController instance = TransfersController();
   static const _key = 'termiux.transfers.v1';
 
   final Duration pollInterval;
+
+  /// Changes made within this window are saved with one write.
+  final Duration saveDelay;
+
+  /// Finished records kept in the saved list (running ones are always kept).
+  static const maxFinished = 200;
   final List<TransferRecord> records = [];
   final Map<String, _Watch> _watching = {};
   final Map<String, int> _failures = {};
@@ -149,12 +158,36 @@ class TransfersController extends ChangeNotifier {
     }
   }
 
+  Timer? _saveTimer;
+
+  /// Schedules a save; calls within [saveDelay] share one write.
   Future<void> _save() async {
+    _saveTimer ??= Timer(saveDelay, () {
+      _saveTimer = null;
+      unawaited(_writeNow());
+    });
+  }
+
+  /// Saves now (also what [dispose] does with a pending save).
+  Future<void> flushSave() async {
+    if (_saveTimer == null) return;
+    _saveTimer!.cancel();
+    _saveTimer = null;
+    await _writeNow();
+  }
+
+  Future<void> _writeNow() async {
     try {
+      // Newest first: keep every running copy and the latest finished ones.
+      var finished = 0;
+      final keep = [
+        for (final r in records)
+          if (r.isRunning || ++finished <= maxFinished) r,
+      ];
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _key,
-        jsonEncode([for (final r in records) r.toJson()]),
+        jsonEncode([for (final r in keep) r.toJson()]),
       );
     } on Object {
       // Persistence is best effort.
@@ -313,6 +346,7 @@ class TransfersController extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    if (_saveTimer != null) unawaited(flushSave());
     super.dispose();
   }
 }

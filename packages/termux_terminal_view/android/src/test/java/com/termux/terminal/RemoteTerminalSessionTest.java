@@ -10,6 +10,8 @@ import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class RemoteTerminalSessionTest {
 
@@ -35,6 +37,7 @@ public class RemoteTerminalSessionTest {
 
     private NoopClient client;
     private ByteArrayOutputStream input;
+    private List<byte[]> chunks;
     private int cols, rows, resizes;
     private RemoteTerminalSession session;
 
@@ -42,9 +45,10 @@ public class RemoteTerminalSessionTest {
     public void setUp() {
         client = new NoopClient();
         input = new ByteArrayOutputStream();
+        chunks = new ArrayList<>();
         resizes = 0;
         session = new RemoteTerminalSession(1000, client, new RemoteTerminalSession.Listener() {
-            @Override public void onInput(byte[] data) { input.write(data, 0, data.length); }
+            @Override public void onInput(byte[] data) { input.write(data, 0, data.length); chunks.add(data); }
             @Override public void onResize(int c, int r) { cols = c; rows = r; resizes++; }
         });
     }
@@ -92,6 +96,52 @@ public class RemoteTerminalSessionTest {
         session.appendOutput(b("\033[?2004h"), 0, 8);
         session.getEmulator().paste("a\nb");
         assertEquals("\033[200~a\rb\033[201~", new String(input.toByteArray(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void bracketedPasteIsOneChunk() {
+        session.updateSize(20, 5, 8, 16);
+        session.appendOutput(b("\033[?2004h"), 0, 8);
+        session.getEmulator().paste("a\nb");
+        assertEquals(1, chunks.size());
+        assertArrayEquals(b("\033[200~a\rb\033[201~"), chunks.get(0));
+    }
+
+    @Test
+    public void plainPasteIsTextOnly() {
+        session.updateSize(20, 5, 8, 16);
+        session.getEmulator().paste("a\nb");
+        assertEquals(1, chunks.size());
+        assertArrayEquals(b("a\rb"), chunks.get(0));
+    }
+
+    @Test
+    public void batchInputSendsOneChunk() {
+        session.updateSize(20, 5, 8, 16);
+        session.batchInput(() -> {
+            session.writeCodePoint(false, 'a');
+            session.writeCodePoint(false, '\r');
+            session.writeCodePoint(false, 'b');
+        });
+        assertEquals(1, chunks.size());
+        assertArrayEquals(b("a\rb"), chunks.get(0));
+        session.write("c");
+        assertEquals(2, chunks.size());
+    }
+
+    @Test
+    public void batchInputFlushesWhenTheBodyThrows() {
+        session.updateSize(20, 5, 8, 16);
+        try {
+            session.batchInput(() -> {
+                session.write("x");
+                throw new IllegalStateException("boom");
+            });
+        } catch (IllegalStateException expected) {
+            // the partial write must still go out
+        }
+        assertEquals(1, chunks.size());
+        assertArrayEquals(b("x"), chunks.get(0));
     }
 
     @Test

@@ -372,6 +372,12 @@ public final class TerminalView extends View {
 
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
+                if (text.length() == 0) return;
+                // One IME commit goes out as one chunk, so a multi-line commit is seen (and confirmed) as a whole.
+                mTermSession.batchInput(() -> sendTextToTerminalUnbatched(text));
+            }
+
+            private void sendTextToTerminalUnbatched(CharSequence text) {
                 final int textLengthInChars = text.length();
                 for (int i = 0; i < textLengthInChars; i++) {
                     char firstChar = text.charAt(i);

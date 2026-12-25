@@ -180,6 +180,14 @@ public class TerminalSession extends TerminalOutput {
         if (mShellPid > 0) mTerminalToProcessIOQueue.write(data, offset, count);
     }
 
+    /**
+     * Runs {@code r}, which may write many times. A session that forwards writes one by one can override
+     * this to deliver them together; the default just runs it.
+     */
+    public void batchInput(Runnable r) {
+        r.run();
+    }
+
     /** Write the Unicode code point to the terminal encoded in UTF-8. */
     public void writeCodePoint(boolean prependEscape, int codePoint) {
         if (codePoint > 1114111 || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {

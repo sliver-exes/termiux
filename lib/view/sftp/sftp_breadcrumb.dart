@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
 
 /// Path crumbs: the last two folders, "..." for what is above them.
 class SftpBreadcrumb extends StatelessWidget {
@@ -9,7 +10,8 @@ class SftpBreadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tx = context.tx;
+    final b = context.b;
+    final text = Theme.of(context).textTheme.bodyMedium!;
     final parts = path.split('/').where((s) => s.isNotEmpty).toList();
     final targets = <String>[];
     var acc = '';
@@ -43,7 +45,7 @@ class SftpBreadcrumb extends StatelessWidget {
             width: 4,
             child: OverflowBox(
               maxWidth: 20,
-              child: Icon(Icons.chevron_right_rounded, size: 20, color: tx.muted),
+              child: Icon(Icons.chevron_right_rounded, size: 20, color: b.fg3Text),
             ),
           ),
         );
@@ -51,17 +53,21 @@ class SftpBreadcrumb extends StatelessWidget {
       children.add(
         InkWell(
           key: key,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: b.surf2,
           onTap: () => onGo(target),
           child: SizedBox(
-            height: 46.1,
+            height: 46,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 11),
               child: Center(
                 child: Text(
                   label,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: current ? tx.text : tx.muted,
+                  style: text.copyWith(
+                    fontFamily: AppFont.mono,
+                    fontSize: 12.5,
+                    fontWeight: current ? FontWeight.w600 : FontWeight.w500,
+                    color: current ? b.fg : b.fg2,
                   ),
                 ),
               ),

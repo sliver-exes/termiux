@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
@@ -7,6 +8,9 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/remote_ops.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/transfer/host_session.dart';
 import 'package:termiux/view/transfer/relay.dart';
@@ -55,6 +59,7 @@ class DualSftpScreen extends StatefulWidget {
 }
 
 class _DualSftpScreenState extends State<DualSftpScreen> {
+  static const _rowHeight = 56.0;
   final _panes = [_Pane(), _Pane()];
   int _active = 0;
 
@@ -77,21 +82,32 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   Future<void> _chooseHost(int i) async {
     final host = await showTxSheet<Host>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final h in _hosts)
-              ListTile(
-                key: Key('host-${h.label}'),
-                leading: const TxLeading(Icons.dns_outlined),
-                title: Text(h.label.isEmpty ? h.address : h.label),
-                subtitle: Text(h.address),
-                onTap: () => Navigator.of(ctx).pop(h),
-              ),
-          ],
-        ),
-      ),
+      builder: (ctx) {
+        final hosts = _hosts;
+        return SafeArea(
+          child: SizedBox(
+            height: math.min(hosts.length * _rowHeight, 360),
+            child: ListView.builder(
+              itemExtent: _rowHeight,
+              itemCount: hosts.length,
+              itemBuilder: (_, n) {
+                final h = hosts[n];
+                return BRow(
+                  key: Key('host-${h.label}'),
+                  leading: const Icon(Icons.dns_outlined),
+                  title: h.label.isEmpty ? h.address : h.label,
+                  subtitle: h.address,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.screen,
+                    vertical: 6,
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(h),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
     if (host == null || !mounted) return;
     final connect = widget.connect ?? sftpSessionFor;
@@ -354,13 +370,14 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _transfers,
-    builder: (context, _) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Dual SFTP'),
-        actions: [
-          IconButton(
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Dual SFTP'),
+      actions: [
+        // Only the badge follows the transfers; the panes do not rebuild.
+        ListenableBuilder(
+          listenable: _transfers,
+          builder: (context, _) => IconButton(
             key: const Key('openTransfers'),
             tooltip: 'Transfers',
             onPressed: () => unawaited(openTransfers(context)),
@@ -370,40 +387,40 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
               child: const Icon(Icons.swap_horiz_rounded),
             ),
           ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          if (box.maxWidth >= 720) {
-            return Row(
-              children: [
-                Expanded(child: _paneView(0)),
-                const VerticalDivider(width: 1),
-                Expanded(child: _paneView(1)),
-              ],
-            );
-          }
-          return Column(
+        ),
+      ],
+    ),
+    body: LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= 720) {
+          return Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: SegmentedButton<int>(
-                  key: const Key('paneToggle'),
-                  segments: [
-                    ButtonSegment(value: 0, label: Text(_title(0))),
-                    ButtonSegment(value: 1, label: Text(_title(1))),
-                  ],
-                  selected: {_active},
-                  onSelectionChanged: (s) => setState(() => _active = s.first),
-                ),
-              ),
-              Expanded(child: _paneView(_active)),
+              Expanded(child: _paneView(0)),
+              VerticalDivider(width: 1, color: context.b.line),
+              Expanded(child: _paneView(1)),
             ],
           );
-        },
-      ),
-      bottomNavigationBar: _selectionBar(),
+        }
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.s8),
+              child: SegmentedButton<int>(
+                key: const Key('paneToggle'),
+                segments: [
+                  ButtonSegment(value: 0, label: Text(_title(0))),
+                  ButtonSegment(value: 1, label: Text(_title(1))),
+                ],
+                selected: {_active},
+                onSelectionChanged: (s) => setState(() => _active = s.first),
+              ),
+            ),
+            Expanded(child: _paneView(_active)),
+          ],
+        );
+      },
     ),
+    bottomNavigationBar: _selectionBar(),
   );
 
   String _title(int i) {
@@ -416,11 +433,15 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   Widget? _selectionBar() {
     final a = _panes[_active];
     if (a.selected.isEmpty) return null;
-    return Material(
-      elevation: 8,
+    final b = context.b;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: b.surf,
+        border: Border(top: BorderSide(color: b.line)),
+      ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s8),
           child: Row(
             children: [
               Flexible(child: Text('${a.selected.length} selected')),
@@ -450,26 +471,61 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
 
   Widget _paneView(int i) {
     final pane = _panes[i];
-    final scheme = Theme.of(context).colorScheme;
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
     return Column(
       key: Key('pane$i'),
       children: [
-        ListTile(
-          dense: true,
-          tileColor: scheme.surfaceContainerHighest,
-          leading: IconButton(
-            key: Key('up$i'),
-            icon: const Icon(Icons.arrow_upward_rounded),
-            onPressed: pane.client == null || pane.path == '/'
-                ? null
-                : () => unawaited(_load(i, parentRemote(pane.path))),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: b.surf,
+            border: Border(bottom: BorderSide(color: b.line)),
           ),
-          title: Text(pane.host == null ? 'Choose a host' : pane.path),
-          subtitle: pane.host == null ? null : Text(_name(pane.host!)),
-          trailing: TextButton(
-            key: Key('paneHost$i'),
-            onPressed: () => unawaited(_chooseHost(i)),
-            child: Text(pane.host == null ? 'Host' : 'Change'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSize.hit + 8),
+            child: Row(
+              children: [
+                IconButton(
+                  key: Key('up$i'),
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                  onPressed: pane.client == null || pane.path == '/'
+                      ? null
+                      : () => unawaited(_load(i, parentRemote(pane.path))),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        pane.host == null ? 'Choose a host' : pane.path,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium!.copyWith(
+                          color: b.fg,
+                          fontFamily: AppFont.mono,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (pane.host != null)
+                        Text(
+                          _name(pane.host!),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall!.copyWith(color: b.fg3Text),
+                        ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  key: Key('paneHost$i'),
+                  onPressed: () => unawaited(_chooseHost(i)),
+                  child: Text(pane.host == null ? 'Host' : 'Change'),
+                ),
+                const SizedBox(width: AppSpace.s4),
+              ],
+            ),
           ),
         ),
         Expanded(child: _list(i, pane)),
@@ -500,27 +556,48 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
       text: 'There are no files here.',
     );
     }
+    final b = context.b;
+    final extent = MediaQuery.textScalerOf(context).scale(_rowHeight);
     return ListView.builder(
+      itemExtent: extent,
       itemCount: pane.entries.length,
       itemBuilder: (_, n) {
         final e = pane.entries[n];
         final sel = pane.selected.contains(e.name);
-        return ListTile(
+        return BRow(
           key: Key('entry$i-${e.name}'),
           selected: sel,
-          leading: TxLeading(
-            e.isDirectory ? Icons.folder_outlined : Icons.insert_drive_file_rounded,
+          mono: true,
+          leading: Icon(
+            e.isDirectory
+                ? Icons.folder_outlined
+                : Icons.insert_drive_file_rounded,
+            color: e.isDirectory ? b.accentText : null,
           ),
-          title: Text(e.name),
-          subtitle: e.isDirectory ? null : Text(_size(e.size)),
+          title: e.name,
+          padding: const EdgeInsets.only(left: AppSpace.screen, right: 6),
           onTap: e.isDirectory
               ? () => unawaited(_load(i, joinRemote(pane.path, e.name)))
               : () => _toggle(pane, e),
           onLongPress: () => _toggle(pane, e),
-          trailing: Checkbox(
-            key: Key('sel$i-${e.name}'),
-            value: sel,
-            onChanged: (_) => _toggle(pane, e),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!e.isDirectory)
+                Text(
+                  _size(e.size),
+                  style: TextStyle(
+                    fontFamily: AppFont.mono,
+                    fontSize: 11,
+                    color: b.fg3Text,
+                  ),
+                ),
+              Checkbox(
+                key: Key('sel$i-${e.name}'),
+                value: sel,
+                onChanged: (_) => _toggle(pane, e),
+              ),
+            ],
           ),
         );
       },

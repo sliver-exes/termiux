@@ -22,8 +22,19 @@ class TransferJob extends ChangeNotifier {
   double? get fraction => total <= 0 ? null : (transferred / total).clamp(0, 1);
   bool get active => state == JobState.queued || state == JobState.running;
 
+  static const _minTick = Duration(milliseconds: 100);
+  final Stopwatch _tick = Stopwatch();
+
+  /// State changes notify at once; progress ticks at most 10 times a second
+  /// (the last tick before a state change is never lost: the fields are
+  /// already updated and the state change notifies).
   void _update(void Function() f) {
+    final before = state;
     f();
+    if (state == before && _tick.isRunning && _tick.elapsed < _minTick) return;
+    _tick
+      ..reset()
+      ..start();
     notifyListeners();
   }
 }
@@ -43,10 +54,39 @@ class TransferQueue extends ChangeNotifier {
   TransferJob add(TransferJob job) {
     _pruneFinished();
     jobs.add(job);
-    job.addListener(notifyListeners);
+    _watch(job);
     notifyListeners();
     unawaited(_pump());
     return job;
+  }
+
+  final Map<TransferJob, VoidCallback> _watchers = {};
+
+  /// The queue (header, counts) only cares about state changes; the row of a
+  /// job listens to the job itself for progress.
+  void _watch(TransferJob job) {
+    var seen = job.state;
+    void listener() {
+      if (job.state == seen) return;
+      seen = job.state;
+      notifyListeners();
+    }
+
+    _watchers[job] = listener;
+    job.addListener(listener);
+  }
+
+  @override
+  void dispose() {
+    for (final j in _watchers.keys.toList()) {
+      _unwatch(j);
+    }
+    super.dispose();
+  }
+
+  void _unwatch(TransferJob job) {
+    final l = _watchers.remove(job);
+    if (l != null) job.removeListener(l);
   }
 
   void cancel(TransferJob job) {
@@ -61,13 +101,17 @@ class TransferQueue extends ChangeNotifier {
     jobs.removeWhere((j) {
       if (j.active || finished <= _maxFinished) return false;
       finished--;
-      j.removeListener(notifyListeners);
+      _unwatch(j);
       return true;
     });
   }
 
   void clearFinished() {
-    jobs.removeWhere((j) => !j.active);
+    jobs.removeWhere((j) {
+      if (j.active) return false;
+      _unwatch(j);
+      return true;
+    });
     notifyListeners();
   }
 

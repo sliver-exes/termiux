@@ -98,4 +98,48 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('editor'), findsNothing);
   });
+
+  testWidgets('dirty SaveGuard editor shows exactly one discard dialog', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _Editor()),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(TextField));
+    await t.enterText(find.byType(TextField), 'x');
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await t.tap(find.text('Keep editing'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+  });
+}
+
+class _Editor extends StatefulWidget {
+  const _Editor();
+
+  @override
+  State<_Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<_Editor> with SaveGuard<_Editor> {
+  @override
+  Widget build(BuildContext context) => guardPop(
+    Scaffold(body: TextField(onChanged: (_) => markEdited())),
+  );
 }

@@ -261,6 +261,7 @@ ThemeData buildTermiusTheme({
   required Brightness brightness,
   AccentChoice accent = AccentChoice.blue,
   ColorScheme? dynamicScheme,
+  bool reduceTransparency = true,
 }) {
   final dark = brightness == Brightness.dark;
   final accentColor = accent == AccentChoice.dynamic && dynamicScheme != null
@@ -341,7 +342,7 @@ ThemeData buildTermiusTheme({
       GlassTokens(
         brightness: brightness,
         accent: accentColor,
-        reduceTransparency: true,
+        reduceTransparency: reduceTransparency,
       ),
     ],
     textTheme: text,

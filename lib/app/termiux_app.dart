@@ -24,10 +24,11 @@ class _TermiuxAppState extends State<TermiuxApp> {
   ColorScheme? _darkDynamic;
 
   // Building a theme runs ColorScheme.fromSeed and makes a new ThemeData, so
-  // it is only rebuilt when the accent or the dynamic colours change; other
+  // it is only rebuilt when the accent, the dynamic colours or the transparency
+  // setting change; other
   // preference changes then leave every Theme dependent alone.
-  (Object?, ColorScheme?)? _lightKey;
-  (Object?, ColorScheme?)? _darkKey;
+  (Object?, ColorScheme?, bool)? _lightKey;
+  (Object?, ColorScheme?, bool)? _darkKey;
   ThemeData? _lightTheme;
   ThemeData? _darkTheme;
 
@@ -65,14 +66,15 @@ class _TermiuxAppState extends State<TermiuxApp> {
   @override
   Widget build(BuildContext context) {
     final prefs = AppPreferences.instance;
-    final lightKey = (prefs.accent, _lightDynamic);
-    final darkKey = (prefs.accent, _darkDynamic);
+    final lightKey = (prefs.accent, _lightDynamic, prefs.reduceTransparency);
+    final darkKey = (prefs.accent, _darkDynamic, prefs.reduceTransparency);
     if (_lightTheme == null || _lightKey != lightKey) {
       _lightKey = lightKey;
       _lightTheme = buildTermiusTheme(
         brightness: Brightness.light,
         accent: prefs.accent,
         dynamicScheme: _lightDynamic,
+        reduceTransparency: prefs.reduceTransparency,
       );
     }
     if (_darkTheme == null || _darkKey != darkKey) {
@@ -81,6 +83,7 @@ class _TermiuxAppState extends State<TermiuxApp> {
         brightness: Brightness.dark,
         accent: prefs.accent,
         dynamicScheme: _darkDynamic,
+        reduceTransparency: prefs.reduceTransparency,
       );
     }
 

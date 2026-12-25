@@ -120,7 +120,7 @@ class AppSettingsRepository {
 
   Future<bool> getReduceTransparency() async =>
       (await SharedPreferences.getInstance()).getBool(_reduceTransparencyKey) ??
-      false;
+      true;
 
   Future<void> setReduceTransparency(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(

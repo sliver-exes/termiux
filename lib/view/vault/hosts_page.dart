@@ -184,6 +184,7 @@ class HostsPage extends StatelessWidget {
     return EntryListPage(
       title: group?.name ?? 'Hosts',
       showBack: showBack,
+      backLabel: group == null ? 'Vault' : 'Hosts',
       searchHint: 'Search hosts and groups',
       deleteNoun: 'item',
       deleteMany: s.store.deleteAll,

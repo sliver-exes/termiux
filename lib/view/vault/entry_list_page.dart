@@ -114,6 +114,7 @@ class EntryListPage extends StatefulWidget {
     this.deleteNoun = 'item',
     this.deleteMany,
     this.showBack = true,
+    this.backLabel = 'Vault',
   });
 
   final String title;
@@ -134,6 +135,9 @@ class EntryListPage extends StatefulWidget {
   /// each row's own [ListEntry.delete] runs in turn.
   final Future<void> Function(List<String> ids)? deleteMany;
   final bool showBack;
+
+  /// Text next to the back arrow: the title of the page that pushed this one.
+  final String backLabel;
 
   @override
   State<EntryListPage> createState() => _EntryListPageState();
@@ -408,9 +412,9 @@ class _EntryListPageState extends State<EntryListPage> {
     return AppBar(
       automaticallyImplyLeading: false,
       leadingWidth: widget.showBack
-          ? BBackLabel.leadingWidth(context, 'Vault')
+          ? BBackLabel.leadingWidth(context, widget.backLabel)
           : null,
-      leading: widget.showBack ? const BBackLabel('Vault') : null,
+      leading: widget.showBack ? BBackLabel(widget.backLabel) : null,
       title: Text(widget.title),
       actions: [
         IconButton(

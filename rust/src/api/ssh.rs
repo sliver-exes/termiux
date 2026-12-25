@@ -5,8 +5,8 @@ use std::{
     future::Future,
     pin::Pin,
     sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc, Mutex as StdMutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Mutex as StdMutex, Weak,
     },
     time::{Duration, Instant},
 };
@@ -18,9 +18,10 @@ use russh::{
     Channel, ChannelMsg,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
-    sync::{mpsc, watch, Mutex},
+    sync::{mpsc, watch, Mutex, Semaphore},
+    task::JoinSet,
 };
 
 use super::common::{lock, CancelToken};
@@ -73,6 +74,8 @@ pub struct ExecResult {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub exit_code: Option<u32>,
+    /// The output hit the size cap and was cut; the command was closed.
+    pub truncated: bool,
 }
 
 /// Decision helper for TOFU / known hosts (the persistent list lives in Dart).
@@ -220,6 +223,68 @@ struct Client {
     accepted: Option<String>,
     forwards: ForwardMap,
     closed: Arc<watch::Sender<bool>>,
+    /// Per-connection tasks of remote forwards; dropped (aborted) with the session.
+    tasks: Arc<StdMutex<JoinSet<()>>>,
+}
+
+impl Drop for Client {
+    /// The session loop ended by any path: wake every `wait_closed`.
+    fn drop(&mut self) {
+        self.closed.send_replace(true);
+    }
+}
+
+/// Longest the local target of a remote forward may take to accept a connection.
+#[frb(ignore)]
+const REMOTE_DIAL_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest a SOCKS5 client may take to finish its handshake.
+#[frb(ignore)]
+const SOCKS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest the SSH server may take to open the channel for a SOCKS5 CONNECT.
+#[frb(ignore)]
+const SOCKS_OPEN_TIMEOUT: Duration = Duration::from_secs(30);
+/// Concurrent connections one SOCKS5 forward serves.
+#[frb(ignore)]
+const SOCKS_MAX_CONNS: usize = 64;
+/// Shell output chunks queued between the SSH task and the consumer.
+#[frb(ignore)]
+const OUT_QUEUE_CHUNKS: usize = 64;
+/// Largest shell output chunk sent to the consumer at once.
+#[frb(ignore)]
+const OUT_CHUNK_MAX: usize = 32 * 1024;
+/// Default cap on the output one `exec` collects.
+#[frb(ignore)]
+const EXEC_MAX_BYTES: usize = 4 * 1024 * 1024;
+/// Longest `close()` waits for the disconnect message to be queued.
+#[frb(ignore)]
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Resolves once `rx` holds `true` (or its sender is gone).
+#[frb(ignore)]
+async fn wait_flag(rx: &mut watch::Receiver<bool>) {
+    loop {
+        if *rx.borrow_and_update() {
+            return;
+        }
+        if rx.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+/// A UI port number as a real port; wrapping a bad value would bind or dial the wrong one.
+#[frb(ignore)]
+fn port_u16(p: u32) -> TxResult<u16> {
+    u16::try_from(p).map_err(|_| TxError::Ssh(format!("invalid port {p}")))
+}
+
+/// Enables TCP keep-alive probes (about 50 s to detect a dead link on Linux/Android).
+#[frb(ignore)]
+fn set_tcp_keepalive(s: &TcpStream) {
+    let ka = socket2::TcpKeepalive::new().with_time(Duration::from_secs(20)).with_interval(Duration::from_secs(10));
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let ka = ka.with_retries(3);
+    let _ = socket2::SockRef::from(s).set_tcp_keepalive(&ka);
 }
 
 impl client::Handler for Client {
@@ -269,13 +334,21 @@ impl client::Handler for Client {
         let dest = lock(&self.forwards).get(&connected_port).cloned();
         match dest {
             Some((h, p)) => {
-                reply.accept().await;
-                tokio::spawn(async move {
-                    if let Ok(mut tcp) = TcpStream::connect((h.as_str(), p)).await {
-                        let mut ch = channel.into_stream();
-                        let _ = tokio::io::copy_bidirectional(&mut tcp, &mut ch).await;
+                // Dial first, so a dead target is refused instead of accepted and dropped. The
+                // dial runs in its own task: this handler runs inside the session loop.
+                let job = async move {
+                    match tokio::time::timeout(REMOTE_DIAL_TIMEOUT, TcpStream::connect((h.as_str(), p))).await {
+                        Ok(Ok(mut tcp)) => {
+                            reply.accept().await;
+                            let mut ch = channel.into_stream();
+                            let _ = tokio::io::copy_bidirectional(&mut tcp, &mut ch).await;
+                        }
+                        _ => reply.reject(russh::ChannelOpenFailure::ConnectFailed).await,
                     }
-                });
+                };
+                let mut set = lock(&self.tasks);
+                while set.try_join_next().is_some() {}
+                set.spawn(job);
             }
             None => reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited).await,
         }
@@ -283,7 +356,7 @@ impl client::Handler for Client {
     }
 
     async fn disconnected(&mut self, reason: client::DisconnectReason<Self::Error>) -> Result<(), Self::Error> {
-        let _ = self.closed.send(true);
+        self.closed.send_replace(true);
         match reason {
             client::DisconnectReason::ReceivedDisconnect(_) => Ok(()),
             client::DisconnectReason::Error(e) => Err(e),
@@ -293,7 +366,8 @@ impl client::Handler for Client {
 
 #[frb(ignore)]
 struct Inner {
-    handle: Mutex<Handle<Client>>,
+    /// Shared, never locked: russh handle methods take `&self`.
+    handle: Arc<Handle<Client>>,
     host_key: Option<HostKeyInfo>,
     forwards: ForwardMap,
     closed: Arc<watch::Sender<bool>>,
@@ -362,17 +436,24 @@ async fn connect_one(
         accepted: None,
         forwards: forwards.clone(),
         closed: closed.clone(),
+        tasks: Arc::new(StdMutex::new(JoinSet::new())),
     };
     let limit = Duration::from_secs(ep.timeout_secs.max(1) as u64);
     let fut = async {
         match &parent {
-            None => client::connect(cfg, (ep.host.as_str(), ep.port), handler).await,
+            None => {
+                // Connect here (not in russh) so the socket gets TCP options.
+                let tcp = TcpStream::connect((ep.host.as_str(), ep.port)).await?;
+                let _ = tcp.set_nodelay(true);
+                if ep.keepalive_secs == 0 {
+                    set_tcp_keepalive(&tcp);
+                }
+                client::connect_stream(cfg, tcp, handler).await
+            }
             Some(p) => {
                 let ch = p
                     .inner
                     .handle
-                    .lock()
-                    .await
                     .channel_open_direct_tcpip(ep.host.clone(), ep.port as u32, "127.0.0.1", 0)
                     .await?;
                 client::connect_stream(cfg, ch.into_stream(), handler).await
@@ -401,20 +482,41 @@ async fn connect_one(
         .ok_or_else(|| TxError::Connect("authentication timed out".into()))??;
     let host_key = lock(&hk.seen).clone();
     Ok(SshSession {
-        inner: Arc::new(Inner { handle: Mutex::new(handle), host_key, forwards, closed, _parents: parents }),
+        inner: Arc::new(Inner { handle: Arc::new(handle), host_key, forwards, closed, _parents: parents }),
     })
 }
 
 async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth, kbd: &KbdHandler) -> TxResult<()> {
+    // A key problem only ends auth when no password can take over; with one, the
+    // other methods still run and the key error is reported if they all fail too.
+    let mut key_err: Option<TxError> = None;
     if let Some(pem) = a.private_key_pem.as_deref().filter(|s| !s.trim().is_empty()) {
-        let key = decode_key(pem, a.passphrase.as_deref())?;
-        let hash = handle.best_supported_rsa_hash().await?.flatten();
-        let r =
-            handle.authenticate_publickey(a.username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await?;
-        if r.success() {
-            return Ok(());
+        match try_publickey(handle, a, pem).await {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(e) if a.password.is_none() => return Err(e),
+            Err(e) => key_err = Some(e),
         }
     }
+    match authenticate_interactive(handle, a, kbd).await {
+        Err(TxError::AuthFailed) => Err(key_err.unwrap_or(TxError::AuthFailed)),
+        r => r,
+    }
+}
+
+/// Public-key auth. The key is decoded (bcrypt-pbkdf is slow) off the async workers.
+async fn try_publickey(handle: &mut Handle<Client>, a: &SshAuth, pem: &str) -> TxResult<bool> {
+    let (pem, pass) = (pem.to_string(), a.passphrase.clone());
+    let key = tokio::task::spawn_blocking(move || decode_key(&pem, pass.as_deref()))
+        .await
+        .map_err(|e| TxError::Key(e.to_string()))??;
+    let hash = handle.best_supported_rsa_hash().await?.flatten();
+    let r = handle.authenticate_publickey(a.username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await?;
+    Ok(r.success())
+}
+
+/// Password, then keyboard-interactive.
+async fn authenticate_interactive(handle: &mut Handle<Client>, a: &SshAuth, kbd: &KbdHandler) -> TxResult<()> {
     if let Some(pw) = a.password.as_deref() {
         if handle.authenticate_password(a.username.clone(), pw.to_string()).await?.success() {
             return Ok(());
@@ -440,7 +542,7 @@ async fn authenticate(handle: &mut Handle<Client>, a: &SshAuth, kbd: &KbdHandler
                     KbdPlan::WrongPassword => return Err(TxError::AuthFailed),
                     KbdPlan::Ask => match kbd(name, instructions, prompts).await {
                         Some(v) => v,
-                        None => return Err(TxError::Ssh("Keyboard-interactive authentication cancelled".into())),
+                        None => return Err(TxError::Cancelled),
                     },
                 };
                 resp = handle.authenticate_keyboard_interactive_respond(answers).await?;
@@ -491,7 +593,7 @@ pub struct ShellHandle {
     tx: mpsc::UnboundedSender<ShellCmd>,
     /// Exit status reported by the remote shell; `EXIT_NONE` until one arrives.
     exit: std::sync::Arc<std::sync::atomic::AtomicI64>,
-    out_rx: Mutex<Option<mpsc::UnboundedReceiver<Vec<u8>>>>,
+    out_rx: Mutex<Option<mpsc::Receiver<Vec<u8>>>>,
 }
 
 #[frb(ignore)]
@@ -510,7 +612,14 @@ impl ShellHandle {
     pub async fn output(&self, sink: StreamSink<Vec<u8>>) {
         let rx = self.out_rx.lock().await.take();
         if let Some(mut rx) = rx {
-            while let Some(b) = rx.recv().await {
+            while let Some(mut b) = rx.recv().await {
+                // Whatever is already queued goes out in the same event.
+                while b.len() < OUT_CHUNK_MAX {
+                    match rx.try_recv() {
+                        Ok(more) => b.extend_from_slice(&more),
+                        Err(_) => break,
+                    }
+                }
                 if sink.add(b).is_err() {
                     break;
                 }
@@ -548,12 +657,24 @@ impl ShellHandle {
     }
 }
 
-/// Handle of a running port forward.
+/// The remote half of a remote forward, kept so it can be cancelled.
+#[frb(ignore)]
+struct RemoteFwd {
+    session: Weak<Inner>,
+    addr: String,
+    port: u32,
+    /// Set by whoever cancels first (stop or drop).
+    done: AtomicBool,
+    /// `Drop` may run on a thread without a runtime, so the cancel is spawned here.
+    rt: tokio::runtime::Handle,
+}
+
+/// Handle of a running port forward. Dropping it stops the forward.
 #[frb(opaque)]
 pub struct ForwardHandle {
     bound_port: u32,
     abort: Option<tokio::task::AbortHandle>,
-    remote: Option<(SshSession, String, u32)>,
+    remote: Option<RemoteFwd>,
 }
 
 impl ForwardHandle {
@@ -567,9 +688,34 @@ impl ForwardHandle {
         if let Some(a) = &self.abort {
             a.abort();
         }
-        if let Some((s, addr, port)) = &self.remote {
-            lock(&s.inner.forwards).remove(port);
-            let _ = s.inner.handle.lock().await.cancel_tcpip_forward(addr.clone(), *port).await;
+        if let Some(r) = &self.remote {
+            if !r.done.swap(true, Ordering::SeqCst) {
+                if let Some(inner) = r.session.upgrade() {
+                    lock(&inner.forwards).remove(&r.port);
+                    let cancel = inner.handle.cancel_tcpip_forward(r.addr.clone(), r.port);
+                    let _ = tokio::time::timeout(CLOSE_TIMEOUT, cancel).await;
+                }
+            }
+        }
+    }
+}
+
+impl Drop for ForwardHandle {
+    fn drop(&mut self) {
+        if let Some(a) = &self.abort {
+            a.abort();
+        }
+        if let Some(r) = self.remote.take() {
+            if r.done.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            if let Some(inner) = r.session.upgrade() {
+                lock(&inner.forwards).remove(&r.port);
+                let (addr, port) = (r.addr, r.port);
+                r.rt.spawn(async move {
+                    let _ = tokio::time::timeout(CLOSE_TIMEOUT, inner.handle.cancel_tcpip_forward(addr, port)).await;
+                });
+            }
         }
     }
 }
@@ -590,53 +736,81 @@ impl SshSession {
     /// Completes when the connection ended.
     pub async fn wait_closed(&self) {
         let mut rx = self.inner.closed.subscribe();
-        loop {
-            if *rx.borrow() || self.inner.handle.lock().await.is_closed() {
-                return;
-            }
-            let _ = tokio::time::timeout(Duration::from_secs(2), rx.changed()).await;
-        }
+        wait_flag(&mut rx).await;
     }
 
-    /// Disconnects and stops every forward.
+    /// Disconnects and stops every forward. Marks the session closed first, so
+    /// nothing waits on a link that no longer answers.
     pub async fn close(&self) {
-        let _ = self.inner.handle.lock().await.disconnect(russh::Disconnect::ByApplication, "bye", "en").await;
-        let _ = self.inner.closed.send(true);
+        self.inner.closed.send_replace(true);
+        let _ = tokio::time::timeout(
+            CLOSE_TIMEOUT,
+            self.inner.handle.disconnect(russh::Disconnect::ByApplication, "bye", "en"),
+        )
+        .await;
+    }
+
+    /// Runs a russh call that may wait on the server, and gives up when the
+    /// session is closed meanwhile.
+    async fn until_closed<T>(&self, fut: impl Future<Output = Result<T, russh::Error>>) -> TxResult<T> {
+        let mut rx = self.inner.closed.subscribe();
+        tokio::select! {
+            r = fut => Ok(r?),
+            _ = wait_flag(&mut rx) => Err(TxError::Ssh("connection closed".into())),
+        }
     }
 
     /// Opens a plain session channel.
     #[frb(ignore)]
     pub async fn open_session_channel(&self) -> TxResult<Channel<Msg>> {
-        Ok(self.inner.handle.lock().await.channel_open_session().await?)
+        self.until_closed(self.inner.handle.channel_open_session()).await
     }
 
     /// Opens a direct-tcpip channel to `host:port` through the server.
     #[frb(ignore)]
     pub async fn open_direct(&self, host: &str, port: u32) -> TxResult<Channel<Msg>> {
-        Ok(self.inner.handle.lock().await.channel_open_direct_tcpip(host.to_string(), port, "127.0.0.1", 0).await?)
+        self.until_closed(self.inner.handle.channel_open_direct_tcpip(host.to_string(), port, "127.0.0.1", 0)).await
     }
 
     /// Runs [command], returns captured output. [stdin] is sent, then EOF.
+    /// At most 4 MiB of output is kept (`truncated` is set and the command is
+    /// closed when there is more).
     pub async fn exec(&self, command: String, stdin: Option<Vec<u8>>, timeout_secs: u32) -> TxResult<ExecResult> {
+        self.exec_capped(command, stdin, timeout_secs, EXEC_MAX_BYTES).await
+    }
+
+    /// [exec] with an explicit cap on the captured bytes (stdout and stderr together).
+    #[frb(ignore)]
+    pub async fn exec_capped(
+        &self,
+        command: String,
+        stdin: Option<Vec<u8>>,
+        timeout_secs: u32,
+        max_bytes: usize,
+    ) -> TxResult<ExecResult> {
         let mut out = Vec::new();
         let mut err = Vec::new();
+        // The token lets a timeout (or the size cap) close the remote channel;
+        // dropping the future alone would leave the command running on the server.
+        let token = CancelToken::new();
+        let truncated = AtomicBool::new(false);
         let mut cb = |is_err: bool, d: &[u8]| {
-            if is_err {
-                err.extend_from_slice(d)
-            } else {
-                out.extend_from_slice(d)
+            let room = max_bytes.saturating_sub(out.len() + err.len());
+            let take = room.min(d.len());
+            let dst = if is_err { &mut err } else { &mut out };
+            dst.extend_from_slice(&d[..take]);
+            if take < d.len() {
+                truncated.store(true, Ordering::SeqCst);
+                token.cancel();
             }
         };
-        // The token lets a timeout close the remote channel; dropping the
-        // future alone would leave the command running on the server.
-        let token = CancelToken::new();
         let run = self.exec_stream(&command, stdin.as_deref(), Some(&token), &mut cb);
-        let code = if timeout_secs == 0 {
-            run.await?
+        let res = if timeout_secs == 0 {
+            run.await
         } else {
             tokio::pin!(run);
             tokio::select! {
-                r = &mut run => r?,
+                r = &mut run => r,
                 _ = tokio::time::sleep(Duration::from_secs(timeout_secs as u64)) => {
                     token.cancel();
                     // Bounded: cancel is only observed once the exec loop runs,
@@ -646,7 +820,13 @@ impl SshSession {
                 }
             }
         };
-        Ok(ExecResult { stdout: out, stderr: err, exit_code: code })
+        let was_truncated = truncated.load(Ordering::SeqCst);
+        let code = match res {
+            Ok(c) => c,
+            Err(TxError::Cancelled) if was_truncated => None,
+            Err(e) => return Err(e),
+        };
+        Ok(ExecResult { stdout: out, stderr: err, exit_code: code, truncated: was_truncated })
     }
 
     /// Streaming exec: [on_data] gets (is_stderr, bytes). Returns the exit code.
@@ -692,10 +872,8 @@ impl SshSession {
     /// Opens an interactive shell with an xterm-256color pty. Read its bytes
     /// with `ShellHandle.output`.
     pub async fn open_shell(&self, cols: u32, rows: u32) -> TxResult<ShellHandle> {
-        let (otx, orx) = mpsc::unbounded_channel::<Vec<u8>>();
-        let h = self.open_shell_cb(cols, rows, move |b| otx.send(b).is_ok()).await?;
-        *h.out_rx.lock().await = Some(orx);
-        Ok(h)
+        let (otx, orx) = mpsc::channel::<Vec<u8>>(OUT_QUEUE_CHUNKS);
+        self.start_shell(cols, rows, otx, Some(orx)).await
     }
 
     /// Starts a shell; `on_output` receives its output chunks.
@@ -704,18 +882,70 @@ impl SshSession {
     where
         F: Fn(Vec<u8>) -> bool + Send + 'static,
     {
-        let mut ch = self.open_session_channel().await?;
+        let (otx, mut orx) = mpsc::channel::<Vec<u8>>(OUT_QUEUE_CHUNKS);
+        let h = self.start_shell(cols, rows, otx, None).await?;
+        tokio::spawn(async move {
+            while let Some(b) = orx.recv().await {
+                if !on_output(b) {
+                    break;
+                }
+            }
+        });
+        Ok(h)
+    }
+
+    /// Opens the pty shell and runs its task. Output goes through the bounded
+    /// `otx`: while the consumer lags the task stops reading the channel, so
+    /// the SSH window closes and the server slows down instead of memory growing.
+    #[frb(ignore)]
+    async fn start_shell(
+        &self,
+        cols: u32,
+        rows: u32,
+        otx: mpsc::Sender<Vec<u8>>,
+        out_rx: Option<mpsc::Receiver<Vec<u8>>>,
+    ) -> TxResult<ShellHandle> {
+        let ch = self.open_session_channel().await?;
         ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[]).await?;
         ch.request_shell(true).await?;
+        let (mut rd, wr) = ch.split();
+        let wr = Arc::new(wr);
         let (tx, mut rx) = mpsc::unbounded_channel::<ShellCmd>();
         let exit = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(EXIT_NONE));
         let exit_task = exit.clone();
+        // Input is written by its own task: a remote that stops reading (XOFF, full
+        // window) must not block Close, Resize or output.
+        let (wtx, mut wrx) = mpsc::unbounded_channel::<Vec<u8>>();
+        let writer = {
+            let wr = wr.clone();
+            tokio::spawn(async move {
+                while let Some(d) = wrx.recv().await {
+                    if wr.data(&d[..]).await.is_err() {
+                        break;
+                    }
+                }
+            })
+        };
         tokio::spawn(async move {
+            let mut buf: Vec<u8> = Vec::new();
+            let mut ended = false;
             loop {
                 tokio::select! {
-                    m = ch.wait() => match m {
+                    biased;
+                    c = rx.recv() => match c {
+                        Some(ShellCmd::Write(d)) => { if wtx.send(d).is_err() { break; } }
+                        Some(ShellCmd::Resize(c, r)) => { let _ = wr.window_change(c, r, 0, 0).await; }
+                        Some(ShellCmd::Close) | None => break,
+                    },
+                    // Hand over whatever has piled up as soon as the consumer has room.
+                    p = otx.reserve(), if !buf.is_empty() => match p {
+                        Ok(p) => p.send(std::mem::take(&mut buf)),
+                        Err(_) => break,
+                    },
+                    // Stop reading at the chunk limit: that is what applies backpressure.
+                    m = rd.wait(), if !ended && buf.len() < OUT_CHUNK_MAX => match m {
                         Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
-                            if !on_output(data[..].to_vec()) { break; }
+                            buf.extend_from_slice(&data[..]);
                         }
                         Some(ChannelMsg::ExitStatus { exit_status }) => {
                             exit_task.store(exit_status as i64, std::sync::atomic::Ordering::SeqCst);
@@ -723,19 +953,18 @@ impl SshSession {
                         Some(ChannelMsg::ExitSignal { .. }) => {
                             exit_task.store(255, std::sync::atomic::Ordering::SeqCst);
                         }
-                        Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
+                        Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => ended = true,
                         Some(_) => {}
                     },
-                    c = rx.recv() => match c {
-                        Some(ShellCmd::Write(d)) => { if ch.data(&d[..]).await.is_err() { break; } }
-                        Some(ShellCmd::Resize(c, r)) => { let _ = ch.window_change(c, r, 0, 0).await; }
-                        Some(ShellCmd::Close) | None => break,
-                    }
+                }
+                if ended && buf.is_empty() {
+                    break;
                 }
             }
-            let _ = ch.close().await;
+            writer.abort();
+            let _ = tokio::time::timeout(CLOSE_TIMEOUT, wr.close()).await;
         });
-        Ok(ShellHandle { tx, exit, out_rx: Mutex::new(None) })
+        Ok(ShellHandle { tx, exit, out_rx: Mutex::new(out_rx) })
     }
 
     /// Detects the remote OS with one exec probe (falls back to `cmd /c ver`).
@@ -761,22 +990,33 @@ impl SshSession {
         dest_host: String,
         dest_port: u32,
     ) -> TxResult<ForwardHandle> {
-        let l = TcpListener::bind((bind_host.as_str(), bind_port as u16)).await?;
+        let bind_port = port_u16(bind_port)?;
+        let dest_port = port_u16(dest_port)? as u32;
+        let l = TcpListener::bind((bind_host.as_str(), bind_port)).await?;
         let port = l.local_addr()?.port() as u32;
-        let s = self.clone();
+        // The task holds the session weakly, so an abandoned forward cannot keep it alive.
+        let weak = Arc::downgrade(&self.inner);
+        let mut closed = self.inner.closed.subscribe();
         let t = tokio::spawn(async move {
-            let mut set = tokio::task::JoinSet::new();
+            let mut set = JoinSet::new();
             loop {
-                let Ok((mut tcp, peer)) = l.accept().await else { break };
-                let s = s.clone();
-                let (dh, dp) = (dest_host.clone(), dest_port);
-                set.spawn(async move {
-                    if let Ok(ch) = s.open_direct(&dh, dp).await {
-                        let _ = peer;
-                        let mut st = ch.into_stream();
-                        let _ = tokio::io::copy_bidirectional(&mut tcp, &mut st).await;
+                tokio::select! {
+                    acc = l.accept() => {
+                        let Ok((mut tcp, _)) = acc else { break };
+                        let Some(inner) = weak.upgrade() else { break };
+                        let s = SshSession { inner };
+                        let dh = dest_host.clone();
+                        set.spawn(async move {
+                            if let Ok(ch) = s.open_direct(&dh, dest_port).await {
+                                let mut st = ch.into_stream();
+                                let _ = tokio::io::copy_bidirectional(&mut tcp, &mut st).await;
+                            }
+                        });
                     }
-                });
+                    // Reap finished connections so a long-lived forward does not grow.
+                    Some(_) = set.join_next(), if !set.is_empty() => {}
+                    _ = wait_flag(&mut closed) => break,
+                }
             }
         });
         Ok(ForwardHandle { bound_port: port, abort: Some(t.abort_handle()), remote: None })
@@ -791,32 +1031,57 @@ impl SshSession {
         local_host: String,
         local_port: u32,
     ) -> TxResult<ForwardHandle> {
-        let port = self.inner.handle.lock().await.tcpip_forward(remote_bind.clone(), remote_port).await?;
+        port_u16(remote_port)?;
+        let local_port = port_u16(local_port)?;
+        let port = self.until_closed(self.inner.handle.tcpip_forward(remote_bind.clone(), remote_port)).await?;
         let port = if port == 0 { remote_port } else { port };
-        lock(&self.inner.forwards).insert(port, (local_host, local_port as u16));
-        Ok(ForwardHandle { bound_port: port, abort: None, remote: Some((self.clone(), remote_bind, port)) })
+        lock(&self.inner.forwards).insert(port, (local_host, local_port));
+        let remote = RemoteFwd {
+            session: Arc::downgrade(&self.inner),
+            addr: remote_bind,
+            port,
+            done: AtomicBool::new(false),
+            rt: tokio::runtime::Handle::current(),
+        };
+        Ok(ForwardHandle { bound_port: port, abort: None, remote: Some(remote) })
     }
 
     /// Dynamic forward (`ssh -D`): a SOCKS5 (CONNECT, no auth) proxy.
     pub async fn forward_dynamic(&self, bind_host: String, bind_port: u32) -> TxResult<ForwardHandle> {
-        let l = TcpListener::bind((bind_host.as_str(), bind_port as u16)).await?;
+        let bind_port = port_u16(bind_port)?;
+        let l = TcpListener::bind((bind_host.as_str(), bind_port)).await?;
         let port = l.local_addr()?.port() as u32;
-        let s = self.clone();
+        let weak = Arc::downgrade(&self.inner);
+        let mut closed = self.inner.closed.subscribe();
+        let limit = Arc::new(Semaphore::new(SOCKS_MAX_CONNS));
         let t = tokio::spawn(async move {
-            let mut set = tokio::task::JoinSet::new();
+            let mut set = JoinSet::new();
             loop {
-                let Ok((tcp, _)) = l.accept().await else { break };
-                let s = s.clone();
-                set.spawn(async move {
-                    let _ = socks5(tcp, s).await;
-                });
+                tokio::select! {
+                    acc = l.accept() => {
+                        let Ok((tcp, _)) = acc else { break };
+                        // Over the cap: refuse by closing, never queue.
+                        let Ok(permit) = limit.clone().try_acquire_owned() else { continue };
+                        let Some(inner) = weak.upgrade() else { break };
+                        let s = SshSession { inner };
+                        set.spawn(async move {
+                            let _permit = permit;
+                            let _ = socks5(tcp, s).await;
+                        });
+                    }
+                    Some(_) = set.join_next(), if !set.is_empty() => {}
+                    _ = wait_flag(&mut closed) => break,
+                }
             }
         });
         Ok(ForwardHandle { bound_port: port, abort: Some(t.abort_handle()), remote: None })
     }
 }
 
-async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
+/// SOCKS5 greeting and CONNECT request: returns the requested target.
+/// Replies to the client itself for every refusal.
+#[frb(ignore)]
+async fn socks5_negotiate<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S) -> std::io::Result<(String, u16)> {
     use std::io::{Error, ErrorKind};
     let mut h = [0u8; 2];
     s.read_exact(&mut h).await?;
@@ -825,6 +1090,10 @@ async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
     }
     let mut methods = vec![0u8; h[1] as usize];
     s.read_exact(&mut methods).await?;
+    if !methods.contains(&0) {
+        s.write_all(&[5, 0xFF]).await?;
+        return Err(Error::new(ErrorKind::PermissionDenied, "no no-auth method offered"));
+    }
     s.write_all(&[5, 0]).await?;
     let mut r = [0u8; 4];
     s.read_exact(&mut r).await?;
@@ -857,18 +1126,77 @@ async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
     };
     let mut p = [0u8; 2];
     s.read_exact(&mut p).await?;
-    let port = u16::from_be_bytes(p) as u32;
-    match session.open_direct(&host, port).await {
-        Ok(ch) => {
+    Ok((host, u16::from_be_bytes(p)))
+}
+
+async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let (host, port) = tokio::time::timeout(SOCKS_HANDSHAKE_TIMEOUT, socks5_negotiate(&mut s))
+        .await
+        .map_err(|_| Error::new(ErrorKind::TimedOut, "socks5 handshake timed out"))??;
+    let opened = tokio::time::timeout(SOCKS_OPEN_TIMEOUT, session.open_direct(&host, port as u32)).await;
+    match opened {
+        Ok(Ok(ch)) => {
             s.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
             let mut st = ch.into_stream();
             let _ = tokio::io::copy_bidirectional(&mut s, &mut st).await;
             Ok(())
         }
-        Err(_) => {
+        _ => {
             s.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
             Err(Error::new(ErrorKind::ConnectionRefused, "open failed"))
         }
+    }
+}
+
+#[cfg(test)]
+mod socks_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn connect_request_is_parsed() {
+        let (mut c, mut s) = tokio::io::duplex(256);
+        c.write_all(&[5, 1, 0, 5, 1, 0, 3, 3, b'a', b'.', b'b', 0x01, 0xBB]).await.unwrap();
+        let (host, port) = socks5_negotiate(&mut s).await.unwrap();
+        assert_eq!((host.as_str(), port), ("a.b", 443));
+        let mut reply = [0u8; 2];
+        c.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply, [5, 0]);
+    }
+
+    #[tokio::test]
+    async fn greeting_without_no_auth_is_refused() {
+        let (mut c, mut s) = tokio::io::duplex(256);
+        c.write_all(&[5, 1, 2]).await.unwrap();
+        assert!(socks5_negotiate(&mut s).await.is_err());
+        let mut reply = [0u8; 2];
+        c.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply, [5, 0xFF]);
+    }
+
+    #[tokio::test]
+    async fn a_silent_client_times_out() {
+        let (_c, mut s) = tokio::io::duplex(256);
+        let r = tokio::time::timeout(Duration::from_millis(100), socks5_negotiate(&mut s)).await;
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn ports_above_65535_are_rejected() {
+        assert_eq!(port_u16(65535).unwrap(), 65535);
+        assert!(port_u16(65536).is_err());
+        assert!(port_u16(u32::MAX).is_err());
+    }
+
+    #[tokio::test]
+    async fn wait_flag_returns_when_set() {
+        let (tx, mut rx) = watch::channel(false);
+        let t = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            tx.send_replace(true);
+        });
+        tokio::time::timeout(Duration::from_secs(2), wait_flag(&mut rx)).await.unwrap();
+        t.await.unwrap();
     }
 }
 
@@ -965,6 +1293,7 @@ mod host_key_tests {
             accepted: None,
             forwards: Arc::new(StdMutex::new(HashMap::new())),
             closed: Arc::new(tx),
+            tasks: Arc::new(StdMutex::new(JoinSet::new())),
         }
     }
 

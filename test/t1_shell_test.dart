@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termiux/app/termiux_app.dart';
-import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/home/home_screen.dart';
@@ -12,24 +12,6 @@ import 'package:termiux/view/lock/app_lock_gate.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
 
 import 'support/ui_harness.dart';
-
-class _LockedController extends AppLockController {
-  _LockedController() {
-    enabled = true;
-  }
-
-  @override
-  Future<void> load() async {
-    loaded = true;
-    notifyListeners();
-  }
-
-  @override
-  Future<bool> isAuthAvailable() async => true;
-
-  @override
-  Future<bool> authenticate(String reason) async => false;
-}
 
 class _Scaler extends TextScaler {
   const _Scaler();
@@ -52,24 +34,42 @@ void main() {
     expect(a, isNot(const ScaledTextScaler(_Scaler(), 1.1)));
   });
 
-  testWidgets('back while locked is consumed by the root handler', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: AppLockGate(
-          controller: _LockedController(),
-          child: const Scaffold(body: Text('secret')),
+  testWidgets(
+    'back is consumed while locked and leaves the app at Vaults root',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('termiux_t1_');
+      addTearDown(() => dir.delete(recursive: true));
+      await tester.runAsync(() async => bootServices(dir));
+      setSurface(tester, 420, 800);
+      var exits = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') {
+            exits++;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(AppLockGate.isLocked, isTrue);
-    await tester.pumpWidget(const SizedBox.shrink());
-    expect(AppLockGate.isLocked, isFalse);
-  });
+      );
+      await tester.pumpWidget(const TermiuxApp());
+      expect(AppLockGate.isLocked, isTrue); // covered until settings load
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(exits, 0);
+      await settle(tester);
+      expect(AppLockGate.isLocked, isFalse);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(exits, 1);
+    },
+  );
 
   testWidgets('display size slider previews live and clears on release', (
     t,

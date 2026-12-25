@@ -432,9 +432,11 @@ class RecordStore {
   Future<void> _writeFile() async {
     final records = _records.values.toList(growable: false);
     // JSON encoding of a big vault runs off the UI isolate.
-    final plain = await offload(_encodeRecords, records, size: records.length * 400);
+    final plain = await offload(_encodeRecords, records, size: _estimateSize(records));
     final sealed = await _crypto.seal(_key, plain);
-    final bytes = Uint8List.fromList([..._magic, ...sealed]);
+    final bytes = Uint8List(_magic.length + sealed.length)
+      ..setRange(0, _magic.length, _magic)
+      ..setRange(_magic.length, _magic.length + sealed.length, sealed);
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
     final raf = await tmp.open(mode: FileMode.write);
@@ -456,6 +458,19 @@ class RecordStore {
     // Decoding a big vault runs off the UI isolate.
     return offload(_decodeRecords, plain, size: plain.length);
   }
+}
+
+/// Rough JSON size of [records]: a fixed cost per record plus the length of
+/// every top-level string in its data (notes and key material dominate).
+int _estimateSize(List<SyncRecord> records) {
+  var n = 0;
+  for (final r in records) {
+    n += 200;
+    for (final v in r.data.values) {
+      if (v is String) n += v.length;
+    }
+  }
+  return n;
 }
 
 Uint8List _encodeRecords(List<SyncRecord> records) => Uint8List.fromList(

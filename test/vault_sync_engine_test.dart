@@ -508,6 +508,38 @@ void main() {
     );
   });
 
+  group('passphrase change races', () {
+    test('a vault.json changed during the re-seal aborts the switch', () async {
+      final hooked = _HookedRclone(remoteRoot);
+      final a = await SyncDevice.create(
+        'a',
+        hooked,
+        tmp,
+        clock: () => now,
+        config: _cfg,
+      );
+      await a.engine.createVault('correct horse battery');
+      await a.host('h1', 'one');
+      await a.engine.syncNow();
+      // Another device rewrites the header while this one uploads.
+      late String tampered;
+      hooked.beforeCopy = () async {
+        final raw = jsonDecode(vaultFile().readAsStringSync())
+            as Map<String, Object?>;
+        raw['updatedAt'] = (raw['updatedAt']! as int) + 5;
+        tampered = jsonEncode(raw);
+        vaultFile().writeAsStringSync(tampered);
+      };
+
+      await expectLater(
+        a.engine.changePassphrase('correct horse battery', 'new pass phrase'),
+        throwsA(isA<SyncException>()),
+      );
+      expect(vaultFile().readAsStringSync(), tampered); // not overwritten
+      expect(a.engine.state.needsPassphrase, isFalse);
+    });
+  });
+
   group('bursts and edits during a run', () {
     test('pulling many records emits few states', () async {
       final (a, b) = await pair();

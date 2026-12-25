@@ -254,6 +254,11 @@ class VaultSyncEngine implements SyncEngine {
       createdAt: now,
       updatedAt: now,
     );
+    // Key derivation took a while: make sure nobody else created the vault
+    // in the meantime before writing vault.json.
+    if (await _readHeader(cfg) != null) {
+      throw const VaultExistsException();
+    }
     await _writeHeader(cfg, header);
     await _adopt(cfg, header, key);
     await _syncAfterSetup();
@@ -317,7 +322,22 @@ class VaultSyncEngine implements SyncEngine {
       if (snapshot.isNotEmpty) {
         await remote.copy(up.path, newPath, ignoreTimes: true);
       }
-      final newHeader = header.copyWith(
+      // Compare-and-swap: the sync above and the upload may have taken a
+      // while. Switch only if vault.json is still what this device last saw
+      // (its own retired-list cleanup included), and build the new header
+      // from that fresh copy, not from the one read before the sync.
+      final seen = _local.headerJson == null
+          ? header
+          : VaultHeader.decode(_local.headerJson!);
+      final fresh = await _readHeader(cfg) ?? (throw const NoVaultException());
+      if (!_sameHeader(fresh, seen)) {
+        throw const SyncException(
+          'The vault was changed from another device while the passphrase '
+          'was being changed, so nothing was switched. Sync, then try '
+          'again.',
+        );
+      }
+      final newHeader = fresh.copyWith(
         kdf: _crypto.kdf,
         salt: salt,
         check: await _sealCheck(newKey),
@@ -325,9 +345,9 @@ class VaultSyncEngine implements SyncEngine {
         generation: generation,
         updatedAt: _clock(),
         retired: [
-          ...header.retired,
+          ...fresh.retired,
           RetiredDir(
-            header.recordsDir,
+            fresh.recordsDir,
             _clock() + retiredRetention.inMilliseconds,
           ),
         ],
@@ -758,6 +778,14 @@ class VaultSyncEngine implements SyncEngine {
     }
     return VaultHeader.decode(text);
   }
+
+  /// The fields another device changes when it rewrites `vault.json`.
+  static bool _sameHeader(VaultHeader a, VaultHeader b) =>
+      a.vaultId == b.vaultId &&
+      a.generation == b.generation &&
+      a.recordsDir == b.recordsDir &&
+      a.updatedAt == b.updatedAt &&
+      base64Encode(a.salt) == base64Encode(b.salt);
 
   Future<void> _writeHeader(SyncConfig cfg, VaultHeader header) async {
     final file = File(p.join(stagingDir.path, 'vault.json'));

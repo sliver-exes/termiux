@@ -60,13 +60,28 @@ class RustSftpClient implements SftpClient {
   Future<SftpEntry> stat(String path) =>
       _g(() async => _entry(await _h.stat(path: path)));
 
+  /// Pulls one chunk at a time from the Rust reader, which reads at most a
+  /// few chunks ahead. Cancelling the subscription stops the reader.
   @override
-  Stream<Uint8List> read(String path, {int offset = 0}) =>
-      _h.readStream(path: path, offset: BigInt.from(offset)).handleError((
-        Object e,
-      ) {
-        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
-      });
+  Stream<Uint8List> read(String path, {int offset = 0}) async* {
+    final token = rc.CancelToken();
+    try {
+      final r = await _g(
+        () => _h.openReader(
+          path: path,
+          offset: BigInt.from(offset),
+          cancel: token,
+        ),
+      );
+      while (true) {
+        final chunk = await _g(r.nextChunk);
+        if (chunk == null) break;
+        yield chunk;
+      }
+    } finally {
+      token.cancel();
+    }
+  }
 
   @override
   Future<void> write(

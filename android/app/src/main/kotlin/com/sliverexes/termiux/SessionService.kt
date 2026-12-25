@@ -16,13 +16,13 @@ class SessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // A null intent is a restart after process death: the SSH sessions
-        // died with the process, so there is nothing to keep alive.
-        if (intent == null) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        val count = intent.getIntExtra("count", 1)
+        // Every start through startForegroundService must reach
+        // startForeground, or Android kills the app after ~5 s. So even a
+        // stop request (ACTION_STOP) or a null intent (restart after process
+        // death: the SSH sessions died with the process) posts the
+        // notification first and only then stops the service.
+        val stopping = intent == null || intent.action == ACTION_STOP
+        val count = intent?.getIntExtra("count", 1) ?: 1
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
@@ -54,13 +54,20 @@ class SessionService : Service() {
         } else {
             startForeground(ID, notification)
         }
+        if (stopping) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
     // Android 15 caps dataSync foreground services; stop cleanly when the
-    // system calls this, otherwise it crashes the app.
+    // system calls this, otherwise it crashes the app. Dart is told so it can
+    // start the service again while the app is in the foreground.
     override fun onTimeout(startId: Int, fgsType: Int) {
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+        timeoutListener?.invoke()
     }
 
     // Brings MainActivity forward (singleTop -> onNewIntent) with an action
@@ -77,9 +84,14 @@ class SessionService : Service() {
 
     companion object {
         const val EXTRA_ACTION = "termiux_action"
+        const val ACTION_STOP = "com.sliverexes.termiux.STOP_SESSION_SERVICE"
         const val ACTION_OPEN_CONNECTIONS = "openConnections"
         const val ACTION_DISCONNECT_ALL = "disconnectAll"
         const val CHANNEL = "termiux_sessions"
         const val ID = 4201
+
+        // Set by MainActivity while it is alive; called on the main thread.
+        @Volatile
+        var timeoutListener: (() -> Unit)? = null
     }
 }

@@ -34,4 +34,34 @@ void main() {
 
     expect(calls, ['start', 'start']);
   });
+
+  test('serviceTimedOut starts the service again for the open sessions', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    final bridge = SessionServiceBridge(enabled: true);
+    bridge.update(2);
+    await Future<void>.delayed(Duration.zero);
+    bridge.handleTimeout();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls, ['start', 'start']);
+  });
+
+  test('listen delivers the cold-start notification action once', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      return call.method == 'getInitialAction' ? 'disconnectAll' : null;
+    });
+    final bridge = SessionServiceBridge(enabled: true);
+    final got = <String>[];
+    bridge.onAction = got.add;
+    bridge.listen();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(got, ['disconnectAll']);
+  });
 }

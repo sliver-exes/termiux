@@ -11,13 +11,15 @@ class RecordSealer {
   RecordSealer(this.crypto);
   final VaultCrypto crypto;
 
-  static Uint8List aad(String id, RecordType type) =>
-      Uint8List.fromList(utf8.encode('$id|${type.name}'));
+  static Uint8List aad(String id, RecordType type) => _aad(id, type.name);
+
+  static Uint8List _aad(String id, String wireType) =>
+      Uint8List.fromList(utf8.encode('$id|$wireType'));
 
   Future<Uint8List> seal(Uint8List key, SyncRecord r) => crypto.seal(
     key,
     Uint8List.fromList(utf8.encode(jsonEncode(r.toJson()))),
-    aad: aad(r.id, r.type),
+    aad: _aad(r.id, r.wireType),
   );
 
   /// Opens the file for [id]. The type is not stored in clear, so it is found
@@ -30,9 +32,9 @@ class RecordSealer {
     RecordType? hint,
   }) async {
     final order = [
-      ?hint,
+      if (hint != null && hint != RecordType.unknown) hint,
       for (final t in RecordType.values)
-        if (t != hint) t,
+        if (t != hint && t != RecordType.unknown) t,
     ];
     for (final type in order) {
       try {

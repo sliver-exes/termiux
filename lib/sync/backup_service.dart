@@ -98,19 +98,36 @@ class BackupSettingsStore {
   final File file;
   Future<void> _chain = Future<void>.value();
 
+  /// Set when the last [load] found a settings file it could not read, to
+  /// show to the user. The unreadable file is kept next to it as `*.corrupt`.
+  String? loadError;
+
   Future<BackupSettings> load() async {
-    try {
-      if (await file.exists()) {
-        return BackupSettings.fromJson(
-          Map<String, Object?>.from(
-            jsonDecode(await file.readAsString()) as Map,
-          ),
-        );
-      }
-    } on Object {
-      // Defaults.
+    loadError = null;
+    if (!await file.exists()) {
+      return BackupSettings();
     }
-    return BackupSettings();
+    try {
+      return BackupSettings.fromJson(
+        Map<String, Object?>.from(jsonDecode(await file.readAsString()) as Map),
+      );
+    } on Object catch (e) {
+      // Never silently reset: the backup password's salt and check live here.
+      var kept = '';
+      if (e is FormatException || e is TypeError) {
+        try {
+          final copy = '${file.path}.${DateTime.now().millisecondsSinceEpoch}.corrupt';
+          await file.rename(copy);
+          kept = ' A copy was kept as ${p.basename(copy)}.';
+        } on Object {
+          // The error below still shows.
+        }
+      }
+      loadError =
+          'The backup settings could not be read, so defaults are in use. '
+          'Set the backup password again if backups ask for it.$kept';
+      return BackupSettings();
+    }
   }
 
   /// Atomic (temp file + rename) and serialised, so two overlapping saves
@@ -221,6 +238,11 @@ class BackupService {
 
   Future<void> init() async {
     settings = await settingsStore.load();
+    final loadError = settingsStore.loadError;
+    if (loadError != null) {
+      settings.lastError = loadError;
+      settings.lastFix = null;
+    }
     // Shared storage is not writable with dart:io under scoped storage: an
     // old "/storage/emulated/..." folder moves to the MediaStore default.
     // The app's own external folder (Android/data/...) stays valid.
@@ -682,6 +704,9 @@ class BackupService {
     final writes = <SyncRecord>[];
     final deletes = <String>[];
     for (final r in backup) {
+      // A record type this build does not know cannot be written back as a
+      // typed draft; the store keeps what it has.
+      if (r.type == RecordType.unknown) continue;
       final local = store.get(r.id);
       if (r.deleted) {
         if (local != null && !local.deleted) deletes.add(r.id);
@@ -692,16 +717,20 @@ class BackupService {
       }
     }
     for (final l in store.all()) {
+      if (l.type == RecordType.unknown) continue;
       if (!l.deleted && !byId.containsKey(l.id)) deletes.add(l.id);
     }
     final live = store.all().where((r) => !r.deleted).length;
     if (!confirmed && isMassDelete(deletes.length, live)) {
       throw MassDeleteException(deletes.length);
     }
-    await store.upsertAll([
-      for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
-    ]);
-    await store.deleteAll(deletes);
+    // One write: a failure cannot leave the vault half restored.
+    await store.applyAll(
+      upserts: [
+        for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
+      ],
+      deletes: deletes,
+    );
     return ImportResult(applied: writes.length, deleted: deletes.length);
   }
 

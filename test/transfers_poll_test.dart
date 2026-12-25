@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,6 +105,32 @@ void main() {
     c.records.add(r);
     await c.cancel(r);
     expect(r.message, contains('re-attach'));
+    c.dispose();
+  });
+
+  test('saves are debounced and keep only the last 200 finished records', () async {
+    final c = TransfersController(
+      pollInterval: const Duration(hours: 1),
+      saveDelay: const Duration(hours: 1),
+    );
+    await c.load();
+    TransferRecord make(String id, String status) => TransferRecord.fromJson({
+      ..._record().toJson(),
+      'id': id,
+      'status': status,
+    });
+    final extra = make('extra', 'done');
+    c.records
+      ..addAll([for (var i = 0; i < 205; i++) make('f$i', 'done')])
+      ..add(make('run', 'running'))
+      ..add(extra);
+    await c.remove(extra);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('termiux.transfers.v1'), isNull);
+    await c.flushSave();
+    final saved = jsonDecode(prefs.getString('termiux.transfers.v1')!) as List;
+    expect(saved, hasLength(201));
+    expect(saved.where((j) => (j as Map)['status'] == 'running'), hasLength(1));
     c.dispose();
   });
 }

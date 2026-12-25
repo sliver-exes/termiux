@@ -15,7 +15,7 @@ class BackupSyncPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leadingWidth: 136,
+        leadingWidth: BBackLabel.leadingWidth(context, 'Settings'),
         leading: const BBackLabel('Settings'),
         title: const Text('Backup & sync'),
       ),

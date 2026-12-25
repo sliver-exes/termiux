@@ -67,7 +67,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
           ? AppBar(title: const Text('Restore from backup'))
           : AppBar(
               automaticallyImplyLeading: false,
-              leadingWidth: 136,
+              leadingWidth: BBackLabel.leadingWidth(context, widget.backLabel!),
               leading: BBackLabel(widget.backLabel!),
               title: const Text('Restore from backup'),
             ),

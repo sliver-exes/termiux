@@ -78,7 +78,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leadingWidth: 136,
+        leadingWidth: BBackLabel.leadingWidth(context, 'Backup & sync'),
         leading: const BBackLabel('Backup & sync'),
         title: const Text('Recently deleted'),
       ),

@@ -197,6 +197,17 @@ public class RemoteTerminalSessionTest {
     }
 
     @Test
+    public void pendingOutputBeforeLayoutKeepsOnlyTheNewestMebibyte() {
+        byte[] big = new byte[RemoteTerminalSession.MAX_PENDING_BYTES];
+        java.util.Arrays.fill(big, (byte) 'a');
+        session.appendOutput(big, 0, big.length);
+        session.appendOutput(b("\r\nTAIL"), 0, 6);
+        session.updateSize(20, 5, 8, 16);
+        String text = session.getEmulator().getScreen().getTranscriptText();
+        assertTrue(text.trim().endsWith("TAIL"));
+    }
+
+    @Test
     public void resizeReportsNewSize() {
         session.updateSize(20, 5, 8, 16);
         session.updateSize(30, 8, 8, 16);

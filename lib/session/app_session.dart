@@ -8,6 +8,7 @@ import 'package:termiux/session/reconnect_policy.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
 import 'package:termiux/terminal/terminal_session.dart';
+import 'package:termiux/terminal/termux_glue.dart';
 import 'package:xterm/xterm.dart';
 
 enum SessionKind { terminal, sftp }
@@ -50,11 +51,16 @@ class AppSession extends ChangeNotifier {
       terminal = Terminal(
         maxLines: terminalScrollbackDefault,
         platform: TerminalTargetPlatform.android,
-        onOutput: (data) {
-          final out = inputFilter?.call(data) ?? data;
-          if (out.isEmpty) return;
-          shell?.write(Uint8List.fromList(utf8.encode(out)));
-        },
+        // On Android the native Termux view answers terminal queries (DA, CPR)
+        // and sends the keys; this emulator only keeps the buffer for
+        // previews, so its own replies would reach the server a second time.
+        onOutput: useTermuxTerminalView
+            ? null
+            : (data) {
+                final out = inputFilter?.call(data) ?? data;
+                if (out.isEmpty) return;
+                shell?.write(Uint8List.fromList(utf8.encode(out)));
+              },
         onResize: (cols, rows, _, _) => resizePty(cols, rows),
       );
     }

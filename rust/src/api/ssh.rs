@@ -627,13 +627,24 @@ impl SshSession {
                 out.extend_from_slice(d)
             }
         };
-        let run = self.exec_stream(&command, stdin.as_deref(), None, &mut cb);
+        // The token lets a timeout close the remote channel; dropping the
+        // future alone would leave the command running on the server.
+        let token = CancelToken::new();
+        let run = self.exec_stream(&command, stdin.as_deref(), Some(&token), &mut cb);
         let code = if timeout_secs == 0 {
             run.await?
         } else {
-            tokio::time::timeout(Duration::from_secs(timeout_secs as u64), run)
-                .await
-                .map_err(|_| TxError::Ssh(format!("command timed out after {timeout_secs}s")))??
+            tokio::pin!(run);
+            tokio::select! {
+                r = &mut run => r?,
+                _ = tokio::time::sleep(Duration::from_secs(timeout_secs as u64)) => {
+                    token.cancel();
+                    // Bounded: cancel is only observed once the exec loop runs,
+                    // so a stalled open/send must not hang the timeout path.
+                    let _ = tokio::time::timeout(Duration::from_secs(5), run).await;
+                    return Err(TxError::Ssh(format!("command timed out after {timeout_secs}s")));
+                }
+            }
         };
         Ok(ExecResult { stdout: out, stderr: err, exit_code: code })
     }

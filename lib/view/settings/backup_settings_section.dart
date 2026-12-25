@@ -259,9 +259,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                   ? Icons.warning_amber_rounded
                   : Icons.verified_rounded,
               key: stale ? const Key('backupStale') : null,
-              color: stale && s.lastError == null
-                  ? context.b.p.warn
-                  : null,
+              color: stale && s.lastError == null ? context.b.p.warn : null,
             ),
             title: Text(last),
             subtitle: s.lastError != null
@@ -363,12 +361,17 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
           children: [
             ListTile(
               key: const Key('backupRestore'),
-              leading: const BLeadingIcon(Icons.settings_backup_restore_rounded),
+              leading: const BLeadingIcon(
+                Icons.settings_backup_restore_rounded,
+              ),
               title: const Text('Restore from backup'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => RestoreBackupsScreen(service: svc),
+                  builder: (_) => RestoreBackupsScreen(
+                    service: svc,
+                    backLabel: 'Backup & sync',
+                  ),
                 ),
               ),
             ),

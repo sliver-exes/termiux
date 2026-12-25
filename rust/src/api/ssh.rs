@@ -281,11 +281,9 @@ fn port_u16(p: u32) -> TxResult<u16> {
 /// Enables TCP keep-alive probes (about 50 s to detect a dead link on Linux/Android).
 #[frb(ignore)]
 fn set_tcp_keepalive(s: &TcpStream) {
-    let mut ka = socket2::TcpKeepalive::new().with_time(Duration::from_secs(20)).with_interval(Duration::from_secs(10));
+    let ka = socket2::TcpKeepalive::new().with_time(Duration::from_secs(20)).with_interval(Duration::from_secs(10));
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    {
-        ka = ka.with_retries(3);
-    }
+    let ka = ka.with_retries(3);
     let _ = socket2::SockRef::from(s).set_tcp_keepalive(&ka);
 }
 

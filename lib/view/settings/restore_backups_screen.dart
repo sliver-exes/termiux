@@ -2,10 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
 
@@ -62,7 +63,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
               future: _backups,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return EmptyState(
+                  return BEmptyState(
                     key: const Key('backupsError'),
                     icon: Icons.error_outline_rounded,
                     title: 'Could not list backups',
@@ -79,7 +80,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                 }
                 final list = snap.data!;
                 if (list.isEmpty) {
-                  return const EmptyState(
+                  return const BEmptyState(
                     key: Key('noBackups'),
                     icon: Icons.cloud_off_rounded,
                     title: 'No backups found',
@@ -102,7 +103,7 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                           ),
                           child: ListTile(
                             key: Key('backup_${b.source.name}_${b.name}'),
-                            leading: TxLeading(
+                            leading: BLeadingIcon(
                               b.source == BackupSource.cloud
                                   ? Icons.cloud_rounded
                                   : Icons.folder_rounded,

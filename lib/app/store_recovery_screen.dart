@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/store/record_store.dart';
+import 'package:termiux/ui/theme.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
 
 /// What the person chose when the vault key is missing.
@@ -54,8 +54,8 @@ Future<StoreRecovery> askStoreRecovery() {
     MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Termiux',
-      theme: buildTermiusTheme(brightness: Brightness.light),
-      darkTheme: buildTermiusTheme(brightness: Brightness.dark),
+      theme: buildAppTheme(brightness: Brightness.light),
+      darkTheme: buildAppTheme(brightness: Brightness.dark),
       home: StoreRecoveryScreen(
         onChoose: (choice) {
           if (!done.isCompleted) {

@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 import 'package:termiux/view/vault/save_guard.dart';
 
@@ -95,7 +95,7 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
               children: [
                 Row(
                   children: [
-                    const TxIconTile(icon: Icons.key_rounded, size: 48),
+                    const BIconTile(icon: Icons.key_rounded, size: 48),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

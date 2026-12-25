@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/remote_ops.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_progress.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/transfer/relay.dart';
 import 'package:termiux/view/transfer/transfer_entry.dart';
@@ -106,9 +107,9 @@ Future<String?> _confirm(
   String to,
 ) {
   final addr = TextEditingController(text: dst.address);
-  return showTxDialog<String>(
+  return showBDialog<String>(
     context: context,
-    builder: (ctx) => TxDialog(
+    builder: (ctx) => BDialog(
       title: const Text('Transfer to tab'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -151,9 +152,9 @@ Future<void> _offerRelay(
   AppSession to,
   List<String> paths,
 ) async {
-  final go = await showTxDialog<bool>(
+  final go = await showBDialog<bool>(
     context: context,
-    builder: (ctx) => TxDialog(
+    builder: (ctx) => BDialog(
       title: const Text('Direct transfer not possible'),
       content: Text(
         '$why\n\nYou can relay through this phone instead. Every byte then '
@@ -181,16 +182,16 @@ Future<void> _offerRelay(
   final cancel = TransferCancel();
   final note = ValueNotifier<String>('Starting');
   unawaited(
-    showTxDialog<void>(
+    showBDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: const Text('Relaying through this phone'),
         content: ValueListenableBuilder<String>(
           valueListenable: note,
           builder: (_, v, _) => Column(
             mainAxisSize: MainAxisSize.min,
-            children: [const LinearProgressIndicator(), Text(v)],
+            children: [const BProgress.indeterminate(), Text(v)],
           ),
         ),
         actions: [

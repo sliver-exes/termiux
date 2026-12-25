@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
 import 'package:termiux/testing/fakes.dart';
+import 'package:termiux/ui/theme.dart';
 
 /// Builds [Services] over a temp store and installs them. Call inside
 /// `tester.runAsync`.
@@ -37,7 +37,7 @@ Future<Services> bootServices(Directory dir) async {
 Widget themed(Widget home) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  theme: buildTermiusTheme(brightness: Brightness.light),
+  theme: buildAppTheme(brightness: Brightness.light),
   home: home,
 );
 

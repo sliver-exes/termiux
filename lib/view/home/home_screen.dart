@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
@@ -17,10 +16,16 @@ import 'package:termiux/view/vault/logs_page.dart';
 import 'package:termiux/view/vault/snippet_pages.dart';
 import 'package:termiux/view/vault/vault_home.dart';
 
+/// Width from which the shell switches from bottom navigation to a sidebar.
+const _sidebarBreakpoint = 900.0;
+
+/// Width of the left sidebar.
+const _sidebarWidth = 220.0;
+
 /// True when the shell should use the left sidebar: the window is at least
-/// [Tx.sidebarBreakpoint] wide, or the platform is Linux desktop.
+/// [_sidebarBreakpoint] wide, or the platform is Linux desktop.
 bool useSidebarLayout(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= Tx.sidebarBreakpoint ||
+    MediaQuery.sizeOf(context).width >= _sidebarBreakpoint ||
     defaultTargetPlatform == TargetPlatform.linux;
 
 /// The navigation shell. Phones: bottom navigation with Vaults, Connections
@@ -165,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Container(
             key: const Key('sidebar'),
-            width: Tx.sidebarWidth,
+            width: _sidebarWidth,
             decoration: BoxDecoration(
               color: b.bg,
               border: Border(right: BorderSide(color: b.line)),

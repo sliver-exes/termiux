@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/transitions.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/sftp/download_sink.dart';
 import 'package:termiux/view/sftp/sftp_breadcrumb.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
@@ -245,9 +247,9 @@ class _SftpScreenState extends State<SftpScreen> {
   }) async {
     // Not disposed here: the dialog is still animating out when this returns.
     final ctl = TextEditingController(text: initial);
-    return showTxDialog<String>(
+    return showBDialog<String>(
       context: context,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: Text(title),
         content: TextField(
           key: const Key('sftpTextInput'),
@@ -284,9 +286,9 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   Future<void> _delete(SftpEntry e) async {
-    final ok = await showTxDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: Text('Delete ${e.name}?'),
         content: Text(
           e.isDirectory
@@ -395,9 +397,9 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   Future<_Clash?> _askClash(String name, bool isDirectory) {
-    return showTxDialog<_Clash>(
+    return showBDialog<_Clash>(
       context: context,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: Text('$name already exists'),
         content: Text(
           isDirectory
@@ -459,14 +461,14 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   void _actions(SftpEntry e) {
-    showTxSheet<void>(
+    showBSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) {
         Widget tile(IconData icon, String label, VoidCallback f) => ListTile(
           key: Key('action_$label'),
-          leading: TxLeading(icon),
+          leading: BLeadingIcon(icon),
           title: Text(label),
           onTap: () {
             Navigator.pop(ctx);
@@ -479,7 +481,7 @@ class _SftpScreenState extends State<SftpScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: TxLeading(
+                  leading: BLeadingIcon(
                     e.isDirectory
                         ? Icons.folder_rounded
                         : Icons.insert_drive_file_rounded,
@@ -688,17 +690,17 @@ class _SftpScreenState extends State<SftpScreen> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'mkdir', child: TxMenuRow(Icons.create_new_folder_rounded, 'New folder')),
+        const PopupMenuItem(value: 'mkdir', child: BMenuRow(Icons.create_new_folder_rounded, 'New folder')),
         const PopupMenuDivider(),
         const PopupMenuItem(
           key: Key('sftpSelectAll'),
           value: 'selectAll',
-          child: TxMenuRow(Icons.select_all_rounded, 'Select all'),
+          child: BMenuRow(Icons.select_all_rounded, 'Select all'),
         ),
         const PopupMenuItem(
           key: Key('sftpInvertSelection'),
           value: 'invert',
-          child: TxMenuRow(Icons.flip_rounded, 'Invert selection'),
+          child: BMenuRow(Icons.flip_rounded, 'Invert selection'),
         ),
         const PopupMenuDivider(),
         CheckedPopupMenuItem(
@@ -722,7 +724,7 @@ class _SftpScreenState extends State<SftpScreen> {
           checked: _showHidden,
           child: const Text('Show hidden files'),
         ),
-        const PopupMenuItem(value: 'refresh', child: TxMenuRow(Icons.refresh_rounded, 'Refresh')),
+        const PopupMenuItem(value: 'refresh', child: BMenuRow(Icons.refresh_rounded, 'Refresh')),
         if (widget.extraActions.isNotEmpty) const PopupMenuDivider(),
         for (var i = 0; i < widget.extraActions.length; i++)
           PopupMenuItem(
@@ -943,7 +945,7 @@ class _SftpScreenState extends State<SftpScreen> {
               // Crossfade between folders; a reload of the same folder keeps
               // its rows (no spinner, no flicker, scroll position kept).
               child: AnimatedSwitcher(
-                duration: txDuration(context, 150),
+                duration: motionDuration(context, 150),
                 child: KeyedSubtree(
                   key: ValueKey(
                     '$_path|${_error != null}|${_loading && _entries.isEmpty}',

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/helpers.dart';
 import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -51,7 +52,7 @@ class KnownHostsPage extends StatelessWidget {
               subtitle: _hostLabel(k, labels),
               subtitleIcon: Icons.fingerprint_rounded,
               searchText: k.fingerprint,
-              leading: const TxIconTile(icon: Icons.fingerprint_rounded, size: 30),
+              leading: const BIconTile(icon: Icons.fingerprint_rounded, size: 30),
               updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
               onOpen: (ctx) => pushPage<void>(ctx, KnownHostDetail(known: k)),
               delete: () => s.knownHosts.delete(k.id),

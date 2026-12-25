@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:termiux/core/ui/glass_tokens.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/ui/accent_choice.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
 
 double _ratio(Color a, Color b) {
   final l1 = a.computeLuminance();
@@ -14,31 +14,31 @@ double _ratio(Color a, Color b) {
 void main() {
   for (final accent in AccentChoice.values) {
     for (final dark in [false, true]) {
-      final c = dark ? TxColors.dark(accent.color) : TxColors.light(accent.color);
+      final c = BColors.of(
+        dark ? Brightness.dark : Brightness.light,
+        accent.color,
+      );
       final name = '${accent.name} ${dark ? 'dark' : 'light'}';
       group('AA contrast $name', () {
         test('text and muted on every surface', () {
-          for (final bg in [c.bg, c.card, c.chip, c.surfaceVariant]) {
-            expect(_ratio(c.text, bg), greaterThanOrEqualTo(4.5));
-            expect(_ratio(c.muted, bg), greaterThanOrEqualTo(4.5));
+          for (final bg in [c.bg, c.surf, c.surf2]) {
+            expect(_ratio(c.fg, bg), greaterThanOrEqualTo(4.5));
+            expect(_ratio(c.fg2, bg), greaterThanOrEqualTo(4.5));
+            expect(_ratio(c.fg3Text, bg), greaterThanOrEqualTo(4.5));
           }
         });
         test('hint is at least 3:1 on cards', () {
-          expect(_ratio(c.hint, c.card), greaterThanOrEqualTo(3.0));
+          expect(_ratio(c.fg3, c.surf), greaterThanOrEqualTo(3.0));
         });
         test('status colours on card', () {
-          for (final s in [c.success, c.warn, c.danger]) {
-            expect(_ratio(s, c.card), greaterThanOrEqualTo(4.5));
+          for (final s in [c.p.ok, c.p.warn, c.p.bad]) {
+            expect(_ratio(s, c.surf), greaterThanOrEqualTo(4.5));
           }
         });
         test('accent text and fill', () {
           expect(_ratio(c.accentText, c.bg), greaterThanOrEqualTo(4.5));
-          expect(_ratio(c.accentText, c.chip), greaterThanOrEqualTo(4.5));
-          expect(_ratio(c.onAccent, c.accentStrong), greaterThanOrEqualTo(4.5));
-        });
-        test('tile and fab foregrounds', () {
-          expect(_ratio(c.tileFg, c.tile), greaterThanOrEqualTo(4.5));
-          expect(_ratio(c.fabFg, c.fab), greaterThanOrEqualTo(4.5));
+          expect(_ratio(c.accentText, c.surf2), greaterThanOrEqualTo(4.5));
+          expect(_ratio(c.accentInk, c.accentFill), greaterThanOrEqualTo(4.5));
         });
       });
     }

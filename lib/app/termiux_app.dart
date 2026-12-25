@@ -6,9 +6,9 @@ import 'package:termiux/app/services.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/theme/platform_dynamic_color.dart';
-import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/ui/accent_choice.dart';
+import 'package:termiux/ui/theme.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
 import 'package:termiux/view/settings/restore_backups_screen.dart';
 
@@ -32,16 +32,13 @@ class _TermiuxAppState extends State<TermiuxApp> {
   ColorScheme? _darkDynamic;
 
   // Building a theme makes a new ThemeData, so it is only rebuilt when the
-  // accent, the dynamic colours or the transparency setting change; other
+  // accent or the dynamic colours change; other
   // preference changes then leave every Theme dependent alone. The root only
   // rebuilds when [_look] changes: every other pref is read by the screens
   // that show it.
-  (AccentChoice, bool) _look = (
-    AppPreferences.instance.accent,
-    AppPreferences.instance.reduceTransparency,
-  );
-  (Object?, ColorScheme?, bool)? _lightKey;
-  (Object?, ColorScheme?, bool)? _darkKey;
+  AccentChoice _look = AppPreferences.instance.accent;
+  (Object?, ColorScheme?)? _lightKey;
+  (Object?, ColorScheme?)? _darkKey;
   ThemeData? _lightTheme;
   ThemeData? _darkTheme;
 
@@ -78,7 +75,7 @@ class _TermiuxAppState extends State<TermiuxApp> {
 
   void _onPrefs() {
     final prefs = AppPreferences.instance;
-    final look = (prefs.accent, prefs.reduceTransparency);
+    final look = prefs.accent;
     if (mounted && look != _look) {
       setState(() => _look = look);
     }
@@ -103,25 +100,23 @@ class _TermiuxAppState extends State<TermiuxApp> {
 
   @override
   Widget build(BuildContext context) {
-    final (accent, reduceTransparency) = _look;
-    final lightKey = (accent, _lightDynamic, reduceTransparency);
-    final darkKey = (accent, _darkDynamic, reduceTransparency);
+    final accent = _look;
+    final lightKey = (accent, _lightDynamic);
+    final darkKey = (accent, _darkDynamic);
     if (_lightTheme == null || _lightKey != lightKey) {
       _lightKey = lightKey;
-      _lightTheme = buildTermiusTheme(
+      _lightTheme = buildAppTheme(
         brightness: Brightness.light,
         accent: accent,
         dynamicScheme: _lightDynamic,
-        reduceTransparency: reduceTransparency,
       );
     }
     if (_darkTheme == null || _darkKey != darkKey) {
       _darkKey = darkKey;
-      _darkTheme = buildTermiusTheme(
+      _darkTheme = buildAppTheme(
         brightness: Brightness.dark,
         accent: accent,
         dynamicScheme: _darkDynamic,
-        reduceTransparency: reduceTransparency,
       );
     }
 

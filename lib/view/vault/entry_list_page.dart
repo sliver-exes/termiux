@@ -4,12 +4,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_action_sheet.dart';
+import 'package:termiux/ui/widgets/b_back_label.dart';
 import 'package:termiux/ui/widgets/b_chip.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
 import 'package:termiux/ui/widgets/b_input.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/ui/widgets/b_row.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
 
@@ -119,7 +122,7 @@ class EntryListPage extends StatefulWidget {
   final List<ListEntry> Function() entries;
   final List<Stream<Object?>> changes;
   final Widget Function(BuildContext context) empty;
-  final List<SheetItem> Function(BuildContext context)? fabItems;
+  final List<BSheetItem> Function(BuildContext context)? fabItems;
 
   /// Single create action: the FAB runs it directly instead of opening a sheet.
   final void Function(BuildContext context)? onAdd;
@@ -272,9 +275,9 @@ class _EntryListPageState extends State<EntryListPage> {
         chosen.every((e) => e.skipConfirmWhenAllowed);
     final ok = skip
         ? true
-        : await showTxDialog<bool>(
+        : await showBDialog<bool>(
       context: context,
-      builder: (context) => TxDialog(
+      builder: (context) => BDialog(
         title: Text('Remove $n $noun?'),
         content: const Text(
           'They go to Recently deleted, where you can restore them for 90 days.',
@@ -370,7 +373,7 @@ class _EntryListPageState extends State<EntryListPage> {
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: -1,
-                child: TxMenuRow(Icons.select_all_rounded, 'Select all'),
+                child: BMenuRow(Icons.select_all_rounded, 'Select all'),
               ),
               for (var i = 0; i < more.length; i++)
                 PopupMenuItem(value: i, child: Text(more[i].label)),
@@ -405,7 +408,7 @@ class _EntryListPageState extends State<EntryListPage> {
     return AppBar(
       automaticallyImplyLeading: false,
       leadingWidth: widget.showBack ? 120 : null,
-      leading: widget.showBack ? const TxBackLabel('Vault') : null,
+      leading: widget.showBack ? const BBackLabel('Vault') : null,
       title: Text(widget.title),
       actions: [
         IconButton(
@@ -469,7 +472,7 @@ class _EntryListPageState extends State<EntryListPage> {
               tooltip: 'Add',
               onPressed: () => widget.onAdd != null
                   ? widget.onAdd!(context)
-                  : showActionSheet(context, fab!(context)),
+                  : showBActionSheet(context, fab!(context)),
               child: const Icon(Icons.add_rounded),
             ),
       body: _entries.isEmpty

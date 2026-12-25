@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ui/helpers.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_action_sheet.dart';
 import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/identity_editor.dart';
 import 'package:termiux/view/vault/key_detail.dart';
@@ -39,7 +42,7 @@ class KeychainPage extends StatelessWidget {
             subtitle: 'Key type: ${(k.algorithm ?? 'unknown').toUpperCase()}',
             subtitleIcon: Icons.vpn_key_rounded,
             section: 'SSH keys',
-            leading: const TxIconTile(icon: Icons.key_rounded),
+            leading: const BIconTile(icon: Icons.key_rounded),
             updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
             onEdit: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
@@ -53,7 +56,7 @@ class KeychainPage extends StatelessWidget {
             subtitle: i.username,
             subtitleIcon: Icons.person_rounded,
             section: 'Identities',
-            leading: const TxIconTile(icon: Icons.person_rounded),
+            leading: const BIconTile(icon: Icons.person_rounded),
             updatedAt: s.store.get(i.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
             onEdit: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
@@ -63,20 +66,20 @@ class KeychainPage extends StatelessWidget {
       ],
       changes: [s.keys.watch(), s.identities.watch()],
       fabItems: (ctx) => [
-        SheetItem(
+        BSheetItem(
           Icons.person_add_alt_rounded,
           'New identity',
           () => pushPage<void>(ctx, const IdentityEditor()),
           key: const Key('newIdentity'),
         ),
-        SheetItem(
+        BSheetItem(
           Icons.key_rounded,
           'New SSH key',
           () => showNewKeySheet(ctx),
           key: const Key('newSshKey'),
         ),
       ],
-      empty: (ctx) => EmptyState(
+      empty: (ctx) => BEmptyState(
         icon: Icons.key_rounded,
         title: 'Add a key or identity',
         text: 'Keys and identities can be attached to hosts and reused.',
@@ -88,20 +91,20 @@ class KeychainPage extends StatelessWidget {
 }
 
 /// "New SSH key": Generate, Paste, or Import from a file.
-Future<void> showNewKeySheet(BuildContext context) => showActionSheet(context, [
-  SheetItem(
+Future<void> showNewKeySheet(BuildContext context) => showBActionSheet(context, [
+  BSheetItem(
     Icons.auto_awesome_rounded,
     'Generate',
     () => pushPage<void>(context, const KeyGenerateEditor()),
     key: const Key('keyGenerate'),
   ),
-  SheetItem(
+  BSheetItem(
     Icons.content_paste_rounded,
     'Paste',
     () => pushPage<void>(context, const KeyImportEditor()),
     key: const Key('keyPaste'),
   ),
-  SheetItem(Icons.upload_file_rounded, 'Import from file', () async {
+  BSheetItem(Icons.upload_file_rounded, 'Import from file', () async {
     String? text;
     try {
       final f = await FilePicker.pickFile(dialogTitle: 'Choose a private key');

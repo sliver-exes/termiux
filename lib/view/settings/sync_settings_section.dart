@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/rclone_config_import.dart';
 import 'package:termiux/sync/sync_engine.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/sync/vault_sync_engine.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
@@ -219,10 +219,10 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           child: Text('Sync', style: theme.textTheme.titleMedium),
         ),
         BPanel(
-          tint: s.phase == SyncPhase.error ? context.tx.danger : null,
+          tint: s.phase == SyncPhase.error ? context.b.p.bad : null,
           child: ListTile(
             key: const Key('syncStatus'),
-            leading: TxLeading(switch (s.phase) {
+            leading: BLeadingIcon(switch (s.phase) {
               SyncPhase.error => Icons.sync_problem_rounded,
               SyncPhase.syncing => Icons.sync_rounded,
               SyncPhase.idle => Icons.cloud_done_rounded,
@@ -252,7 +252,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           children: [
             ListTile(
               key: const Key('syncImportConfig'),
-              leading: const TxLeading(Icons.upload_file_rounded),
+              leading: const BLeadingIcon(Icons.upload_file_rounded),
               title: const Text('Import rclone.conf'),
               subtitle: const Text('Copied to app-private storage'),
               enabled: !_busy,
@@ -260,7 +260,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
             ),
             ListTile(
               key: const Key('syncRemote'),
-              leading: const TxLeading(Icons.cloud_rounded),
+              leading: const BLeadingIcon(Icons.cloud_rounded),
               title: const Text('Remote and folder'),
               subtitle: Text(cfg?.label ?? 'Not chosen'),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -270,14 +270,14 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
             if (cfg != null && !configured) ...[
               ListTile(
                 key: const Key('syncCreate'),
-                leading: const TxLeading(Icons.vpn_key_rounded),
+                leading: const BLeadingIcon(Icons.vpn_key_rounded),
                 title: const Text('Create vault (first device)'),
                 enabled: !_busy,
                 onTap: _create,
               ),
               ListTile(
                 key: const Key('syncJoin'),
-                leading: const TxLeading(Icons.login_rounded),
+                leading: const BLeadingIcon(Icons.login_rounded),
                 title: const Text('Join existing vault'),
                 enabled: !_busy,
                 onTap: _join,
@@ -287,21 +287,21 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
               if (s.needsPassphrase)
                 ListTile(
                   key: const Key('syncRejoin'),
-                  leading: const TxLeading(Icons.login_rounded),
+                  leading: const BLeadingIcon(Icons.login_rounded),
                   title: const Text('Enter new passphrase'),
                   enabled: !_busy,
                   onTap: _join,
                 ),
               ListTile(
                 key: const Key('syncChange'),
-                leading: const TxLeading(Icons.password_rounded),
+                leading: const BLeadingIcon(Icons.password_rounded),
                 title: const Text('Change passphrase'),
                 enabled: !_busy,
                 onTap: _change,
               ),
               ListTile(
                 key: const Key('syncForget'),
-                leading: const TxLeading(Icons.link_off_rounded),
+                leading: const BLeadingIcon(Icons.link_off_rounded),
                 title: const Text("Forget this device's sync"),
                 enabled: !_busy,
                 onTap: _forget,
@@ -313,7 +313,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           const SizedBox(height: 12),
           BPanel(
             key: const Key('massDeleteGuard'),
-            tint: context.tx.danger,
+            tint: context.b.p.bad,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/passphrase_strength.dart';
 import 'package:termiux/sync/rclone_remote.dart';
 import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 
 class NewPassphrase {
   const NewPassphrase({this.current, required this.next});
@@ -344,7 +344,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                 children: [
                   if (_parts.isNotEmpty)
                     ListTile(
-                      leading: const TxLeading(Icons.arrow_upward_rounded),
+                      leading: const BLeadingIcon(Icons.arrow_upward_rounded),
                       title: const Text('..'),
                       onTap: () {
                         _parts = _parts.sublist(0, _parts.length - 1);
@@ -353,7 +353,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                     ),
                   for (final d in _dirs!)
                     ListTile(
-                      leading: const TxLeading(Icons.folder_rounded),
+                      leading: const BLeadingIcon(Icons.folder_rounded),
                       title: Text(d),
                       onTap: () {
                         _parts = [..._parts, d];
@@ -362,7 +362,7 @@ class _FolderBrowserState extends State<_FolderBrowser> {
                     ),
                   if (_dirs!.isEmpty)
                     const ListTile(
-                      leading: TxLeading(Icons.folder_open_rounded),
+                      leading: BLeadingIcon(Icons.folder_open_rounded),
                       title: Text('No sub-folders'),
                     ),
                 ],

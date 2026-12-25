@@ -3,14 +3,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ssh/remote_ops.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_progress.dart';
 import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/transfer/host_session.dart';
 import 'package:termiux/view/transfer/relay.dart';
@@ -80,7 +83,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   }
 
   Future<void> _chooseHost(int i) async {
-    final host = await showTxSheet<Host>(
+    final host = await showBSheet<Host>(
       context: context,
       builder: (ctx) {
         final hosts = _hosts;
@@ -250,9 +253,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   /// Returns the destination address as the source reaches it, or null.
   Future<String?> _confirm(Host src, Host dst, int count, String to) {
     final addr = TextEditingController(text: dst.address);
-    return showTxDialog<String>(
+    return showBDialog<String>(
       context: context,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: const Text('Transfer to other pane'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -294,9 +297,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     _Pane b,
     List<String> paths,
   ) async {
-    final go = await showTxDialog<bool>(
+    final go = await showBDialog<bool>(
       context: context,
-      builder: (ctx) => TxDialog(
+      builder: (ctx) => BDialog(
         title: const Text('Direct transfer not possible'),
         content: Text(
           '$why\n\nYou can relay through this phone instead. Every byte then '
@@ -325,16 +328,16 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     final cancel = TransferCancel();
     final note = ValueNotifier<String>('Starting');
     unawaited(
-      showTxDialog<void>(
+      showBDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => TxDialog(
+        builder: (ctx) => BDialog(
           title: const Text('Relaying through this phone'),
           content: ValueListenableBuilder<String>(
             valueListenable: note,
             builder: (_, v, _) => Column(
               mainAxisSize: MainAxisSize.min,
-              children: [const LinearProgressIndicator(), Text(v)],
+              children: [const BProgress.indeterminate(), Text(v)],
             ),
           ),
           actions: [
@@ -535,7 +538,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
 
   Widget _list(int i, _Pane pane) {
     if (pane.client == null) {
-      return const EmptyState(
+      return const BEmptyState(
         icon: Icons.dns_rounded,
         title: 'Pick a host for this pane',
         text: 'Use the Host button above to choose a server.',
@@ -543,14 +546,14 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     }
     if (pane.loading) return const Center(child: CircularProgressIndicator());
     if (pane.error != null) {
-      return EmptyState(
+      return BEmptyState(
         icon: Icons.error_outline_rounded,
         title: 'Could not open this folder',
         text: pane.error!,
       );
     }
     if (pane.entries.isEmpty) {
-      return const EmptyState(
+      return const BEmptyState(
       icon: Icons.folder_open_rounded,
       title: 'Empty folder',
       text: 'There are no files here.',

@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:termiux/core/ui/glass_card.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/helpers.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
 
 /// Native side: launcher activity-alias switch (MainActivity.kt).
@@ -64,7 +64,7 @@ class _AppIconPickerState extends State<AppIconPicker> {
         children: [
           Row(
             children: [
-              const TxLeading(Icons.apps_rounded),
+              const BLeadingIcon(Icons.apps_rounded),
               const SizedBox(width: 16),
               Text('App icon', style: Theme.of(context).textTheme.titleMedium),
             ],

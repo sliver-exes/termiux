@@ -4,10 +4,12 @@ import 'package:termiux/app/services.dart';
 import 'package:termiux/core/group_tree.dart';
 import 'package:termiux/core/quick_connect.dart';
 import 'package:termiux/core/ui/os_icons.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/widgets/b_action_sheet.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/ui/widgets/b_input.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/dual_sftp_screen.dart';
@@ -62,7 +64,7 @@ class HostsPage extends StatelessWidget {
             title: g.name,
             subtitle: _count(hosts.where((h) => h.groupId == g.id).length),
             subtitleIcon: Icons.dns_rounded,
-            leading: const TxIconTile(icon: Icons.dashboard_rounded, size: 30),
+            leading: const BIconTile(icon: Icons.dashboard_rounded, size: 30),
             section: 'Groups',
             updatedAt: updated(g.id),
             onOpen: (ctx) => Navigator.of(ctx).push(
@@ -161,32 +163,32 @@ class HostsPage extends StatelessWidget {
       changes: [s.hosts.watch(), s.groups.watch()],
       moreActions: _more,
       fabItems: (ctx) => [
-        SheetItem(
+        BSheetItem(
           Icons.dns_rounded,
           'New host',
           () => pushPage<void>(ctx, HostEditor(groupId: group?.id)),
           key: const Key('newHost'),
         ),
-        SheetItem(
+        BSheetItem(
           Icons.dashboard_rounded,
           'New group',
           () => pushPage<void>(ctx, GroupEditor(parentId: group?.id)),
           key: const Key('newGroup'),
         ),
-        SheetItem(
+        BSheetItem(
           Icons.key_rounded,
           'New key',
           () => showNewKeySheet(ctx),
           key: const Key('newKey'),
           dividerBefore: true,
         ),
-        SheetItem(
+        BSheetItem(
           Icons.data_object_rounded,
           'New snippet',
           () => pushPage<void>(ctx, const SnippetEditor()),
           key: const Key('newSnippet'),
         ),
-        SheetItem(
+        BSheetItem(
           Icons.arrow_forward_rounded,
           'New forward rule',
           () => pushPage<void>(ctx, const ForwardEditor()),

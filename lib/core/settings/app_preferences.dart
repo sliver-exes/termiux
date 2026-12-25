@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
 import 'package:termiux/data/repositories/app_settings_repository.dart';
+import 'package:termiux/ui/accent_choice.dart' show AccentChoice;
 
 /// App-wide look settings that must apply live at the app root. Screens write
 /// through the setters (persisted), the root listens.

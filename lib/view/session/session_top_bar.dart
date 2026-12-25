@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 
 /// One slim (40 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
@@ -109,7 +109,7 @@ class _SessionTab extends StatelessWidget {
       items: const [
         PopupMenuItem(
           value: 'close',
-          child: TxMenuRow(Icons.close_rounded, 'Close tab'),
+          child: BMenuRow(Icons.close_rounded, 'Close tab'),
         ),
       ],
     );

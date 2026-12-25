@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 
 /// First-run screen. Termiux is local-first: nothing needs an account, and
 /// sync (through rclone) is optional and set up later under Settings.
@@ -22,7 +22,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   /// One short sheet before sync setup: the vault passphrase cannot be
   /// recovered by anyone.
   Future<void> _syncInfo() async {
-    final go = await showTxSheet<bool>(
+    final go = await showBSheet<bool>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => Padding(

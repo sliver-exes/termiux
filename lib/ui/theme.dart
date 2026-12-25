@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:termiux/ui/accent_choice.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/ui/transitions.dart';
@@ -389,4 +390,21 @@ class BThemeCache {
     brightness,
     accent,
   ), () => _builder(brightness, accent));
+}
+
+final _appThemes = BThemeCache();
+
+/// The app theme for [accent]: the B theme of [brightness], with Material You
+/// substituting only the accent when [accent] is [AccentChoice.dynamic] and the
+/// device supplied a [dynamicScheme]. The expensive base is cached per
+/// (brightness, accent colour); callers still keep the result (see TermiuxApp).
+ThemeData buildAppTheme({
+  required Brightness brightness,
+  AccentChoice accent = AccentChoice.defaultChoice,
+  ColorScheme? dynamicScheme,
+}) {
+  final color = accent == AccentChoice.dynamic && dynamicScheme != null
+      ? dynamicScheme.primary
+      : accent.color;
+  return _appThemes.of(brightness, color);
 }

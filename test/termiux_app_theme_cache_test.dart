@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termiux/app/app_gate.dart';
 import 'package:termiux/app/termiux_app.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:termiux/ui/accent_choice.dart' show AccentChoice;
 import 'package:termiux/ui/b_theme_extensions.dart';
 
 import 'support/ui_harness.dart';

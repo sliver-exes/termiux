@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
@@ -64,7 +65,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: items.isEmpty
-                ? EmptyState(
+                ? BEmptyState(
                     key: const Key('trashEmpty'),
                     icon: Icons.delete_outline_rounded,
                     title: 'Nothing here',
@@ -82,7 +83,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
                           ),
                           child: ListTile(
                             key: Key('trash_${r.id}'),
-                            leading: TxLeading(recordTypeIcon(r.type)),
+                            leading: BLeadingIcon(recordTypeIcon(r.type)),
                             title: Text(recordTitle(r)),
                             subtitle: Text(
                               'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'

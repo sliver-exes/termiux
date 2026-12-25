@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -44,7 +46,7 @@ class ForwardsPage extends StatelessWidget {
             subtitle:
                 '${s.hosts.get(f.hostId)?.label ?? 'No host'}  ${describeForward(f)}',
             subtitleIcon: Icons.swap_horiz_rounded,
-            leading: const TxIconTile(icon: Icons.arrow_forward_rounded),
+            leading: const BIconTile(icon: Icons.arrow_forward_rounded),
             updatedAt: s.store.get(f.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
             onEdit: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
@@ -54,13 +56,12 @@ class ForwardsPage extends StatelessWidget {
       ],
       changes: [s.forwards.watch(), s.hosts.watch()],
       onAdd: (ctx) => pushPage<void>(ctx, const ForwardEditor()),
-      empty: (ctx) => const EmptyState(
+      empty: (ctx) => const BEmptyState(
         icon: Icons.arrow_forward_rounded,
         title: 'Set up port forwarding',
         text:
             'Save port forwarding to access databases, web apps, and other '
             'services.',
-        bodyGap: 7.9,
       ),
     );
   }

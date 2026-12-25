@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/tx_forms.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_back_label.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
@@ -148,7 +148,7 @@ class SettingsSubPage extends StatelessWidget {
     appBar: AppBar(
       automaticallyImplyLeading: false,
       leadingWidth: 136,
-      leading: const TxBackLabel('Settings'),
+      leading: const BBackLabel('Settings'),
       title: Text(title),
     ),
     body: PageFrame(

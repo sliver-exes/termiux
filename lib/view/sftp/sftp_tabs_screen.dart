@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
 import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 import 'package:termiux/view/session/session_screens.dart';
@@ -66,7 +67,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
 
   Future<void> _newTab() async {
     final hosts = Services.instance.hosts.list();
-    final picked = await showTxSheet<Host>(
+    final picked = await showBSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -83,7 +84,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
       for (final s in _manager.sftps)
         if (s != from && s.isLive && s.sftp != null) s,
     ];
-    final target = await showTxSheet<AppSession>(
+    final target = await showBSheet<AppSession>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -133,7 +134,7 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
           final sessions = _manager.sftps;
           final current = _current;
           if (current == null) {
-            return const EmptyState(
+            return const BEmptyState(
               icon: Icons.folder_rounded,
               title: 'No open SFTP tabs',
               text: 'Open a host from the Vault to browse its files.',

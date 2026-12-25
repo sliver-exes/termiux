@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
 
 String appLockTimeoutLabel(AppLocalizations l10n, AppLockTimeout t) =>
@@ -73,7 +73,7 @@ class SecuritySettingsSection extends StatelessWidget {
         children: [
           SwitchListTile(
             key: const Key('appLockSwitch'),
-            secondary: const TxLeading(Icons.lock_rounded),
+            secondary: const BLeadingIcon(Icons.lock_rounded),
             title: Text(l10n.appLock),
             subtitle: Text(l10n.appLockSubtitle),
             value: c.enabled,
@@ -82,15 +82,15 @@ class SecuritySettingsSection extends StatelessWidget {
           if (c.enabled)
             ListTile(
               key: const Key('appLockTimeoutTile'),
-              leading: const TxLeading(Icons.timer_rounded),
+              leading: const BLeadingIcon(Icons.timer_rounded),
               title: Text(l10n.appLockTimeout),
               subtitle: Text(appLockTimeoutLabel(l10n, c.timeout)),
-              trailing: const TxLeading(Icons.chevron_right_rounded, size: 24),
+              trailing: const BLeadingIcon(Icons.chevron_right_rounded, size: 24),
               onTap: () => _pickTimeout(context, c),
             ),
           SwitchListTile(
             key: const Key('hideInRecentsSwitch'),
-            secondary: const TxLeading(Icons.visibility_off_rounded),
+            secondary: const BLeadingIcon(Icons.visibility_off_rounded),
             title: Text(l10n.hideInRecents),
             subtitle: Text(l10n.hideInRecentsSubtitle),
             value: c.hideInRecents,

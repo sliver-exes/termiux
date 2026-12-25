@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 
 /// Result of [chooseGroup]: a group id, or [clear] for "no group".
 class GroupChoice {
@@ -23,7 +23,7 @@ Future<GroupChoice?> chooseGroup(
     for (final g in Services.instance.groups.list())
       if (g.id != exclude && !excludeIds.contains(g.id)) g,
   ];
-  return showTxDialog<GroupChoice>(
+  return showBDialog<GroupChoice>(
     context: context,
     builder: (context) => SimpleDialog(
       title: const Text('Select group'),
@@ -58,7 +58,7 @@ Future<String?> chooseOne(
   String emptyText = 'Nothing here yet.',
   bool allowNone = true,
 }) {
-  return showTxDialog<String>(
+  return showBDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
       title: Text(title),

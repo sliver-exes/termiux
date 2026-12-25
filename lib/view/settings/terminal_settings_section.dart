@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 
@@ -178,7 +178,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
       children: [
         ListTile(
           key: const Key('terminalThemeTile'),
-          leading: const TxLeading(Icons.terminal_rounded),
+          leading: const BLeadingIcon(Icons.terminal_rounded),
           title: Text(l10n.terminalThemeSetting),
           subtitle: Text(terminalThemeLabel(l10n, _choice)),
           trailing: TerminalThemePreview(choice: _choice),
@@ -186,14 +186,14 @@ class _FontColoursSectionState extends State<FontColoursSection> {
         ),
         ListTile(
           key: const Key('terminalFontTile'),
-          leading: const TxLeading(Icons.font_download_rounded),
+          leading: const BLeadingIcon(Icons.font_download_rounded),
           title: Text(l10n.terminalFontSetting),
           subtitle: Text(_fontLabel(_font)),
-          trailing: const TxLeading(Icons.chevron_right_rounded, size: 24),
+          trailing: const BLeadingIcon(Icons.chevron_right_rounded, size: 24),
           onTap: _pickFont,
         ),
         ListTile(
-          leading: const TxLeading(Icons.format_size_rounded),
+          leading: const BLeadingIcon(Icons.format_size_rounded),
           title: Text(l10n.terminalFontSizeSetting),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

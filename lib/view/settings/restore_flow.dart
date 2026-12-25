@@ -1,11 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_codec.dart';
 import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
@@ -25,9 +24,9 @@ String describeCounts(BackupHeader h) {
 Future<RestoreMode?> showRestorePreview(
   BuildContext context,
   BackupHeader h,
-) => showGlassDialog<RestoreMode>(
+) => showBDialog<RestoreMode>(
   context: context,
-  builder: (context) => TxDialog(
+  builder: (context) => BDialog(
     title: const Text('Restore backup'),
     content: Column(
       mainAxisSize: MainAxisSize.min,

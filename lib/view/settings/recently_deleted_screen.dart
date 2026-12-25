@@ -7,6 +7,7 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
@@ -73,36 +74,38 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       for (final r in items)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: TxCard(
-                            child: ListTile(
-                              key: Key('trash_${r.id}'),
-                              leading: TxLeading(recordTypeIcon(r.type)),
-                              title: Text(recordTitle(r)),
-                              subtitle: Text(
-                                'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'
-                                ' by ${r.deviceId == _store.deviceId ? 'this device' : 'device ${shortDevice(r.deviceId)}'}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    key: Key('restore_${r.id}'),
-                                    tooltip: 'Restore',
-                                    icon: const Icon(Icons.restore_rounded),
-                                    onPressed: () => _store.restore(r.id),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: context.b.line),
+                            ),
+                          ),
+                          child: ListTile(
+                            key: Key('trash_${r.id}'),
+                            leading: TxLeading(recordTypeIcon(r.type)),
+                            title: Text(recordTitle(r)),
+                            subtitle: Text(
+                              'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'
+                              ' by ${r.deviceId == _store.deviceId ? 'this device' : 'device ${shortDevice(r.deviceId)}'}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: Key('restore_${r.id}'),
+                                  tooltip: 'Restore',
+                                  icon: const Icon(Icons.restore_rounded),
+                                  onPressed: () => _store.restore(r.id),
+                                ),
+                                IconButton(
+                                  key: Key('forever_${r.id}'),
+                                  tooltip: 'Delete forever',
+                                  icon: const Icon(
+                                    Icons.delete_forever_rounded,
                                   ),
-                                  IconButton(
-                                    key: Key('forever_${r.id}'),
-                                    tooltip: 'Delete forever',
-                                    icon: const Icon(
-                                      Icons.delete_forever_rounded,
-                                    ),
-                                    onPressed: () => _forever(r),
-                                  ),
-                                ],
-                              ),
+                                  onPressed: () => _forever(r),
+                                ),
+                              ],
                             ),
                           ),
                         ),

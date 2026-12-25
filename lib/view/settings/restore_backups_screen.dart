@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/backup_errors.dart';
 import 'package:termiux/sync/backup_service.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/restore_flow.dart';
 
@@ -93,23 +94,25 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       for (final b in list)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: TxCard(
-                            child: ListTile(
-                              key: Key('backup_${b.source.name}_${b.name}'),
-                              leading: TxLeading(
-                                b.source == BackupSource.cloud
-                                    ? Icons.cloud_rounded
-                                    : Icons.folder_rounded,
-                              ),
-                              title: Text(formatDateTime(b.created)),
-                              subtitle: Text(
-                                '${b.header.device.isEmpty ? 'unknown device' : b.header.device}'
-                                ' - ${describeCounts(b.header)}',
-                              ),
-                              onTap: () => _open(b),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: context.b.line),
                             ),
+                          ),
+                          child: ListTile(
+                            key: Key('backup_${b.source.name}_${b.name}'),
+                            leading: TxLeading(
+                              b.source == BackupSource.cloud
+                                  ? Icons.cloud_rounded
+                                  : Icons.folder_rounded,
+                            ),
+                            title: Text(formatDateTime(b.created)),
+                            subtitle: Text(
+                              '${b.header.device.isEmpty ? 'unknown device' : b.header.device}'
+                              ' - ${describeCounts(b.header)}',
+                            ),
+                            onTap: () => _open(b),
                           ),
                         ),
                     ],

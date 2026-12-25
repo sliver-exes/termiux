@@ -183,7 +183,9 @@ class RustSshConnection implements SshConnection, SshRemoteOps {
     final r = await session.exec(
       command: command,
       stdin: stdin,
-      timeoutSecs: timeout.inSeconds,
+      timeoutSecs: timeout.inMilliseconds <= 0
+          ? 0
+          : (timeout.inMilliseconds + 999) ~/ 1000,
     );
     return ExecOutput(
       utf8.decode(r.stdout, allowMalformed: true),

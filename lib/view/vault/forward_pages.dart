@@ -249,6 +249,9 @@ class _ForwardEditorState extends State<ForwardEditor>
                   TextFormField(
                     key: const Key('forwardBindHost'),
                     controller: _bindHost,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     decoration: const InputDecoration(
                       labelText: 'Bind address',
                     ),
@@ -268,6 +271,9 @@ class _ForwardEditorState extends State<ForwardEditor>
                     TextFormField(
                       key: const Key('forwardDestHost'),
                       controller: _destHost,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textCapitalization: TextCapitalization.none,
                       decoration: const InputDecoration(
                         labelText: 'Destination address',
                       ),

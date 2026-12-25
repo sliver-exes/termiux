@@ -87,6 +87,9 @@ class _IdentityEditorState extends State<IdentityEditor>
                   TextFormField(
                     key: const Key('identityUser'),
                     controller: _user,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     decoration: const InputDecoration(labelText: 'Username'),
                     validator: required,
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_back_label.dart';
 import 'package:termiux/view/settings/backup_settings_section.dart';
 import 'package:termiux/view/settings/sync_settings_section.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -12,7 +13,12 @@ class BackupSyncPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup & sync')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 136,
+        leading: const BBackLabel('Settings'),
+        title: const Text('Backup & sync'),
+      ),
       body: SafeArea(
         child: PageFrame(
           maxWidth: 640,

@@ -19,10 +19,21 @@ class SettingsGroup extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (title != null) BSectionHeader(title!.toUpperCase()),
-      for (var i = 0; i < children.length; i++) ...[
-        if (i > 0) const Divider(height: 1),
-        children[i],
-      ],
+      // ListTile rows share the SettingsRow inset (the theme default is the
+      // 18 dp screen padding, which the page already applies).
+      ListTileTheme(
+        data: const ListTileThemeData(
+          contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.s4),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              children[i],
+            ],
+          ],
+        ),
+      ),
       const Divider(height: 1),
       const SizedBox(height: AppSpace.s12),
     ],

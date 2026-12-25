@@ -46,10 +46,26 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
   @override
   void initState() {
     super.initState();
-    _sub = _engine?.stateChanges.listen((_) {
-      if (mounted) setState(() {});
+    _shown = _engine?.state;
+    _sub = _engine?.stateChanges.listen((next) {
+      // Progress ticks that change nothing on screen skip the rebuild.
+      if (mounted && _differs(_shown, next)) {
+        setState(() => _shown = next);
+      }
     });
   }
+
+  SyncState? _shown;
+
+  static bool _differs(SyncState? a, SyncState b) =>
+      a == null ||
+      a.phase != b.phase ||
+      a.lastSyncAt != b.lastSyncAt ||
+      a.error != b.error ||
+      a.pending != b.pending ||
+      a.needsPassphrase != b.needsPassphrase ||
+      a.heldDeletes != b.heldDeletes ||
+      a.heldBy.join(',') != b.heldBy.join(',');
 
   @override
   void dispose() {

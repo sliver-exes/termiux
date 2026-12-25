@@ -8,16 +8,17 @@ import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
+/// Label of the first saved host with each address.
+Map<String, String> _hostLabels() => {
+  for (final h in Services.instance.hosts.list().reversed)
+    if (h.label.isNotEmpty) h.address: h.label,
+};
+
 /// Label of the saved host this key belongs to, else the key type.
-String _hostLabel(KnownHost k) {
+String _hostLabel(KnownHost k, Map<String, String> labels) {
   final i = k.hostPort.lastIndexOf(':');
   final address = i > 0 ? k.hostPort.substring(0, i) : k.hostPort;
-  for (final h in Services.instance.hosts.list()) {
-    if (h.address == address && h.label.isNotEmpty) {
-      return h.label;
-    }
-  }
-  return k.keyType;
+  return labels[address] ?? k.keyType;
 }
 
 /// Trusted host keys (Vault > Known hosts): address, key type and the SHA256
@@ -35,21 +36,24 @@ class KnownHostsPage extends StatelessWidget {
       showBack: showBack,
       deleteNoun: 'known host',
       searchHint: 'Search known hosts',
-      entries: () => [
-        for (final k in s.knownHosts.list())
-          ListEntry(
-            id: k.id,
-            title: k.hostPort,
-            subtitle: _hostLabel(k),
-            subtitleIcon: Icons.fingerprint_rounded,
-            searchText: k.fingerprint,
-            leading: const TxIconTile(icon: Icons.fingerprint_rounded),
-            updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
-            onOpen: (ctx) => pushPage<void>(ctx, KnownHostDetail(known: k)),
-            delete: () => s.knownHosts.delete(k.id),
-            restore: () => s.store.restore(k.id),
-          ),
-      ],
+      entries: () {
+        final labels = _hostLabels();
+        return [
+          for (final k in s.knownHosts.list())
+            ListEntry(
+              id: k.id,
+              title: k.hostPort,
+              subtitle: _hostLabel(k, labels),
+              subtitleIcon: Icons.fingerprint_rounded,
+              searchText: k.fingerprint,
+              leading: const TxIconTile(icon: Icons.fingerprint_rounded),
+              updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
+              onOpen: (ctx) => pushPage<void>(ctx, KnownHostDetail(known: k)),
+              delete: () => s.knownHosts.delete(k.id),
+              restore: () => s.store.restore(k.id),
+            ),
+        ];
+      },
       changes: [s.knownHosts.watch()],
       empty: (ctx) => const EmptyState(
         icon: Icons.fingerprint_rounded,

@@ -336,7 +336,15 @@ class VaultSyncEngine implements SyncEngine {
   Future<SyncResult> syncNow({bool full = false}) {
     final running = _inFlight;
     if (running != null) {
-      return running;
+      if (!full) {
+        return running;
+      }
+      // A full re-fetch asked for during a run must not be dropped: run it
+      // after the current one, whatever its outcome.
+      final chained = running.then<void>((_) {}, onError: (Object _) {}).then(
+        (_) => syncNow(full: true),
+      );
+      return chained;
     }
     final run = _locked(() {
       if (full) {

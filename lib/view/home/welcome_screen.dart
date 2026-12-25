@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
 
 /// First-run screen. Termiux is local-first: nothing needs an account, and
 /// sync (through rclone) is optional and set up later under Settings.
@@ -61,18 +62,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Tx.splashNavy;
-    const navy2 = Tx.splashNavy2;
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: navy,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [navy, navy2],
-          ),
-        ),
+      backgroundColor: b.bg,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(),
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -87,36 +82,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         padding: const EdgeInsets.fromLTRB(20.2, 0, 20.2, 33.5),
                         child: Column(
                           children: [
-                            const SizedBox(height: 177.1),
-                            Container(
-                              width: 126,
-                              height: 126,
+                            const SizedBox(height: 120),
+                            DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(30),
-                                color: Tx.darkGrey2,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Tx.blue.withValues(alpha: 0.35),
-                                    blurRadius: 60,
-                                    spreadRadius: 6,
-                                  ),
-                                ],
+                                color: b.surf,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.panel,
+                                ),
+                                border: Border.all(color: b.line),
                               ),
-                              child: const Icon(
-                                Icons.terminal_rounded,
-                                color: Tx.blueLight,
-                                size: 64,
+                              child: SizedBox(
+                                width: 96,
+                                height: 96,
+                                child: Icon(
+                                  Icons.terminal_rounded,
+                                  color: b.accent,
+                                  size: 48,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 40.9),
                             Text(
                               _step == 0 ? 'SSH made simple' : 'Start local',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Tx.white,
-                                fontSize: 36,
-                                height: 1.25,
-                                fontWeight: FontWeight.w700,
+                              style: text.headlineMedium?.copyWith(
+                                color: b.fg,
+                                fontSize: 32,
                               ),
                             ),
                             const SizedBox(height: 4.9),
@@ -127,10 +118,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                         'You can sync your vault through any rclone '
                                         'remote at any time.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Tx.white,
-                                fontSize: 18,
-                                height: 1.25,
+                              style: text.bodyMedium?.copyWith(
+                                color: b.fg2,
+                                fontSize: 16,
+                                height: 1.4,
                               ),
                             ),
                             const Spacer(),

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/store/record_store.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
 
 /// What the person chose when the vault key is missing.
 enum StoreRecovery {
@@ -25,7 +25,7 @@ class StoreRecoveryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: EmptyState(
+        child: BEmptyState(
           key: const Key('storeKeyMissing'),
           icon: Icons.key_off_rounded,
           title: 'Vault key missing',

@@ -253,7 +253,10 @@ class _TransferTile extends StatelessWidget {
             ),
             if (r.isRunning) ...[
               const SizedBox(height: 8),
-              BProgress(value: r.percent / 100),
+              if (r.percent == 0)
+                const BProgress.indeterminate()
+              else
+                BProgress(value: r.percent / 100),
             ],
             const SizedBox(height: 6),
             Row(

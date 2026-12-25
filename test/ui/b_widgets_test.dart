@@ -244,6 +244,37 @@ void main() {
     expect(fill().transform.storage[0], 1);
   });
 
+  testWidgets('BProgress.indeterminate sweeps on one clock and stops with it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Column(
+        children: [
+          BProgress.indeterminate(key: Key('a')),
+          BProgress.indeterminate(key: Key('b')),
+        ],
+      ),
+    );
+    double x(String k) => tester
+        .widget<FractionalTranslation>(
+          find.descendant(
+            of: find.byKey(Key(k)),
+            matching: find.byType(FractionalTranslation),
+          ),
+        )
+        .translation
+        .dx;
+    await tester.pump(const Duration(milliseconds: 100));
+    final first = x('a');
+    expect(x('b'), first, reason: 'both bars read the same clock');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(x('a'), isNot(first));
+    // Removing the bars removes the last listener: no ticker left running.
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
   testWidgets('BInput: 40 dp minimum, types, no overflow at 2.0x', (
     tester,
   ) async {

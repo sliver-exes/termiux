@@ -479,7 +479,10 @@ class _TransferScreenState extends State<TransferScreen> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 16),
-          BProgress(key: const Key('transferProgress'), value: _fraction ?? 0),
+          if (_fraction == null)
+            const BProgress.indeterminate(key: Key('transferProgress'))
+          else
+            BProgress(key: const Key('transferProgress'), value: _fraction!),
           const SizedBox(height: 8),
           Text(_progressText, key: const Key('progressText')),
           if (!_viaRelay) ...[

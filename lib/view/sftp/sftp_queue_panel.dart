@@ -147,7 +147,9 @@ class _JobRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       if (job.state == JobState.running)
-                        BProgress(value: job.fraction ?? 0)
+                        job.fraction == null
+                            ? const BProgress.indeterminate()
+                            : BProgress(value: job.fraction!)
                       else
                         Text(
                           job.error ?? job.state.name,

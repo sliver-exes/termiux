@@ -14,6 +14,7 @@ import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/sftp/sftp_ops.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/transfer/relay.dart';
+import 'package:termiux/view/transfer/transfers.dart';
 
 /// Opens the server-to-server transfer screen.
 Future<void> openServerToServerTransfer(BuildContext context) => Navigator.of(
@@ -40,13 +41,16 @@ enum _Phase { form, running, result }
 enum _Outcome { success, failed, cancelled, unreachable }
 
 class TransferScreen extends StatefulWidget {
-  const TransferScreen({super.key, this.hosts, this.connect});
+  const TransferScreen({super.key, this.hosts, this.connect, this.controller});
 
   /// Hosts to choose from; defaults to the vault's hosts.
   final List<Host>? hosts;
 
   /// Connects to a host over SFTP; defaults to the connect sheet.
   final HostConnector? connect;
+
+  /// Where a started copy is recorded; defaults to the app-wide list.
+  final TransfersController? controller;
 
   @override
   State<TransferScreen> createState() => _TransferScreenState();
@@ -64,21 +68,27 @@ class _TransferScreenState extends State<TransferScreen> {
   _Phase _phase = _Phase.form;
   _Outcome? _outcome;
   String? _message;
-  ServerTransferResult? _result;
+  bool _cleanupOk = true;
   bool _viaRelay = false;
   double? _fraction;
   String _progressText = '';
-  ServerTransfer? _transfer;
+  TransferRecord? _record;
   final TransferCancel _relayCancel = TransferCancel();
   Map<String, String> _errors = const {};
 
   List<Host> get _hosts => widget.hosts ?? Services.instance.hosts.list();
+
+  TransfersController get _transfers =>
+      widget.controller ?? TransfersController.instance;
 
   HostConnector get _connect =>
       widget.connect ?? (ctx, h) => connectSession(ctx, h, SessionKind.sftp);
 
   @override
   void dispose() {
+    // A direct copy runs on the source host and is not stopped from here; it
+    // stays in the Transfers list.
+    _transfers.removeListener(_syncRecord);
     _srcPath.dispose();
     _dstPath.dispose();
     _dstAddr.dispose();
@@ -183,7 +193,10 @@ class _TransferScreenState extends State<TransferScreen> {
         : _dstAddr.text.trim();
     final creds = Services.instance.credentials.resolve(_dstHost!);
     try {
-      final t = (conn as SshRemoteOps).transferTo(
+      final ops = conn as SshRemoteOps;
+      final srcPath = _srcPath.text.trim();
+      final dstPath = _dstPath.text.trim();
+      final job = await ops.startDetachedTransfer(
         dest: TransferDestination(
           host: addr,
           port: _dstHost!.port,
@@ -191,33 +204,63 @@ class _TransferScreenState extends State<TransferScreen> {
           hostKeyOpenssh: hostKey,
         ),
         destination: dst.connection,
-        sourcePath: _srcPath.text.trim(),
-        destPath: _dstPath.text.trim(),
+        sourcePaths: [srcPath],
+        destPath: dstPath,
       );
-      _transfer = t;
-      final sub = t.progress.listen((p) {
-        if (!mounted) return;
-        setState(() {
-          _fraction = p.percent / 100;
-          _progressText = '${p.percent}%  ·  ${p.rate}  ·  ETA ${p.eta}';
-        });
-      });
-      try {
-        final r = await t.result;
-        _result = r;
-        _finish(_Outcome.success, 'Copied with ${r.tool}.');
-      } finally {
-        await sub.cancel();
-      }
+      final record = TransferRecord(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        srcHostId: _srcHost!.id,
+        srcLabel: _hostName(_srcHost!),
+        dstHostId: _dstHost!.id,
+        dstLabel: _hostName(_dstHost!),
+        dstAddress: addr,
+        paths: [srcPath],
+        destPath: dstPath,
+        job: job,
+        startedAt: DateTime.now(),
+      );
+      _record = record;
+      _transfers.addListener(_syncRecord);
+      await _transfers.add(record, source: ops, destination: dst.connection);
+      _syncRecord();
     } on TransferDestUnreachable catch (e) {
       _finish(_Outcome.unreachable, e.message);
-    } on TransferCancelled {
-      _finish(_Outcome.cancelled, 'Transfer cancelled.');
     } on Object catch (e) {
       _finish(_Outcome.failed, '$e');
-    } finally {
-      _transfer = null;
     }
+  }
+
+  String _hostName(Host h) => h.label.isEmpty ? h.address : h.label;
+
+  /// Mirrors the polled record of the running copy into this screen.
+  void _syncRecord() {
+    final r = _record;
+    if (r == null || !mounted || _phase != _Phase.running || _viaRelay) return;
+    switch (r.status) {
+      case TransferStatus.running:
+        setState(() {
+          _fraction = r.percent == 0 ? null : r.percent / 100;
+          _progressText = '${r.percent}%  ·  ${r.rate}  ·  ETA ${r.eta}';
+        });
+      case TransferStatus.done:
+        _cleanupOk = r.cleanupOk;
+        _stopSync();
+        _finish(_Outcome.success, 'Copied with ${r.job.tool}.');
+      case TransferStatus.cancelled:
+        _cleanupOk = r.cleanupOk;
+        _stopSync();
+        _finish(_Outcome.cancelled, 'Transfer cancelled.');
+      case TransferStatus.failed:
+      case TransferStatus.died:
+        _cleanupOk = r.cleanupOk;
+        _stopSync();
+        _finish(_Outcome.failed, r.message);
+    }
+  }
+
+  void _stopSync() {
+    _transfers.removeListener(_syncRecord);
+    _record = null;
   }
 
   void _finish(_Outcome o, String msg) {
@@ -232,8 +275,8 @@ class _TransferScreenState extends State<TransferScreen> {
   void _cancel() {
     if (_viaRelay) {
       _relayCancel.cancel();
-    } else {
-      _transfer?.cancel();
+    } else if (_record != null) {
+      unawaited(_transfers.cancel(_record!));
     }
   }
 
@@ -281,7 +324,7 @@ class _TransferScreenState extends State<TransferScreen> {
   void _again() => setState(() {
     _phase = _Phase.form;
     _outcome = null;
-    _result = null;
+    _cleanupOk = true;
   });
 
   @override
@@ -436,6 +479,16 @@ class _TransferScreenState extends State<TransferScreen> {
           ),
           const SizedBox(height: 8),
           Text(_progressText, key: const Key('progressText')),
+          if (!_viaRelay) ...[
+            const SizedBox(height: 8),
+            Text(
+              'The copy runs on the source server. You can leave this screen; '
+              'it stays in Transfers.',
+              key: const Key('backgroundHint'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 24),
           OutlinedButton(
             key: const Key('cancelTransfer'),
@@ -486,18 +539,18 @@ class _TransferScreenState extends State<TransferScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                (_result?.cleanupOk ?? true)
+                _cleanupOk
                     ? Icons.key_off_rounded
                     : Icons.warning_amber_rounded,
                 size: 18,
-                color: (_result?.cleanupOk ?? true)
+                color: _cleanupOk
                     ? scheme.primary
                     : scheme.error,
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  (_result?.cleanupOk ?? true)
+                  _cleanupOk
                       ? 'Temporary key removed'
                       : 'Cleanup incomplete: check the destination authorized_keys',
                 ),

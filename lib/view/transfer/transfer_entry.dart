@@ -220,7 +220,7 @@ class _TransferScreenState extends State<TransferScreen> {
         startedAt: DateTime.now(),
       );
       _record = record;
-      _transfers.addListener(_syncRecord);
+      if (mounted) _transfers.addListener(_syncRecord);
       await _transfers.add(record, source: ops, destination: dst.connection);
       _syncRecord();
     } on TransferDestUnreachable catch (e) {
@@ -240,7 +240,9 @@ class _TransferScreenState extends State<TransferScreen> {
       case TransferStatus.running:
         setState(() {
           _fraction = r.percent == 0 ? null : r.percent / 100;
-          _progressText = '${r.percent}%  ·  ${r.rate}  ·  ETA ${r.eta}';
+          _progressText = !_transfers.isWatched(r) && r.message.isNotEmpty
+              ? r.message
+              : '${r.percent}%  ·  ${r.rate}  ·  ETA ${r.eta}';
         });
       case TransferStatus.done:
         _cleanupOk = r.cleanupOk;

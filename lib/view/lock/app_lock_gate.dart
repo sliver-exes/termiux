@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
@@ -22,12 +25,31 @@ class AppLockGate extends StatefulWidget {
   final Widget child;
   final DateTime Function() clock;
 
+  /// True while a gate is covering the app. The gate sits above the
+  /// Navigator, where no PopScope can reach it, so the app root reads this
+  /// from its own back handler (see TermiuxApp) and swallows back while
+  /// locked, instead of letting it pop routes hidden under the lock screen.
+  static bool get isLocked => _lockedNow;
+  static var _lockedNow = false;
+
   @override
   State<AppLockGate> createState() => _AppLockGateState();
 }
 
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
-  var _locked = true; // Covered until settings say otherwise.
+  var _lockedValue = true; // Covered until settings say otherwise.
+
+  bool get _locked => _lockedValue;
+  set _locked(bool value) {
+    _lockedValue = value;
+    AppLockGate._lockedNow = value;
+    if (value) {
+      // Keep back going through the framework (and so the root handler)
+      // even when the hidden navigator is at its root.
+      unawaited(SystemNavigator.setFrameworkHandlesBack(true));
+    }
+  }
+
   var _authenticating = false;
   var _failed = false;
   DateTime? _backgroundedAt;
@@ -37,6 +59,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _locked = true;
     WidgetsBinding.instance.addObserver(this);
     _c.addListener(_onControllerChanged);
     // After the first frame, so the lock screen can read the localizations.
@@ -52,6 +75,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    AppLockGate._lockedNow = false;
     WidgetsBinding.instance.removeObserver(this);
     _c.removeListener(_onControllerChanged);
     super.dispose();

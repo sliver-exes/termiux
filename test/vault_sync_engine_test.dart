@@ -242,6 +242,18 @@ void main() {
   });
 
   group('robustness', () {
+    test('a vault.json naming a path outside records is rejected', () async {
+      final a = await device('a');
+      await a.engine.createVault('correct horse battery');
+      final raw = jsonDecode(vaultFile().readAsStringSync())
+          as Map<String, Object?>;
+      raw['retired'] = [
+        {'dir': '..', 'deleteAfter': 0},
+      ];
+      vaultFile().writeAsStringSync(jsonEncode(raw));
+      await expectLater(a.engine.syncNow(), throwsA(isA<SyncException>()));
+    });
+
     test('an interrupted upload is retried and loses nothing', () async {
       final (a, b) = await pair();
       for (var i = 0; i < 3; i++) {

@@ -110,7 +110,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         view.setOnCreateContextMenuListener(this::onCreateContextMenu);
 
         if (params != null) applyConfig(params, true);
-        view.setTextSize(Math.round(fontSizeDp * density));
+        view.removeCallbacks(applyFontSize);
+        appliedTextPx = Math.round(fontSizeDp * density);
+        view.setTextSize(appliedTextPx);
         view.attachSession(session);
         applyCursorBlink();
     }
@@ -134,10 +136,22 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         return (Map<String, Object>) o;
     }
 
+    /** Pinch steps arrive in bursts; each size change reflows the whole scrollback, so apply the last one once. */
+    private static final long FONT_DEBOUNCE_MS = 120;
+    private int appliedTextPx = -1;
+    private final Runnable applyFontSize = () -> {
+        if (disposed) return;
+        int px = Math.round(fontSizeDp * density);
+        if (px == appliedTextPx) return;
+        appliedTextPx = px;
+        view.setTextSize(px);
+        view.invalidate();
+    };
+
     private void setFontSize(double dp) {
         fontSizeDp = (float) dp;
-        view.setTextSize(Math.round(fontSizeDp * density));
-        view.invalidate();
+        view.removeCallbacks(applyFontSize);
+        view.postDelayed(applyFontSize, FONT_DEBOUNCE_MS);
     }
 
     private void setTypeface(String assetKey) {
@@ -434,6 +448,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     @Override
     public void dispose() {
         disposed = true;
+        view.removeCallbacks(applyFontSize);
         channel.setMethodCallHandler(null);
         view.setTerminalCursorBlinkerState(false, false);
         if (sessionId != null) {

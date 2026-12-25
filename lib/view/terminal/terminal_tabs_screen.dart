@@ -11,6 +11,7 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
@@ -186,22 +187,21 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 ],
               ),
             )
-          : ListView(
-              shrinkWrap: true,
-              children: [
-                for (final sn in snippets)
-                  ListTile(
-                    key: Key('snippet_${sn.label}'),
-                    leading: const TxLeading(Icons.code_rounded),
-                    title: Text(sn.label),
-                    subtitle: Text(
-                      sn.command,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => Navigator.pop(ctx, sn.command),
-                  ),
-              ],
+          // A few snippets shrink to their height; a long list is lazy and
+          // fills the sheet.
+          : ListView.builder(
+              shrinkWrap: snippets.length <= 8,
+              itemCount: snippets.length,
+              itemBuilder: (_, i) {
+                final sn = snippets[i];
+                return BRow(
+                  key: Key('snippet_${sn.label}'),
+                  leading: const Icon(Icons.code_rounded),
+                  title: sn.label,
+                  subtitle: sn.command,
+                  onTap: () => Navigator.pop(ctx, sn.command),
+                );
+              },
             ),
     );
     if (picked != null && s.isLive) {

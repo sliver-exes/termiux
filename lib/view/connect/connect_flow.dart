@@ -258,14 +258,14 @@ class _PromptView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (prompt) {
-    final HostKeyPrompt p => _HostKeyView(c: c, p: p),
-    final SecretPrompt p => _SecretView(c: c, p: p),
+    final HostKeyPrompt p => _HostKeyView(key: ObjectKey(p), c: c, p: p),
+    final SecretPrompt p => _SecretView(key: ObjectKey(p), c: c, p: p),
     final KbdIntPrompt p => _KbdView(key: ObjectKey(p), c: c, p: p),
   };
 }
 
 class _HostKeyView extends StatelessWidget {
-  const _HostKeyView({required this.c, required this.p});
+  const _HostKeyView({super.key, required this.c, required this.p});
   final ConnectController c;
   final HostKeyPrompt p;
 
@@ -396,7 +396,7 @@ class _HostKeyView extends StatelessWidget {
 }
 
 class _SecretView extends StatefulWidget {
-  const _SecretView({required this.c, required this.p});
+  const _SecretView({super.key, required this.c, required this.p});
   final ConnectController c;
   final SecretPrompt p;
 
@@ -433,6 +433,9 @@ class _SecretViewState extends State<_SecretView> {
                 ? (isPass ? 'Wrong password, try again' : 'Wrong passphrase')
                 : null,
             suffixIcon: IconButton(
+              tooltip: _hide
+                  ? (isPass ? 'Show password' : 'Show passphrase')
+                  : (isPass ? 'Hide password' : 'Hide passphrase'),
               icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
               onPressed: () => setState(() => _hide = !_hide),
             ),

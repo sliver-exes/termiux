@@ -151,6 +151,17 @@ const _previewStyle = TextStyle(
   height: 1.4,
 );
 
+const _previewLines = 9;
+
+/// Preview box height: 156 at 1x text scale (unchanged), growing with the
+/// text scale so the same line count still fits.
+double _previewHeight(BuildContext context) {
+  final extra =
+      MediaQuery.textScalerOf(context).scale(_previewStyle.fontSize!) -
+      _previewStyle.fontSize!;
+  return 156 + _previewLines * _previewStyle.height! * extra;
+}
+
 class _SessionTileState extends State<_SessionTile> {
   AppSession get session => widget.session;
   Timer? _throttle;
@@ -276,7 +287,7 @@ class _SessionTileState extends State<_SessionTile> {
               child: ColoredBox(
                 color: b.surf,
                 child: SizedBox(
-                  height: 156,
+                  height: _previewHeight(context),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpace.screen,
@@ -284,16 +295,18 @@ class _SessionTileState extends State<_SessionTile> {
                       AppSpace.screen,
                       AppSpace.s12,
                     ),
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: RepaintBoundary(
-                        child: ValueListenableBuilder<String>(
-                          valueListenable: _text,
-                          builder: (_, text, _) => Text(
-                            text,
-                            maxLines: 9,
-                            overflow: TextOverflow.clip,
-                            style: _previewStyle.copyWith(color: b.fg2),
+                    child: ExcludeSemantics(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: RepaintBoundary(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _text,
+                            builder: (_, text, _) => Text(
+                              text,
+                              maxLines: _previewLines,
+                              overflow: TextOverflow.clip,
+                              style: _previewStyle.copyWith(color: b.fg2),
+                            ),
                           ),
                         ),
                       ),

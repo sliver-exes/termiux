@@ -22,23 +22,24 @@ class BProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final l = listenable;
-    return Semantics(
-      value: '${((l?.value ?? value).clamp(0.0, 1.0) * 100).round()}%',
+    Widget bar(double v) => Semantics(
+      value: '${(v.clamp(0.0, 1.0) * 100).round()}%',
       child: RepaintBoundary(
         child: SizedBox(
           height: height,
           child: ColoredBox(
             color: b.p.track,
-            child: l == null
-                ? _Fill(value: value, color: b.accentFill)
-                : ValueListenableBuilder<double>(
-                    valueListenable: l,
-                    builder: (_, v, _) => _Fill(value: v, color: b.accentFill),
-                  ),
+            child: _Fill(value: v, color: b.accentFill),
           ),
         ),
       ),
     );
+    return l == null
+        ? bar(value)
+        : ValueListenableBuilder<double>(
+            valueListenable: l,
+            builder: (_, v, _) => bar(v),
+          );
   }
 }
 

@@ -49,13 +49,12 @@ class _BNavBarState extends State<BNavBar> with SingleTickerProviderStateMixin {
     duration: AppMotion.enter,
   );
   late Animation<double> _pos;
-  late double _from;
+  CurvedAnimation? _curve;
 
   @override
   void initState() {
     super.initState();
-    _from = widget.selectedIndex.toDouble();
-    _pos = AlwaysStoppedAnimation(_from);
+    _pos = AlwaysStoppedAnimation(widget.selectedIndex.toDouble());
   }
 
   @override
@@ -64,16 +63,19 @@ class _BNavBarState extends State<BNavBar> with SingleTickerProviderStateMixin {
     if (old.selectedIndex != widget.selectedIndex) {
       final from = _pos.value;
       _c.duration = motionDuration(context);
+      _curve?.dispose();
+      _curve = CurvedAnimation(parent: _c, curve: AppMotion.curve);
       _pos = Tween<double>(
         begin: from,
         end: widget.selectedIndex.toDouble(),
-      ).animate(CurvedAnimation(parent: _c, curve: AppMotion.curve));
+      ).animate(_curve!);
       _c.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
+    _curve?.dispose();
     _c.dispose();
     super.dispose();
   }

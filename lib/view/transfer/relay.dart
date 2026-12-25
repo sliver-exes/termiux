@@ -12,7 +12,8 @@ class RelayCancelled implements Exception {
 /// Phone relay: copies [from] on [src] to [to] on [dst] by streaming SFTP
 /// reads into SFTP writes. Every byte passes through this device, so it is
 /// only the fallback when the destination is unreachable from the source.
-/// Folders are copied recursively. [onProgress] gets (done, total) bytes.
+/// Folders are copied recursively, without following symlinks to folders.
+/// [onProgress] gets (done, total) bytes.
 Future<void> relayCopy({
   required SftpClient src,
   required String from,
@@ -34,6 +35,7 @@ Future<void> relayCopy({
         // The folder may already exist.
       }
       for (final e in await src.list(a)) {
+        if (_isFolderLink(e)) continue;
         await copy(joinRemote(a, e.name), joinRemote(b, e.name));
       }
       return;
@@ -63,7 +65,11 @@ Future<int> _sizeOf(SftpClient c, String path) async {
   if (!st.isDirectory) return st.size;
   var sum = 0;
   for (final e in await c.list(path)) {
+    if (_isFolderLink(e)) continue;
     sum += await _sizeOf(c, joinRemote(path, e.name));
   }
   return sum;
 }
+
+/// A link to a folder is listed as a folder, and may point back up the tree.
+bool _isFolderLink(SftpEntry e) => e.isSymlink && e.isDirectory;

@@ -104,9 +104,9 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, Future<void>> _probing = {};
 
   Future<void> _probeAfterChange(AppSession s, SshConnection conn) {
-    return _probing[s.id] ??= _probeOnce(s, conn).whenComplete(
-      () => _probing.remove(s.id),
-    );
+    return _probing[s.id] ??= _probeOnce(s, conn).whenComplete(() {
+      _probing.remove(s.id);
+    });
   }
 
   Future<void> _probeOnce(AppSession s, SshConnection conn) async {

@@ -105,7 +105,7 @@ class RecordStore {
     final (keyRead, deviceRead, fileBytes) = await (
       _secrets.read(keySecretName),
       _secrets.read(deviceIdSecretName),
-      file.exists().then((e) => e ? file.readAsBytes() : null),
+      file.exists().then<Uint8List?>((e) => e ? file.readAsBytes() : null),
     ).wait;
     var keyText = keyRead;
     if (keyText == null) {
@@ -475,7 +475,13 @@ class RecordStore {
     var batch = _batch;
     if (batch == null) {
       batch = _batch = Completer<void>();
-      _batchTimer = Timer(writeDelay, _startWrite);
+      if (writeDelay == Duration.zero) {
+        // No window: write on the next microtask, which still lets saves of
+        // the same turn share the write, and leaves no timer behind.
+        scheduleMicrotask(_startWrite);
+      } else {
+        _batchTimer = Timer(writeDelay, _startWrite);
+      }
     }
     return batch.future;
   }
@@ -492,7 +498,7 @@ class RecordStore {
     _writeChain = next.catchError((Object _) {});
     next.then(
       (_) => batch.complete(),
-      onError: (Object e, StackTrace st) => batch.completeError(e, st),
+      onError: batch.completeError,
     );
   }
 

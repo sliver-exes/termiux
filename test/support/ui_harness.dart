@@ -19,6 +19,7 @@ Future<Services> bootServices(Directory dir) async {
   final store = RecordStore(
     file: File('${dir.path}/s'),
     secrets: MemorySecretStore(),
+    writeDelay: Duration.zero,
   );
   await store.open();
   final services = Services(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
@@ -404,7 +405,12 @@ class AppSession extends ChangeNotifier {
           : raw
                 .cast<List<int>>()
                 .transform(const Utf8Decoder(allowMalformed: true))
-                .listen(terminal.write);
+                .listen((text) {
+                  terminal.write(text);
+                  // The tick from _recordRaw came before the text reached the
+                  // screen; tell the preview again now that it has.
+                  if (_previewWatchers > 0) _previewTick.value++;
+                });
       unawaited(_shellEnded(gen, shellSession, conn));
     }
     unawaited(

@@ -451,11 +451,8 @@ async fn connect_one(
                 client::connect_stream(cfg, tcp, handler).await
             }
             Some(p) => {
-                let ch = p
-                    .inner
-                    .handle
-                    .channel_open_direct_tcpip(ep.host.clone(), ep.port as u32, "127.0.0.1", 0)
-                    .await?;
+                let ch =
+                    p.inner.handle.channel_open_direct_tcpip(ep.host.clone(), ep.port as u32, "127.0.0.1", 0).await?;
                 client::connect_stream(cfg, ch.into_stream(), handler).await
             }
         }

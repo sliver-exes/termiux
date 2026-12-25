@@ -3,14 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:termiux/crypto/vault_crypto.dart';
-import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/models/other_models.dart';
-import 'package:termiux/sync/backup_service.dart';
+import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_repository.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
+import 'package:termiux/sync/backup_service.dart';
 
 class _CountingCrypto implements VaultCrypto {
   final _inner = DartVaultCrypto(pbkdf2Iterations: 1);
@@ -18,7 +17,7 @@ class _CountingCrypto implements VaultCrypto {
   @override
   String get kdf => _inner.kdf;
   @override
-  Uint8List randomBytes(int length) => _inner.randomBytes(length);
+  Future<Uint8List> randomBytes(int length) => _inner.randomBytes(length);
   @override
   Future<Uint8List> seal(Uint8List key, Uint8List plain, {Uint8List? aad}) {
     seals++;
@@ -96,7 +95,7 @@ void main() {
     final a = await s.upsert(RecordType.host, {'label': 'a'});
     final before = crypto.seals;
     await s.applyAll(
-      upserts: [RecordDraft(RecordType.host, {'label': 'n'}, id: 'n1')],
+      upserts: [const RecordDraft(RecordType.host, {'label': 'n'}, id: 'n1')],
       deletes: [a.id],
     );
     expect(crypto.seals, before + 1);

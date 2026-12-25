@@ -9,6 +9,7 @@ import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/testing/fakes.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
@@ -114,8 +115,13 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('hello preview'), findsOneWidget);
-    s.terminal.write('\r\nlive update');
-    await tester.pump(const Duration(milliseconds: 300));
+    // The shell stream lives in the real zone, and so does the tile's
+    // throttle timer that its output starts.
+    (s.shell! as FakeTerminalSession).emit('\r\nlive update');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
     expect(find.textContaining('live update'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));

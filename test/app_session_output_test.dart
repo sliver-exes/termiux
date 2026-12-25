@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +22,7 @@ void main() {
             const MethodChannel('com.sliverexes.termux_terminal_view/sessions'),
             (call) async {
               if (call.method == 'write') {
-                writes.add(call.arguments['data'] as Uint8List);
+                writes.add((call.arguments as Map<Object?, Object?>)['data'] as Uint8List);
                 return true;
               }
               return null;

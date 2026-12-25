@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:termiux/crypto/vault_crypto.dart';
-import 'package:termiux/ssh/tx_error_message.dart';
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/vault.dart' as rv;
+import 'package:termiux/ssh/tx_error_message.dart';
 
 /// [VaultCrypto] backed by the Rust core. Sealed format v2:
 /// `0x02 | nonce(24) | ciphertext | tag(16)`, XChaCha20-Poly1305, with the

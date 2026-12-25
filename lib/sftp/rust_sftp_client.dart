@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:termiux/sftp/sftp_client.dart';
-import 'package:termiux/ssh/tx_error_message.dart';
 import 'package:termiux/src/rust/api/common.dart' as rc;
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/sftp.dart' as rs;
+import 'package:termiux/ssh/tx_error_message.dart';
 
 /// Progress of an upload or download.
 class SftpProgress {
@@ -115,7 +115,7 @@ class RustSftpClient implements SftpClient {
       _g(() => _h.rename(from: from, to: to));
 
   @override
-  Future<void> close() => _g(() => _h.close());
+  Future<void> close() => _g(_h.close);
 
   /// Deletes a file or a whole directory tree (links are not followed).
   Future<void> deleteRecursive(String path) =>

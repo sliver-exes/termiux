@@ -317,7 +317,11 @@ impl SftpHandle {
         let r: TxResult<()> = async {
             let mut f = self
                 .s
-                .open_with_flags_and_attributes(part.clone(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE, private_attrs())
+                .open_with_flags_and_attributes(
+                    part.clone(),
+                    OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE,
+                    private_attrs(),
+                )
                 .await?;
             f.write_all(text.as_bytes()).await?;
             f.flush().await?;

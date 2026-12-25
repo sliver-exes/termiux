@@ -60,7 +60,11 @@ void main() {
     expect(a.engine.pendingCount, 1);
 
     rclone.offline = false;
-    await until(() => a.engine.pendingCount == 0);
+    // The last error is cleared when the run ends, after the push that
+    // brought pendingCount to 0.
+    await until(
+      () => a.engine.pendingCount == 0 && a.engine.state.error == null,
+    );
     expect(a.engine.pendingCount, 0);
     expect(a.engine.state.error, isNull);
 

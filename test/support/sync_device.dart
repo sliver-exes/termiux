@@ -50,6 +50,7 @@ class SyncDevice {
       secrets: secrets,
       crypto: crypto,
       clock: clock,
+      writeDelay: Duration.zero,
     );
     await store.open();
     final engine = VaultSyncEngine(

@@ -50,6 +50,7 @@ public class SessionRegistryTest {
 
     @After
     public void tearDown() {
+        SessionRegistry.setReplySink(null);
         SessionRegistry.clear();
     }
 
@@ -129,5 +130,19 @@ public class SessionRegistryTest {
         assertFalse(next.reused);
         assertNotSame(first.session, next.session);
         assertNotNull(next.session);
+    }
+
+    @Test
+    public void detachedSessionForwardsQueryRepliesToTheSink() {
+        Object owner = new Object();
+        SessionRegistry.Lease lease = SessionRegistry.acquire("tab", owner, 100, new Client(), new Listener());
+        lease.session.updateSize(20, 5, 10, 10);
+        List<String> got = new ArrayList<>();
+        SessionRegistry.setReplySink((id, data) -> got.add(id + ":" + new String(data, StandardCharsets.UTF_8)));
+        SessionRegistry.detach("tab", owner);
+
+        SessionRegistry.write("tab", b("\033[c"));
+        assertEquals(1, got.size());
+        assertTrue(got.get(0).startsWith("tab:\033[?"));
     }
 }

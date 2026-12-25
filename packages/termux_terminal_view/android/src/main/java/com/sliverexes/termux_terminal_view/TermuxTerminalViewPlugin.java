@@ -43,6 +43,13 @@ public class TermuxTerminalViewPlugin implements FlutterPlugin {
                     result.notImplemented();
             }
         });
+        // Query replies of a tab without a view go to Dart, which writes them to the shell.
+        SessionRegistry.setReplySink((sid, data) -> {
+            Map<String, Object> args = new java.util.HashMap<>();
+            args.put("id", sid);
+            args.put("data", data);
+            sessions.invokeMethod("input", args);
+        });
         final FlutterAssets assets = binding.getFlutterAssets();
         binding.getPlatformViewRegistry().registerViewFactory(VIEW_TYPE,
             new PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -58,6 +65,7 @@ public class TermuxTerminalViewPlugin implements FlutterPlugin {
 
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
+        SessionRegistry.setReplySink(null);
         if (sessions != null) sessions.setMethodCallHandler(null);
         SessionRegistry.clear();
     }

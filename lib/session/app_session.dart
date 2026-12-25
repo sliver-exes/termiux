@@ -66,6 +66,10 @@ class AppSession extends ChangeNotifier {
               },
         onResize: (cols, rows, _, _) => resizePty(cols, rows),
       );
+      // Replies the native emulator makes while the tab has no view.
+      if (useTermuxTerminalView) {
+        TermuxSessions.listen(id, (data) => shell?.write(data));
+      }
     }
   }
 
@@ -287,7 +291,10 @@ class AppSession extends ChangeNotifier {
     status = SessionStatus.closed;
     _resizeTimer?.cancel();
     typedPassword = null;
-    if (useTermuxTerminalView) unawaited(TermuxSessions.release(id));
+    if (useTermuxTerminalView) {
+      TermuxSessions.unlisten(id);
+      unawaited(TermuxSessions.release(id));
+    }
     await _out?.cancel();
     try {
       await shell?.close();

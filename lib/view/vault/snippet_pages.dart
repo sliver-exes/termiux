@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 import 'package:termiux/view/vault/save_guard.dart';
@@ -121,7 +122,7 @@ class _SnippetEditorState extends State<SnippetEditor>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('snippetLabel'),
@@ -134,7 +135,7 @@ class _SnippetEditorState extends State<SnippetEditor>
                     controller: _command,
                     minLines: 4,
                     maxLines: 12,
-                    style: const TextStyle(fontFamily: 'JetBrainsMono'),
+                    style: const TextStyle(fontFamily: AppFont.mono, fontSize: 13),
                     decoration: const InputDecoration(
                       labelText: 'Command',
                       alignLabelWithHint: true,

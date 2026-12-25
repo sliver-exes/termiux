@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -76,7 +75,7 @@ class _IdentityEditorState extends State<IdentityEditor>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('identityLabel'),
@@ -95,7 +94,7 @@ class _IdentityEditorState extends State<IdentityEditor>
                     obscureText: true,
                     decoration: const InputDecoration(labelText: 'Password'),
                   ),
-                  TxChooserRow(
+                  ChooserField(
                     icon: Icons.key_rounded,
                     label: 'Key',
                     value: _keyId == null

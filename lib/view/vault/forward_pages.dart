@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -168,7 +168,7 @@ class _ForwardEditorState extends State<ForwardEditor>
 
   @override
   Widget build(BuildContext context) {
-    final tx = context.tx;
+    final b = context.b;
     final hostName = _isDraft
         ? widget.draftHostName
         : (_hostId == null ? null : _services.hosts.get(_hostId!)?.label);
@@ -212,10 +212,10 @@ class _ForwardEditorState extends State<ForwardEditor>
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   _explain[_kind]!,
-                  style: TextStyle(color: tx.muted),
+                  style: TextStyle(color: b.fg2),
                 ),
               ),
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('forwardLabel'),
@@ -223,7 +223,7 @@ class _ForwardEditorState extends State<ForwardEditor>
                     decoration: const InputDecoration(labelText: 'Label'),
                   ),
                   if (!_isDraft)
-                    TxChooserRow(
+                    ChooserField(
                       key: const Key('forwardHost'),
                       icon: Icons.dns_rounded,
                       label: 'Intermediate host',

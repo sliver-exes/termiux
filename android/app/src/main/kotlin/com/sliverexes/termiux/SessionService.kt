@@ -16,7 +16,13 @@ class SessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val count = intent?.getIntExtra("count", 1) ?: 1
+        // A null intent is a restart after process death: the SSH sessions
+        // died with the process, so there is nothing to keep alive.
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val count = intent.getIntExtra("count", 1)
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
@@ -48,7 +54,13 @@ class SessionService : Service() {
         } else {
             startForeground(ID, notification)
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    // Android 15 caps dataSync foreground services; stop cleanly when the
+    // system calls this, otherwise it crashes the app.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
     }
 
     // Brings MainActivity forward (singleTop -> onNewIntent) with an action

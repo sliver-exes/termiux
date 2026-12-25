@@ -92,9 +92,16 @@ class RecordStore {
     if (_opened) {
       return;
     }
-    var keyText = await _secrets.read(keySecretName);
+    // The two secure-storage reads and the file read are independent: start
+    // them together (each Keystore read costs tens of ms).
+    final (keyRead, deviceRead, fileBytes) = await (
+      _secrets.read(keySecretName),
+      _secrets.read(deviceIdSecretName),
+      file.exists().then((e) => e ? file.readAsBytes() : null),
+    ).wait;
+    var keyText = keyRead;
     if (keyText == null) {
-      if (file.existsSync()) {
+      if (fileBytes != null) {
         throw StoreKeyMissing(file);
       }
       keyText = base64Encode(_crypto.randomBytes(VaultCrypto.keyLength));
@@ -102,15 +109,15 @@ class RecordStore {
     }
     _key = base64Decode(keyText);
 
-    var device = await _secrets.read(deviceIdSecretName);
+    var device = deviceRead;
     if (device == null) {
       device = _uuid.v4();
       await _secrets.write(deviceIdSecretName, device);
     }
     _deviceId = device;
 
-    if (file.existsSync()) {
-      final records = await _decrypt(await file.readAsBytes());
+    if (fileBytes != null) {
+      final records = await _decrypt(fileBytes);
       for (final record in records) {
         _records[record.id] = record;
       }

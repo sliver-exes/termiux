@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -200,4 +201,17 @@ void main() {
       expect(find.byKey(const Key('sftpEntry_up.txt')), findsOneWidget);
     },
   );
+
+  test('readText refuses files that are not valid UTF-8', () async {
+    final ops = SftpOps(
+      ChmodSftp(
+        files: {
+          '/latin1.txt': [0x63, 0x61, 0x66, 0xe9],
+          '/ok.txt': utf8.encode('caf\u00e9'),
+        },
+      ),
+    );
+    expect(await ops.readText('/ok.txt'), 'caf\u00e9');
+    await expectLater(ops.readText('/latin1.txt'), throwsA(isA<SftpException>()));
+  });
 }

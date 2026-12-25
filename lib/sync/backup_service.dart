@@ -32,6 +32,9 @@ class BackupSettings {
 
   /// Automatic backups kept per destination.
   int keep = 30;
+
+  /// Keeps [keep] in 1..365 so rotation never deletes everything or throws.
+  static int clampKeep(int keep) => keep.clamp(1, 365);
   bool localEnabled = true;
 
   /// Chosen folder; null means the default place: Downloads/Termiux/backups
@@ -74,7 +77,7 @@ class BackupSettings {
       (e) => e.name == j['schedule'],
       orElse: () => BackupSchedule.daily,
     );
-    s.keep = (j['keep'] as num?)?.toInt() ?? 30;
+    s.keep = clampKeep((j['keep'] as num?)?.toInt() ?? 30);
     s.localEnabled = j['localEnabled'] as bool? ?? true;
     s.localDir = j['localDir'] as String?;
     s.cloudEnabled = j['cloudEnabled'] as bool? ?? true;
@@ -235,6 +238,7 @@ class BackupService {
 
   Future<void> update(void Function(BackupSettings s) change) async {
     change(settings);
+    settings.keep = BackupSettings.clampKeep(settings.keep);
     await settingsStore.save(settings);
     _changes.add(null);
   }

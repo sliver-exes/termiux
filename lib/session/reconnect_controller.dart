@@ -142,9 +142,10 @@ class ReconnectController {
     );
     ReconnectResult result;
     try {
+      final size = session.lastViewSize;
       result = await connector.connect(
-        session.terminal.viewWidth,
-        session.terminal.viewHeight,
+        size?.$1 ?? session.terminal.viewWidth,
+        size?.$2 ?? session.terminal.viewHeight,
       );
     } on Object catch (e) {
       if (epoch != _epoch || _disposed) return;
@@ -175,7 +176,7 @@ class ReconnectController {
     final old = session.connection;
     session.attach(result.connection, shellSession: result.shell);
     unawaited(_discardConnection(old));
-    session.terminal.write(reconnectedMarker);
+    session.writeLocal(reconnectedMarker);
     session.setReconnect(ReconnectState.idle);
   }
 

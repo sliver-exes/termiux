@@ -245,7 +245,8 @@ class TransfersController extends ChangeNotifier {
         r.job,
         destination: r.cleanupOk ? null : w.destination,
       );
-      r.cleanupOk = r.cleanupOk || ok;
+      // Without a destination session the key on the destination is untouched.
+      if (w.destination != null) r.cleanupOk = r.cleanupOk || ok;
     } on Object {
       // The sweeper on the source removes the folder after a week.
     }

@@ -62,7 +62,12 @@ class _TransfersScreenState extends State<TransfersScreen> {
       _toast('Could not connect to ${r.srcLabel}.');
       return;
     }
-    _c.watch(r, conn as SshRemoteOps);
+    // Without the destination a finished copy cannot have its temporary key
+    // removed there, so it is opened too; declining just leaves cleanup pending.
+    final dst = _host(r.dstHostId);
+    final d = dst == null ? null : await sftpSessionFor(context, dst);
+    if (!mounted) return;
+    _c.watch(r, conn as SshRemoteOps, destination: d?.connection);
   }
 
   Future<void> _retry(TransferRecord r) async {

@@ -52,6 +52,17 @@ TransferRecord _record() => TransferRecord(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('statusText says Starting and leaves out empty rate and ETA', () {
+    final r = _record();
+    expect(r.statusText, 'Starting');
+    r.percent = 12;
+    expect(r.statusText, '12%');
+    r.rate = '3 MB/s';
+    expect(r.statusText, '12%  ·  3 MB/s');
+    r.eta = '0:10';
+    expect(r.statusText, '12%  ·  3 MB/s  ·  ETA 0:10');
+  });
+
   test('one failed poll keeps the watch, three in a row drop it', () async {
     final c = TransfersController(pollInterval: const Duration(hours: 1));
     final conn = _Flaky(3);

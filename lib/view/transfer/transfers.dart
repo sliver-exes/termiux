@@ -79,6 +79,16 @@ class TransferRecord extends ChangeNotifier {
 
   bool get isRunning => status == TransferStatus.running;
 
+  /// One line of progress for a running copy; empty parts are left out.
+  String get statusText {
+    if (percent == 0 && rate.isEmpty) return 'Starting';
+    return [
+      '$percent%',
+      if (rate.isNotEmpty) rate,
+      if (eta.isNotEmpty) 'ETA $eta',
+    ].join('  ·  ');
+  }
+
   /// Everything a row paints; two equal values mean nothing visible changed.
   String get _signature =>
       '${status.index}|$percent|$bytes|$rate|$eta|$message|$cleanupOk';
@@ -245,7 +255,11 @@ class TransfersController extends ChangeNotifier {
   }
 
   /// Starts polling [r] over [source] (re-attach after a restart or a drop).
-  void watch(TransferRecord r, SshRemoteOps source, {SshConnection? destination}) {
+  void watch(
+    TransferRecord r,
+    SshRemoteOps source, {
+    SshConnection? destination,
+  }) {
     _watching[r.id] = _Watch(source, destination);
     _failures.remove(r.id);
     _timer ??= Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
@@ -333,7 +347,8 @@ class TransfersController extends ChangeNotifier {
       case DetachedStatus.died:
         r
           ..status = TransferStatus.died
-          ..message = 'The copy stopped without finishing (host restarted?). '
+          ..message =
+              'The copy stopped without finishing (host restarted?). '
               'Retry resumes it.${p.tail.isEmpty ? '' : '\n${p.tail}'}';
         await _finish(r, w);
       case DetachedStatus.gone:

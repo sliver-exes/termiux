@@ -94,7 +94,12 @@ class _ConnectSheetState extends State<ConnectSheet> {
         final host = c.host;
         final name = host.label.isEmpty ? host.address : host.label;
         return PopScope(
+          // There is a connect to unwind, so back never just pops: it cancels
+          // the connect exactly like the Cancel button.
           canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _close();
+          },
           child: BSheet(
             scrollable: false,
             children: [

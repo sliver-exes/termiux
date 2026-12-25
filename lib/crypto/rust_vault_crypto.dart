@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:termiux/crypto/vault_crypto.dart';
+import 'package:termiux/ssh/tx_error_message.dart';
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/vault.dart' as rv;
 
@@ -42,7 +43,7 @@ class RustVaultCrypto implements VaultCrypto {
     try {
       return rv.vaultSeal(key: key, plain: plain, aad: aad ?? Uint8List(0));
     } on TxError catch (e) {
-      throw VaultCryptoException(e.toString());
+      throw VaultCryptoException(txErrorMessage(e));
     }
   }
 
@@ -80,7 +81,7 @@ class RustVaultCrypto implements VaultCrypto {
         ),
       );
     } on TxError catch (e) {
-      throw VaultCryptoException(e.toString());
+      throw VaultCryptoException(txErrorMessage(e));
     }
   }
 }

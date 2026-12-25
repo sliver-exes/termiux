@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/ssh/tx_error_message.dart';
 import 'package:termiux/src/rust/api/common.dart' as rc;
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/sftp.dart' as rs;
@@ -33,7 +34,7 @@ class RustSftpClient implements SftpClient {
     try {
       return await f();
     } on TxError catch (e) {
-      throw SftpException(e.toString());
+      throw SftpException(txErrorMessage(e));
     }
   }
 
@@ -146,6 +147,6 @@ class RustSftpClient implements SftpClient {
       .map((p) => SftpProgress(p.transferred.toInt(), p.total.toInt(), p.done))
       .handleError((Object e) {
         if (e is TxError_Cancelled) throw const SftpException('Cancelled');
-        throw e is TxError ? SftpException(e.toString()) : e;
+        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
       });
 }

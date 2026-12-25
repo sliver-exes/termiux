@@ -179,8 +179,10 @@ ThemeData buildBTheme({
       labelStyle: TextStyle(color: p.fg2),
       floatingLabelStyle: TextStyle(color: b.accentText),
       hintStyle: TextStyle(color: p.fg3Text),
-      border: _outline(p.line),
-      enabledBorder: _outline(p.line),
+      // Control boundaries need 3:1 (WCAG 1.4.11): fg3, not the hairline.
+      border: _outline(p.fg3),
+      enabledBorder: _outline(p.fg3),
+      disabledBorder: _outline(p.line),
       focusedBorder: _outline(b.accentText, 1.5),
       errorBorder: _outline(p.bad),
       focusedErrorBorder: _outline(p.bad, 1.5),
@@ -194,7 +196,7 @@ ThemeData buildBTheme({
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.fg,
-        side: BorderSide(color: p.line),
+        side: BorderSide(color: p.fg3),
       ).merge(buttonBox),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -296,7 +298,7 @@ ThemeData buildBTheme({
     ),
     chipTheme: ChipThemeData(
       backgroundColor: Colors.transparent,
-      side: BorderSide(color: p.line),
+      side: BorderSide(color: p.fg3),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.chip),
       ),
@@ -305,27 +307,51 @@ ThemeData buildBTheme({
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? b.accentInk : p.fg2,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? b.accentFill : p.track,
-      ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? Colors.transparent : p.line,
-      ),
+      thumbColor: WidgetStateProperty.resolveWith((st) {
+        if (st.contains(WidgetState.disabled)) {
+          return p.fg3.withValues(alpha: 0.6);
+        }
+        return st.contains(WidgetState.selected) ? b.accentInk : p.fg2;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((st) {
+        if (st.contains(WidgetState.disabled)) {
+          return st.contains(WidgetState.selected)
+              ? p.fg3.withValues(alpha: 0.3)
+              : p.track.withValues(alpha: 0.5);
+        }
+        return st.contains(WidgetState.selected) ? b.accentFill : p.track;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((st) {
+        if (st.contains(WidgetState.disabled)) {
+          return p.line;
+        }
+        return st.contains(WidgetState.selected) ? Colors.transparent : p.line;
+      }),
     ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? b.accentFill : null,
-      ),
+      fillColor: WidgetStateProperty.resolveWith((st) {
+        if (st.contains(WidgetState.disabled)) {
+          return st.contains(WidgetState.selected)
+              ? p.fg3.withValues(alpha: 0.4)
+              : null;
+        }
+        return st.contains(WidgetState.selected) ? b.accentFill : null;
+      }),
       checkColor: WidgetStatePropertyAll(b.accentInk),
-      side: BorderSide(color: p.fg3, width: 1.5),
+      side: WidgetStateBorderSide.resolveWith((st) {
+        if (st.contains(WidgetState.disabled)) {
+          return BorderSide(color: p.line, width: 1.5);
+        }
+        return BorderSide(color: p.fg3, width: 1.5);
+      }),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: b.accentFill,
       inactiveTrackColor: p.track,
       thumbColor: b.accentFill,
+      disabledActiveTrackColor: p.fg3.withValues(alpha: 0.5),
+      disabledInactiveTrackColor: p.track.withValues(alpha: 0.5),
+      disabledThumbColor: p.fg3.withValues(alpha: 0.6),
       overlayColor: Colors.transparent,
       trackHeight: 3,
     ),

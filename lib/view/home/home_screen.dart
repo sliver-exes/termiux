@@ -62,6 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _visitedTabs = <int>{0};
   final _visitedSections = <_Section>{_Section.hosts};
   final _vaultNav = GlobalKey<NavigatorState>();
+  late final _vaultObserver = _VaultStackObserver(_syncVaultCanPop);
+  var _vaultCanPop = false;
 
   @override
   void initState() {
@@ -77,6 +79,15 @@ class _HomeScreenState extends State<HomeScreen> {
       _showConnections,
     );
     super.dispose();
+  }
+
+  /// Whether the Vaults navigator has a page to unwind. Read after the
+  /// navigator changed (a frame later, never during build).
+  void _syncVaultCanPop() {
+    final can = _vaultNav.currentState?.canPop() ?? false;
+    if (mounted && can != _vaultCanPop) {
+      setState(() => _vaultCanPop = can);
+    }
   }
 
   void _showConnections() => setState(() {
@@ -117,14 +128,32 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _sessionBadge = _SessionBadge();
 
   Widget _bottomNav(BuildContext context) {
+    // Back on Connections or Settings selects Vaults first; the Vaults
+    // navigator only handles back while its tab is showing and has a page
+    // to unwind. On Vaults at its root canPop is true, so the system back
+    // gesture previews leaving the app.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _selectTab(0);
+        }
+      },
+      child: _bottomNavScaffold(context),
+    );
+  }
+
+  Widget _bottomNavScaffold(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
           NavigatorPopHandler(
+            enabled: _tab == 0 && _vaultCanPop,
             onPopWithResult: (_) => _vaultNav.currentState?.maybePop(),
             child: Navigator(
               key: _vaultNav,
+              observers: [_vaultObserver],
               onGenerateRoute: (_) => MaterialPageRoute<void>(
                 builder: (_) => VaultHome(onOpenSettings: () => _selectTab(2)),
               ),
@@ -236,6 +265,32 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// Reports every change of the Vaults navigator's stack, after the frame.
+class _VaultStackObserver extends NavigatorObserver {
+  _VaultStackObserver(this._changed);
+
+  final VoidCallback _changed;
+
+  void _notify() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    _changed();
+  });
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notify();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _notify();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notify();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _notify();
 }
 
 class _SessionBadge extends StatelessWidget {

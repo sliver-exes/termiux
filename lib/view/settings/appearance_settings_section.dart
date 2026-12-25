@@ -30,70 +30,62 @@ class AppearanceSettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The accent chips listen to the prefs; the display-size slider below keeps its own preview value.
-        ListenableBuilder(
-          listenable: prefs,
-          builder: (context, _) => Column(
+        BPanel(
+          margin: const EdgeInsets.only(bottom: AppSpace.s12),
+          padding: const EdgeInsets.all(AppSpace.s12),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BPanel(
-                margin: const EdgeInsets.only(bottom: AppSpace.s12),
-                padding: const EdgeInsets.all(AppSpace.s12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                children: [
+                  Icon(Icons.palette_rounded, size: 20, color: context.b.fg2),
+                  const SizedBox(width: AppSpace.s12),
+                  Text(
+                    l10n.accentSetting,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.s12),
+              // Only the chips listen to the prefs.
+              ListenableBuilder(
+                listenable: prefs,
+                builder: (context, _) => Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s8,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.palette_rounded,
-                          size: 20,
-                          color: context.b.fg2,
+                    for (final a in AccentChoice.values)
+                      ChoiceChip(
+                        key: Key('accent_${a.name}'),
+                        avatar: CircleAvatar(
+                          backgroundColor: a == AccentChoice.dynamic
+                              ? Theme.of(context).colorScheme.tertiary
+                              : a.color,
+                          radius: 8,
                         ),
-                        const SizedBox(width: AppSpace.s12),
-                        Text(
-                          l10n.accentSetting,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.s12),
-                    Wrap(
-                      spacing: AppSpace.s8,
-                      runSpacing: AppSpace.s8,
-                      children: [
-                        for (final a in AccentChoice.values)
-                          ChoiceChip(
-                            key: Key('accent_${a.name}'),
-                            avatar: CircleAvatar(
-                              backgroundColor: a == AccentChoice.dynamic
-                                  ? Theme.of(context).colorScheme.tertiary
-                                  : a.color,
-                              radius: 8,
-                            ),
-                            label: Text(accentLabel(l10n, a)),
-                            selected: prefs.accent == a,
-                            onSelected: (_) {
-                              lightHaptic();
-                              prefs.setAccent(a);
-                            },
-                          ),
-                      ],
-                    ),
+                        label: Text(accentLabel(l10n, a)),
+                        selected: prefs.accent == a,
+                        onSelected: (_) {
+                          lightHaptic();
+                          prefs.setAccent(a);
+                        },
+                      ),
                   ],
                 ),
               ),
-              const AppIconPicker(),
             ],
           ),
         ),
+        const AppIconPicker(),
         const _DisplaySizeRow(),
       ],
     );
   }
 }
 
-/// Display size. Dragging only moves a local preview value; the preference
-/// (which rescales the whole app) is committed when the drag ends.
+/// Display size. While dragging, the value goes to
+/// [AppPreferences.previewDisplayScale] so the whole app previews it live
+/// (nothing is written); the preference is committed when the drag ends.
 class _DisplaySizeRow extends StatefulWidget {
   const _DisplaySizeRow();
 
@@ -103,6 +95,36 @@ class _DisplaySizeRow extends StatefulWidget {
 
 class _DisplaySizeRowState extends State<_DisplaySizeRow> {
   late double _preview = AppPreferences.instance.displayScale;
+  var _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppPreferences.instance.addListener(_resync);
+  }
+
+  @override
+  void dispose() {
+    AppPreferences.instance.removeListener(_resync);
+    AppPreferences.instance.previewDisplayScale.value = null;
+    super.dispose();
+  }
+
+  /// A restored backup or reload can change the committed value while the
+  /// page is open; follow it unless the person is dragging.
+  void _resync() {
+    final committed = AppPreferences.instance.displayScale;
+    if (!_dragging && committed != _preview) {
+      setState(() => _preview = committed);
+    }
+  }
+
+  void _commit(double v) {
+    final prefs = AppPreferences.instance;
+    prefs.setDisplayScale(v);
+    prefs.previewDisplayScale.value = null;
+    _dragging = false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -124,13 +146,23 @@ class _DisplaySizeRowState extends State<_DisplaySizeRow> {
                 divisions: 9,
                 value: _preview,
                 label: l10n.displaySizeValue('$percent'),
+                semanticFormatterCallback: (v) => l10n.displaySizeValue(
+                  '${(clampDisplayScale(v) * 100).round()}',
+                ),
+                onChangeStart: (_) => _dragging = true,
                 onChanged: (v) {
                   final next = clampDisplayScale(v);
                   if (next != _preview) {
                     setState(() => _preview = next);
                   }
+                  if (_dragging) {
+                    AppPreferences.instance.previewDisplayScale.value = next;
+                  } else {
+                    // A semantic step (screen reader) has no drag: commit.
+                    _commit(next);
+                  }
                 },
-                onChangeEnd: AppPreferences.instance.setDisplayScale,
+                onChangeEnd: _commit,
               ),
             ],
           ),

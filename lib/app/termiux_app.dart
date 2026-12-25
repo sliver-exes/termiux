@@ -26,7 +26,7 @@ class TermiuxApp extends StatefulWidget {
   State<TermiuxApp> createState() => _TermiuxAppState();
 }
 
-class _TermiuxAppState extends State<TermiuxApp> {
+class _TermiuxAppState extends State<TermiuxApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
   ColorScheme? _lightDynamic;
   ColorScheme? _darkDynamic;
@@ -45,6 +45,9 @@ class _TermiuxAppState extends State<TermiuxApp> {
   @override
   void initState() {
     super.initState();
+    // Registered here, before MaterialApp's own observer (a parent's
+    // initState runs first), so this one sees the system back first.
+    WidgetsBinding.instance.addObserver(this);
     unawaited(AppPreferences.instance.load());
     AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
@@ -92,8 +95,15 @@ class _TermiuxAppState extends State<TermiuxApp> {
     });
   }
 
+  /// Back while the lock screen is up is consumed here. The lock gate lives
+  /// above the Navigator, so without this the back press would pop a route
+  /// hidden underneath it.
+  @override
+  Future<bool> didPopRoute() async => AppLockGate.isLocked;
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     AppPreferences.instance.removeListener(_onPrefs);
     super.dispose();
   }
@@ -160,10 +170,12 @@ class _DisplayScaleState extends State<_DisplayScale> {
   void initState() {
     super.initState();
     AppPreferences.instance.addListener(_onPrefs);
+    AppPreferences.instance.previewDisplayScale.addListener(_onPrefs);
   }
 
   void _onPrefs() {
-    final next = AppPreferences.instance.displayScale;
+    final prefs = AppPreferences.instance;
+    final next = prefs.previewDisplayScale.value ?? prefs.displayScale;
     if (mounted && next != _scale) {
       setState(() => _scale = next);
     }
@@ -172,6 +184,7 @@ class _DisplayScaleState extends State<_DisplayScale> {
   @override
   void dispose() {
     AppPreferences.instance.removeListener(_onPrefs);
+    AppPreferences.instance.previewDisplayScale.removeListener(_onPrefs);
     super.dispose();
   }
 
@@ -180,9 +193,36 @@ class _DisplayScaleState extends State<_DisplayScale> {
     final media = MediaQuery.of(context);
     return MediaQuery(
       data: media.copyWith(
-        textScaler: TextScaler.linear(media.textScaler.scale(1) * _scale),
+        textScaler: ScaledTextScaler(media.textScaler, _scale),
       ),
       child: widget.child,
     );
   }
+}
+
+/// The system text scaler with the display-size factor on top. Wraps the
+/// system scaler instead of flattening it to a linear factor, so the
+/// non-linear font scaling of newer Android versions is kept.
+@visibleForTesting
+class ScaledTextScaler extends TextScaler {
+  const ScaledTextScaler(this.inner, this.factor);
+
+  final TextScaler inner;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => inner.scale(fontSize) * factor;
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => scale(1);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScaledTextScaler &&
+      other.inner == inner &&
+      other.factor == factor;
+
+  @override
+  int get hashCode => Object.hash(inner, factor);
 }

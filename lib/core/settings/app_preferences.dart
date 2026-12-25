@@ -17,6 +17,13 @@ class AppPreferences extends ChangeNotifier {
   final AppSettingsRepository _repo;
 
   double _displayScale = 1;
+
+  /// Live value of the display-size slider while it is being dragged (never
+  /// written to disk). The app root scales by this when set, so the whole UI
+  /// previews the size; null when no drag is in progress.
+  final ValueNotifier<double?> previewDisplayScale = ValueNotifier<double?>(
+    null,
+  );
   AccentChoice _accent = AccentChoice.defaultChoice;
 
   bool _confirmDelete = false;

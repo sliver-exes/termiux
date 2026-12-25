@@ -10,6 +10,7 @@ use russh_sftp::{client::SftpSession, protocol::OpenFlags};
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
     sync::Mutex,
+    task::JoinSet,
 };
 
 use super::common::CancelToken;
@@ -18,6 +19,8 @@ use super::ssh::SshSession;
 use crate::frb_generated::StreamSink;
 
 const CHUNK: usize = 128 * 1024;
+/// Symlinks resolved at the same time while listing a directory.
+const LINK_PARALLEL: usize = 8;
 const S_IFMT: u32 = 0o170000;
 const S_IFDIR: u32 = 0o040000;
 const S_IFLNK: u32 = 0o120000;
@@ -108,6 +111,7 @@ impl SftpHandle {
     pub async fn list(&self, path: String) -> TxResult<Vec<SftpEntryInfo>> {
         let rd = self.s.read_dir(path.clone()).await?;
         let mut out = Vec::new();
+        let mut links = Vec::new();
         for e in rd {
             let name = lossy(e.file_name());
             if name == "." || name == ".." {
@@ -116,16 +120,31 @@ impl SftpHandle {
             let lmeta = e.metadata();
             let lmode = lmeta.permissions;
             if lmode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false) {
-                let full = join(&path, &name);
-                let target = self.s.read_link(full.clone()).await.ok().map(lossy);
-                let resolved = self.s.metadata(full).await.ok();
-                let attrs = resolved.as_ref().unwrap_or(&lmeta);
-                out.push(entry(name, attrs, lmode, target));
+                links.push((name, lmeta));
             } else {
                 out.push(entry(name, &lmeta, lmode, None));
             }
         }
-        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        let mut pending = links.into_iter();
+        let mut running = JoinSet::new();
+        loop {
+            while running.len() < LINK_PARALLEL {
+                let Some((name, lmeta)) = pending.next() else { break };
+                let s = self.s.clone();
+                let full = join(&path, &name);
+                running.spawn(async move {
+                    let target = s.read_link(full.clone()).await.ok().map(lossy);
+                    let resolved = s.metadata(full).await.ok();
+                    let lmode = lmeta.permissions;
+                    entry(name, resolved.as_ref().unwrap_or(&lmeta), lmode, target)
+                });
+            }
+            match running.join_next().await {
+                Some(done) => out.push(done.map_err(|e| TxError::Sftp(e.to_string()))?),
+                None => break,
+            }
+        }
+        out.sort_by_cached_key(|e| (!e.is_dir, e.name.to_lowercase(), e.name.clone()));
         Ok(out)
     }
 

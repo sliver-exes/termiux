@@ -187,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.terminal_rounded, color: b.accent),
+                        Icon(Icons.terminal_rounded, color: b.accentText),
                         const SizedBox(width: 10),
                         Text(
                           'Termiux',
@@ -297,7 +297,7 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = context.b;
-    final color = selected ? b.accent : b.fg2;
+    final color = selected ? b.accentText : b.fg2;
     return InkWell(
       key: Key('sidebar_${section.name}'),
       onTap: () => onTap(section),

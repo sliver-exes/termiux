@@ -161,7 +161,7 @@ class _LockScreen extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock_rounded, size: 48, color: b.accent),
+                      Icon(Icons.lock_rounded, size: 48, color: b.accentText),
                       const SizedBox(height: AppSpace.s18),
                       Text(
                         l10n.appLockedTitle,

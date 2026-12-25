@@ -216,6 +216,8 @@ struct Client {
     port: u16,
     verifier: Verifier,
     hk: Arc<HkState>,
+    /// Fingerprint the user accepted on this connection, so a rekey is not asked again.
+    accepted: Option<String>,
     forwards: ForwardMap,
     closed: Arc<watch::Sender<bool>>,
 }
@@ -239,9 +241,16 @@ impl client::Handler for Client {
                 k.to_openssh().unwrap_or_default()
             },
         };
+        // A rekey presents the key again on the same connection: the user already trusted
+        // this exact fingerprint, so do not prompt or touch the recorded state a second time.
+        if self.accepted.as_deref() == Some(info.fingerprint.as_str()) {
+            return Ok(true);
+        }
         *lock(&self.hk.seen) = Some(info.clone());
         let ok = (self.verifier)(info.clone()).await;
-        if !ok {
+        if ok {
+            self.accepted = Some(info.fingerprint);
+        } else {
             *lock(&self.hk.rejected) = Some(info);
         }
         Ok(ok)
@@ -335,12 +344,12 @@ async fn connect_one(
             },
         )
     };
-    let cfg = Arc::new(client::Config {
-        keepalive_interval: (ep.keepalive_secs > 0).then(|| Duration::from_secs(ep.keepalive_secs as u64)),
-        keepalive_max: 3,
-        inactivity_timeout: None,
-        ..Default::default()
-    });
+    // `client::Config` is non-exhaustive in russh 0.67, so start from the default and set fields.
+    let mut cfg = client::Config::default();
+    cfg.keepalive_interval = (ep.keepalive_secs > 0).then(|| Duration::from_secs(ep.keepalive_secs as u64));
+    cfg.keepalive_max = 3;
+    cfg.inactivity_timeout = None;
+    let cfg = Arc::new(cfg);
     let hk = Arc::new(HkState::default());
     let forwards: ForwardMap = Arc::new(StdMutex::new(HashMap::new()));
     let (ctx, _crx) = watch::channel(false);
@@ -350,6 +359,7 @@ async fn connect_one(
         port: ep.port,
         verifier,
         hk: hk.clone(),
+        accepted: None,
         forwards: forwards.clone(),
         closed: closed.clone(),
     };
@@ -914,5 +924,64 @@ mod kbd_tests {
         assert_eq!(plan_kbd_round(Some("pw"), &[p("Verification code: ", false)], true), KbdPlan::Ask);
         assert_eq!(plan_kbd_round(Some("pw"), &[p("Password: ", true)], true), KbdPlan::Ask);
         assert_eq!(plan_kbd_round(Some("pw"), &[p("Password: ", false), p("OTP: ", false)], true), KbdPlan::Ask);
+    }
+}
+
+#[cfg(test)]
+mod host_key_tests {
+    use super::*;
+    use russh::{client::Handler, keys::PublicKeyOrCertificate};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const KEY_A: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHj7FACaVWLiiZDsC0CF52pRlc4GbZe4bg+/+PSBh925";
+    const KEY_B: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbAmVg+TghfCbCfyvGMCDmwGsrOPmMrvjZWA88mDQPu";
+
+    fn presented(openssh: &str) -> PublicKeyOrCertificate {
+        PublicKeyOrCertificate::PublicKey { key: PublicKey::from_openssh(openssh).unwrap(), hash_alg: None }
+    }
+
+    fn client(prompts: Arc<AtomicUsize>, answer: bool) -> Client {
+        let verifier: Verifier = Arc::new(move |_| {
+            prompts.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move { answer })
+        });
+        let (tx, _rx) = watch::channel(false);
+        Client {
+            host: "h".into(),
+            port: 22,
+            verifier,
+            hk: Arc::new(HkState::default()),
+            accepted: None,
+            forwards: Arc::new(StdMutex::new(HashMap::new())),
+            closed: Arc::new(tx),
+        }
+    }
+
+    #[tokio::test]
+    async fn rekey_with_the_same_key_does_not_prompt_again() {
+        let prompts = Arc::new(AtomicUsize::new(0));
+        let mut c = client(prompts.clone(), true);
+        assert!(c.check_server_key(&presented(KEY_A)).await.unwrap());
+        assert!(c.check_server_key(&presented(KEY_A)).await.unwrap());
+        assert_eq!(prompts.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_different_key_on_rekey_is_asked_about() {
+        let prompts = Arc::new(AtomicUsize::new(0));
+        let mut c = client(prompts.clone(), true);
+        assert!(c.check_server_key(&presented(KEY_A)).await.unwrap());
+        assert!(c.check_server_key(&presented(KEY_B)).await.unwrap());
+        assert_eq!(prompts.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn a_rejected_key_is_asked_again_and_recorded() {
+        let prompts = Arc::new(AtomicUsize::new(0));
+        let mut c = client(prompts.clone(), false);
+        assert!(!c.check_server_key(&presented(KEY_A)).await.unwrap());
+        assert!(!c.check_server_key(&presented(KEY_A)).await.unwrap());
+        assert_eq!(prompts.load(Ordering::SeqCst), 2);
+        assert!(lock(&c.hk.rejected).is_some());
     }
 }

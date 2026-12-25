@@ -9,9 +9,9 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 # SSH: ring backend (no aws-lc-rs, easy NDK builds). `rsa` is needed for RSA keys.
-russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh = { version = "0.67.1", default-features = false, features = ["ring", "rsa", "flate2", "key-encryption"] }
 russh-sftp = "4.0.0"
-ssh-key = { version = "=0.7.0-rc.12", features = ["ed25519", "rsa", "encryption"] }
+ssh-key = { version = "=0.7.0", features = ["ed25519", "rsa", "encryption"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros", "fs"] }
 rand = "0.10"
 thiserror = "2"

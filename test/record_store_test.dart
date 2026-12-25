@@ -256,12 +256,12 @@ void main() {
     );
     await expectLater(
       s.merge([
-        SyncRecord(
+        const SyncRecord(
           id: 'm1',
           type: RecordType.host,
           updatedAt: 5000,
           deviceId: 'other',
-          data: const {'label': 'm'},
+          data: {'label': 'm'},
         ),
       ]),
       throwsA(isA<FileSystemException>()),

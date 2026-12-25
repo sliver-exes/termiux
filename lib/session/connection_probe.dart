@@ -13,7 +13,7 @@ Future<bool> connectionAlive(
 }) async {
   if (conn is! SshRemoteOps) return true;
   try {
-    await conn
+    await (conn as SshRemoteOps)
         .exec('true', timeout: timeout + const Duration(seconds: 5))
         .timeout(timeout);
     return true;

@@ -57,6 +57,7 @@ class _TransfersScreenState extends State<TransfersScreen> {
       return;
     }
     final s = await sftpSessionFor(context, host);
+    if (!mounted) return;
     final conn = s?.connection;
     if (conn is! SshRemoteOps) {
       _toast('Could not connect to ${r.srcLabel}.');

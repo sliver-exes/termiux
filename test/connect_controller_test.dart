@@ -13,7 +13,9 @@ import 'support/ui2_support.dart';
 
 /// Connector that waits for [gate] before it connects.
 class _GatedConnector extends Ui2Connector {
-  final gate = Completer<void>();
+  // Created on first use, inside runAsync: a Completer built in the fake-async
+  // zone of the test body would not wake a waiter running in the real zone.
+  late final gate = Completer<void>();
 
   @override
   Future<SshConnection> connect(
@@ -38,7 +40,7 @@ const _known = KnownHost(
   fingerprint: 'SHA256:abc123',
 );
 
-Host _quick() => Host(
+Host _quick() => const Host(
   label: '10.0.0.1',
   address: '10.0.0.1',
   username: 'root',

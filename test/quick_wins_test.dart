@@ -133,10 +133,10 @@ void main() {
     tester,
   ) async {
     await pumpList(tester, skippable: true);
-    expect(find.byKey(const Key('entry_x')), findsOneWidget);
+    expect(find.byKey(const Key('selectionBar')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(find.byKey(const Key('fab')), findsNothing);
+    expect(find.byKey(const Key('selectionBar')), findsNothing);
     expect(find.text('thing'), findsOneWidget);
   });
 

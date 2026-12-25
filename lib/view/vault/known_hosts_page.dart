@@ -9,6 +9,7 @@ import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/ui/widgets/b_empty_state.dart';
 import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/ui/widgets/b_section.dart';
+import 'package:termiux/view/settings/sync_dialogs.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
@@ -116,6 +117,18 @@ class KnownHostDetail extends StatelessWidget {
             tooltip: 'Remove',
             icon: const Icon(Icons.delete_outline_rounded),
             onPressed: () async {
+              final ok = await showConfirmDialog(
+                context,
+                title: 'Remove known host?',
+                message:
+                    'The saved fingerprint is forgotten and the host key is '
+                    'checked again on the next connection. It can be restored '
+                    'from Recently deleted.',
+                confirmLabel: 'Remove',
+              );
+              if (!ok || !context.mounted) {
+                return;
+              }
               await s.knownHosts.delete(known.id);
               if (context.mounted) {
                 Navigator.of(context).pop();

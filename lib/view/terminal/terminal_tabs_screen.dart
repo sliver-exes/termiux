@@ -6,12 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/core/terminal/shortcuts.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
@@ -133,7 +137,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
       // No recents: plain list.
     }
     if (!mounted) return;
-    final picked = await showTxSheet<Host>(
+    final picked = await showBSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -158,7 +162,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
   Future<void> _snippets(AppSession s) async {
     final snippets = Services.instance.snippets.list();
-    final picked = await showTxSheet<String>(
+    final picked = await showBSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => snippets.isEmpty
@@ -217,14 +221,13 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
         final current = _current;
         if (current == null) {
           return const Scaffold(
-            body: EmptyState(
+            body: BEmptyState(
               icon: Icons.terminal_rounded,
               title: 'No open terminals',
               text: 'Open a host from the Vault to start one.',
             ),
           );
         }
-        final theme = Theme.of(context);
         return Scaffold(
           // The pane lays the terminal out once per keyboard open/close itself.
           resizeToAvoidBottomInset: false,
@@ -264,53 +267,32 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                     itemBuilder: (_) => const [
                       PopupMenuItem(
                         value: 'password',
-                        child: TxMenuRow(
+                        child: BMenuRow(
                           Icons.key_rounded,
                           'Paste saved password',
                         ),
                       ),
                       PopupMenuItem(
                         value: 'snippets',
-                        child: TxMenuRow(Icons.code_rounded, 'Snippets'),
+                        child: BMenuRow(Icons.code_rounded, 'Snippets'),
                       ),
                       PopupMenuItem(
                         value: 'sftp',
-                        child: TxMenuRow(
+                        child: BMenuRow(
                           Icons.folder_rounded,
                           'SFTP for this host',
                         ),
                       ),
                       PopupMenuItem(
                         value: 'disconnect',
-                        child: TxMenuRow(Icons.link_off_rounded, 'Disconnect'),
+                        child: BMenuRow(Icons.link_off_rounded, 'Disconnect'),
                       ),
                     ],
                   ),
                 ),
                 if (_showHint)
-                  Material(
-                    key: const Key('terminalHint'),
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Long-press to select text, pinch to zoom.',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          IconButton(
-                            key: const Key('terminalHintDismiss'),
-                            tooltip: 'Dismiss',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () => setState(() => _showHint = false),
-                          ),
-                        ],
-                      ),
-                    ),
+                  _TerminalHint(
+                    onDismiss: () => setState(() => _showHint = false),
                   ),
                 Expanded(
                   child: TerminalPane(
@@ -324,6 +306,49 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
           ),
         );
       },
+    );
+  }
+}
+
+/// One-time hint under the tab strip: flat surface, hairline underneath.
+class _TerminalHint extends StatelessWidget {
+  const _TerminalHint({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    return Material(
+      key: const Key('terminalHint'),
+      color: b.surf,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: b.line)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpace.screen),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Long-press to select text, pinch to zoom.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall!.copyWith(color: b.fg2),
+                ),
+              ),
+              IconButton(
+                key: const Key('terminalHintDismiss'),
+                tooltip: 'Dismiss',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 18, color: b.fg2),
+                onPressed: onDismiss,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

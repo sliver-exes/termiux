@@ -429,4 +429,26 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('BSheet scrollable:false keeps Flexible children working', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      BSheet(
+        scrollable: false,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [for (var i = 0; i < 30; i++) Text('r$i')],
+              ),
+            ),
+          ),
+        ],
+      ),
+      size: const Size(360, 200),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

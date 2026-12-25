@@ -26,10 +26,19 @@ Future<T?> showBSheet<T>({
 
 /// Content wrapper of a sheet: safe-area padding and an optional title.
 class BSheet extends StatelessWidget {
-  const BSheet({super.key, required this.children, this.title});
+  const BSheet({
+    super.key,
+    required this.children,
+    this.title,
+    this.scrollable = true,
+  });
 
   final String? title;
   final List<Widget> children;
+
+  /// Wrap [children] in a scroll view under the title. Pass false when a child
+  /// is itself Flexible/Expanded (it brings its own scrolling).
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -42,16 +51,19 @@ class BSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
             child: Text(title!, style: Theme.of(context).textTheme.titleMedium),
           ),
-        // Rows scroll under the fixed title when the sheet is height-capped
-        // (large text scale, landscape).
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
+        if (scrollable)
+          // Rows scroll under the fixed title when the sheet is height-capped
+          // (large text scale, landscape).
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              ),
             ),
-          ),
-        ),
+          )
+        else
+          ...children,
       ],
     ),
   );

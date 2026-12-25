@@ -192,5 +192,51 @@ void main() {
       expect(c.prompts, 0);
       expect(find.text('secret content'), findsOneWidget);
     });
+
+    testWidgets('locking drops focus from the covered app', (tester) async {
+      final c = _FakeController();
+      final now = DateTime(2026, 11, 29, 9);
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(
+            brightness: Brightness.dark,
+            accent: AccentChoice.crimson,
+          ),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppLockGate(
+            controller: c,
+            clock: () => now,
+            child: Scaffold(body: TextField(focusNode: node)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isTrue);
+
+      c.authResult = false;
+      final binding = tester.binding;
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Termiux is locked'), findsOneWidget);
+      expect(node.hasFocus, isFalse);
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+    });
   });
 }

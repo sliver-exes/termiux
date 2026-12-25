@@ -327,24 +327,31 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
   Future<void> _relay(_Pane a, _Pane b, List<String> paths) async {
     final cancel = TransferCancel();
     final note = ValueNotifier<String>('Starting');
-    unawaited(
-      showBDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => BDialog(
-          title: const Text('Relaying through this phone'),
-          content: ValueListenableBuilder<String>(
-            valueListenable: note,
-            builder: (_, v, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [const BProgress.indeterminate(), Text(v)],
+    BuildContext? dialogCtx;
+    // Back must not dismiss the dialog: the final pop below closes exactly
+    // this route, and nothing else.
+    final dialog = showBDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        dialogCtx = ctx;
+        return PopScope(
+          canPop: false,
+          child: BDialog(
+            title: const Text('Relaying through this phone'),
+            content: ValueListenableBuilder<String>(
+              valueListenable: note,
+              builder: (_, v, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [const BProgress.indeterminate(), Text(v)],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: cancel.cancel, child: const Text('Cancel')),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: cancel.cancel, child: const Text('Cancel')),
-          ],
-        ),
-      ),
+        );
+      },
     );
     String? failure;
     try {
@@ -364,9 +371,12 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     } on Object catch (e) {
       failure = '$e';
     }
-    if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
+    if (dialogCtx == null) await WidgetsBinding.instance.endOfFrame;
+    final ctx = dialogCtx;
+    if (ctx != null && ctx.mounted) Navigator.of(ctx).pop();
+    await dialog;
     note.dispose();
+    if (!mounted) return;
     _toast(failure ?? 'Copied through this phone.');
     setState(a.selected.clear);
     unawaited(_load(1 - _active, b.path));

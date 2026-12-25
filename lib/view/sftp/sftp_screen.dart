@@ -123,16 +123,21 @@ class _SftpScreenState extends State<SftpScreen> {
     _search.dispose();
     _sel.dispose();
     _query.dispose();
+    for (final j in _queue.jobs) {
+      if (j.active) _queue.cancel(j);
+    }
     _queue.dispose();
     super.dispose();
   }
 
   Future<void> _start() async {
     _path = widget.initialPath ?? await _ops.home();
+    if (!mounted) return;
     await _load();
   }
 
   Future<void> _load([String? path]) async {
+    if (!mounted) return;
     final target = path ?? _path;
     final seq = ++_loadSeq;
     setState(() {
@@ -355,15 +360,20 @@ class _SftpScreenState extends State<SftpScreen> {
     try {
       final text = await _ops.readText(full);
       if (!mounted) return;
+      var saved = false;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SftpTextEditor(
             name: e.name,
             initial: text,
-            onSave: (t) => _ops.writeText(full, t),
+            onSave: (t) async {
+              await _ops.writeText(full, t);
+              saved = true;
+            },
           ),
         ),
       );
+      if (saved) unawaited(_load());
     } on Object catch (err) {
       if (mounted) _toast('$err');
     }
@@ -371,6 +381,7 @@ class _SftpScreenState extends State<SftpScreen> {
 
   Future<void> _upload() async {
     final files = await widget.localIo.pickUploads();
+    if (!mounted) return;
     final taken = {for (final e in _entries) e.name};
     var queued = 0;
     for (final local in files) {
@@ -379,6 +390,7 @@ class _SftpScreenState extends State<SftpScreen> {
         if (!mounted) return;
         final existing = _entries.where((e) => e.name == name).firstOrNull;
         final choice = await _askClash(name, existing?.isDirectory ?? false);
+        if (!mounted) return;
         if (choice == null || choice == _Clash.skip) continue;
         if (choice == _Clash.keepBoth) name = uniqueName(name, taken);
       }
@@ -437,7 +449,7 @@ class _SftpScreenState extends State<SftpScreen> {
       if (mounted) _toast('$err');
       return;
     }
-    if (target == null) return;
+    if (target == null || !mounted) return;
     final remote = joinRemote(_path, e.name);
     _queue.add(
       TransferJob(
@@ -894,6 +906,22 @@ class _SftpScreenState extends State<SftpScreen> {
     builder: (ctx, _) {
       final items = _visible;
       if (items.isEmpty) {
+        if (_query.value.isNotEmpty) {
+          return const BEmptyState(
+            icon: Icons.search_off_rounded,
+            title: 'No matches',
+            text: '',
+          );
+        }
+        if (_entries.isNotEmpty && !_showHidden) {
+          return BEmptyState(
+            icon: Icons.visibility_off_rounded,
+            title: 'Only hidden files here',
+            text: '',
+            actionLabel: 'Show hidden',
+            onAction: () => setState(() => _showHidden = true),
+          );
+        }
         return const BEmptyState(
           icon: Icons.folder_open_rounded,
           title: 'This folder is empty',

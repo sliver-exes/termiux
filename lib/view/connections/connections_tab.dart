@@ -151,6 +151,15 @@ const _previewStyle = TextStyle(
   height: 1.4,
 );
 
+const _previewLines = 9;
+
+/// Box height that always fits [_previewLines] lines at the current text scale.
+double _previewHeight(BuildContext context) =>
+    _previewLines *
+        MediaQuery.textScalerOf(context).scale(_previewStyle.fontSize!) *
+        _previewStyle.height! +
+    2 * AppSpace.s12;
+
 class _SessionTileState extends State<_SessionTile> {
   AppSession get session => widget.session;
   Timer? _throttle;
@@ -276,7 +285,7 @@ class _SessionTileState extends State<_SessionTile> {
               child: ColoredBox(
                 color: b.surf,
                 child: SizedBox(
-                  height: 156,
+                  height: _previewHeight(context),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpace.screen,
@@ -284,19 +293,21 @@ class _SessionTileState extends State<_SessionTile> {
                       AppSpace.screen,
                       AppSpace.s12,
                     ),
-                    child: Align(
+                    child: ExcludeSemantics(
+                      child: Align(
                       alignment: Alignment.bottomLeft,
                       child: RepaintBoundary(
                         child: ValueListenableBuilder<String>(
                           valueListenable: _text,
                           builder: (_, text, _) => Text(
                             text,
-                            maxLines: 9,
+                            maxLines: _previewLines,
                             overflow: TextOverflow.clip,
                             style: _previewStyle.copyWith(color: b.fg2),
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),

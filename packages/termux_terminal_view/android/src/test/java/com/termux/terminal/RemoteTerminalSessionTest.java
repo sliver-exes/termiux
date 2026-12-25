@@ -69,6 +69,13 @@ public class RemoteTerminalSessionTest {
         assertEquals("hello\nworld", text);
     }
 
+    @Test
+    public void malformedOsc104DoesNotThrowAndLaterOutputIsShown() {
+        session.updateSize(40, 5, 8, 16);
+        session.appendOutput(b("\033]104;abc\007\033]104;999\007\033]104;1;x;2\007ok"), 0, 33);
+        assertEquals("ok", session.getEmulator().getScreen().getTranscriptText());
+    }
+
     private static String repeat(char c, int n) {
         StringBuilder sb = new StringBuilder(n);
         for (int i = 0; i < n; i++) sb.append(c);

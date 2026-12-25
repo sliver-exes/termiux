@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
+import 'package:termiux/core/group_tree.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
@@ -90,6 +91,12 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
                         context,
                         current: _parentId,
                         exclude: widget.group?.id,
+                        excludeIds: widget.group == null
+                            ? const {}
+                            : descendantIds(
+                                _services.groups.list(),
+                                widget.group!.id,
+                              ),
                       );
                       if (c != null) {
                         setState(() => _parentId = c.clear ? null : c.id);

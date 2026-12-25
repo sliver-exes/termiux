@@ -87,11 +87,24 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
       context: context,
       builder: (ctx) {
         final hosts = _hosts;
+        if (hosts.isEmpty) {
+          return const SafeArea(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.s24),
+              child: BEmptyState(
+                icon: Icons.dns_outlined,
+                title: 'No hosts yet',
+                hint: 'Add a host in the vault first.',
+              ),
+            ),
+          );
+        }
+        final rowH = MediaQuery.textScalerOf(ctx).scale(_rowHeight);
         return SafeArea(
           child: SizedBox(
-            height: math.min(hosts.length * _rowHeight, 360),
+            height: math.min(hosts.length * rowH, 360),
             child: ListView.builder(
-              itemExtent: _rowHeight,
+              itemExtent: rowH,
               itemCount: hosts.length,
               itemBuilder: (_, n) {
                 final h = hosts[n];

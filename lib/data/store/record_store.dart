@@ -74,8 +74,12 @@ class RecordStore {
   final VaultCrypto _crypto;
 
   final Map<String, SyncRecord> _records = <String, SyncRecord>{};
+  // Sync delivery: a merge emits one change per record in a row, and the
+  // listeners that coalesce a burst (repositories, the sync engine) rely on all
+  // of them arriving before the next microtask. An async broadcast controller
+  // hands out one event per microtask, which defeats that.
   final StreamController<RecordChange> _changes =
-      StreamController<RecordChange>.broadcast();
+      StreamController<RecordChange>.broadcast(sync: true);
   late final Uint8List _key;
   late final String _deviceId;
   bool _opened = false;

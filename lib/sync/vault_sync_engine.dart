@@ -82,6 +82,28 @@ class VaultSyncEngine implements SyncEngine {
   bool _syncing = false;
   bool _emitQueued = false;
   bool _editedDuringSync = false;
+
+  /// Seals [records] into [dir] for rclone to copy. The files are throwaway,
+  /// so no fsync; written in small parallel batches.
+  Future<void> _stageRecords(
+    Directory dir,
+    Uint8List key,
+    List<SyncRecord> records,
+  ) async {
+    const batch = 8;
+    for (var i = 0; i < records.length; i += batch) {
+      final end = i + batch < records.length ? i + batch : records.length;
+      await Future.wait([
+        for (final r in records.sublist(i, end))
+          () async {
+            await File(
+              p.join(dir.path, '${r.id}.bin'),
+            ).writeAsBytes(await _sealer.seal(key, r));
+          }(),
+      ]);
+    }
+  }
+
   Future<SyncResult>? _inFlight;
   Future<void> _lock = Future<void>.value();
   StreamSubscription<RecordChange>? _sub;
@@ -270,11 +292,7 @@ class VaultSyncEngine implements SyncEngine {
       final newDir = 'records-g$generation';
       final snapshot = store.all();
       final up = await _freshDir('rekey');
-      for (final r in snapshot) {
-        await File(
-          p.join(up.path, '${r.id}.bin'),
-        ).writeAsBytes(await _sealer.seal(newKey, r), flush: true);
-      }
+      await _stageRecords(up, newKey, snapshot);
       final newPath = '${cfg.base}/$newDir';
       await remote.purge(newPath); // leftovers of an interrupted attempt
       if (snapshot.isNotEmpty) {
@@ -423,7 +441,7 @@ class VaultSyncEngine implements SyncEngine {
       await remote.copy(dir, down.path, filesFrom: list.path);
       for (final id in fetch) {
         final file = File(p.join(down.path, '$id.bin'));
-        if (!file.existsSync()) {
+        if (!await file.exists()) {
           unreadable++;
           continue;
         }
@@ -500,11 +518,7 @@ class VaultSyncEngine implements SyncEngine {
     final pending = _pending(snapshot);
     if (pending.isNotEmpty) {
       final up = await _freshDir('up');
-      for (final r in pending) {
-        await File(
-          p.join(up.path, '${r.id}.bin'),
-        ).writeAsBytes(await _sealer.seal(key, r), flush: true);
-      }
+      await _stageRecords(up, key, pending);
       await remote.copy(up.path, dir, ignoreTimes: true);
       for (final r in pending) {
         _local.pushed[r.id] = recordStamp(r);
@@ -763,7 +777,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<Directory> _freshDir(String name) async {
     final d = Directory(p.join(stagingDir.path, name));
-    if (d.existsSync()) {
+    if (await d.exists()) {
       await d.delete(recursive: true);
     }
     await d.create(recursive: true);
@@ -772,7 +786,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<void> _wipeStaging() async {
     try {
-      if (stagingDir.existsSync()) {
+      if (await stagingDir.exists()) {
         await stagingDir.delete(recursive: true);
       }
     } on FileSystemException {

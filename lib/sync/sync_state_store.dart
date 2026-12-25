@@ -81,7 +81,7 @@ class SyncStateStore {
   Future<void> _chain = Future<void>.value();
 
   Future<SyncLocalState> load() async {
-    if (!file.existsSync()) {
+    if (!await file.exists()) {
       return SyncLocalState();
     }
     try {
@@ -118,7 +118,7 @@ class SyncStateStore {
   /// Drops the key and the state file; local records are untouched.
   Future<void> clear() async {
     await _secrets.write(keySecretName, '');
-    if (file.existsSync()) {
+    if (await file.exists()) {
       await file.delete();
     }
   }

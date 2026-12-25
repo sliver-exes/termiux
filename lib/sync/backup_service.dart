@@ -97,7 +97,7 @@ class BackupSettingsStore {
 
   Future<BackupSettings> load() async {
     try {
-      if (file.existsSync()) {
+      if (await file.exists()) {
         return BackupSettings.fromJson(
           Map<String, Object?>.from(
             jsonDecode(await file.readAsString()) as Map,
@@ -440,7 +440,7 @@ class BackupService {
           cloudPath = '${cfg.base}/backups/$name';
           await engine.remote.copyTo(tmp.path, cloudPath);
         } finally {
-          if (tmp.existsSync()) {
+          if (await tmp.exists()) {
             await tmp.delete();
           }
         }

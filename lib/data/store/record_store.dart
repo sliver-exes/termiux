@@ -92,9 +92,16 @@ class RecordStore {
     if (_opened) {
       return;
     }
-    var keyText = await _secrets.read(keySecretName);
+    // The two secure-storage reads and the file read are independent: start
+    // them together (each Keystore read costs tens of ms).
+    final (keyRead, deviceRead, fileBytes) = await (
+      _secrets.read(keySecretName),
+      _secrets.read(deviceIdSecretName),
+      file.exists().then((e) => e ? file.readAsBytes() : null),
+    ).wait;
+    var keyText = keyRead;
     if (keyText == null) {
-      if (file.existsSync()) {
+      if (fileBytes != null) {
         throw StoreKeyMissing(file);
       }
       keyText = base64Encode(_crypto.randomBytes(VaultCrypto.keyLength));
@@ -102,15 +109,15 @@ class RecordStore {
     }
     _key = base64Decode(keyText);
 
-    var device = await _secrets.read(deviceIdSecretName);
+    var device = deviceRead;
     if (device == null) {
       device = _uuid.v4();
       await _secrets.write(deviceIdSecretName, device);
     }
     _deviceId = device;
 
-    if (file.existsSync()) {
-      final records = await _decrypt(await file.readAsBytes());
+    if (fileBytes != null) {
+      final records = await _decrypt(fileBytes);
       for (final record in records) {
         _records[record.id] = record;
       }
@@ -425,9 +432,11 @@ class RecordStore {
   Future<void> _writeFile() async {
     final records = _records.values.toList(growable: false);
     // JSON encoding of a big vault runs off the UI isolate.
-    final plain = await offload(_encodeRecords, records, size: records.length * 400);
+    final plain = await offload(_encodeRecords, records, size: _estimateSize(records));
     final sealed = await _crypto.seal(_key, plain);
-    final bytes = Uint8List.fromList([..._magic, ...sealed]);
+    final bytes = Uint8List(_magic.length + sealed.length)
+      ..setRange(0, _magic.length, _magic)
+      ..setRange(_magic.length, _magic.length + sealed.length, sealed);
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
     final raf = await tmp.open(mode: FileMode.write);
@@ -449,6 +458,19 @@ class RecordStore {
     // Decoding a big vault runs off the UI isolate.
     return offload(_decodeRecords, plain, size: plain.length);
   }
+}
+
+/// Rough JSON size of [records]: a fixed cost per record plus the length of
+/// every top-level string in its data (notes and key material dominate).
+int _estimateSize(List<SyncRecord> records) {
+  var n = 0;
+  for (final r in records) {
+    n += 200;
+    for (final v in r.data.values) {
+      if (v is String) n += v.length;
+    }
+  }
+  return n;
 }
 
 Uint8List _encodeRecords(List<SyncRecord> records) => Uint8List.fromList(

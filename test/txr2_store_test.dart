@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/sync/backup_service.dart';
 import 'package:termiux/data/store/record_repository.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
@@ -151,5 +152,18 @@ void main() {
     expect(builds, 1);
     await subA.cancel();
     await subB.cancel();
+  });
+
+  test('a corrupt backup settings file is kept and reported', () async {
+    final f = File('${dir.path}/backup_settings.json')..writeAsStringSync('{nope');
+    final store = BackupSettingsStore(f);
+    final s = await store.load();
+    expect(s.pwSalt, isNull);
+    expect(store.loadError, isNotNull);
+    expect(f.existsSync(), isFalse);
+    expect(
+      dir.listSync().any((e) => e.path.endsWith('.corrupt')),
+      isTrue,
+    );
   });
 }

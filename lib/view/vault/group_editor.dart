@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/group_tree.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -72,7 +71,7 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('groupName'),
@@ -82,7 +81,7 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? 'Required' : null,
                   ),
-                  TxChooserRow(
+                  ChooserField(
                     icon: Icons.folder_outlined,
                     label: 'Parent group',
                     value: parent,

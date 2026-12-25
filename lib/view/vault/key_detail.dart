@@ -2,10 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 import 'package:termiux/view/vault/save_guard.dart';
 
@@ -70,7 +72,7 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
   @override
   Widget build(BuildContext context) {
     final k = widget.sshKey;
-    final tx = context.tx;
+    final b = context.b;
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -89,7 +91,7 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TxFormCard(
+            EditorSection(
               children: [
                 Row(
                   children: [
@@ -104,7 +106,11 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
                           ),
                           Text(
                             _fingerprint ?? '',
-                            style: TextStyle(color: tx.muted, fontSize: 12),
+                            style: TextStyle(
+                              color: b.fg3Text,
+                              fontFamily: AppFont.mono,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -122,17 +128,18 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
                     'Public key',
                     style: Theme.of(
                       context,
-                    ).textTheme.bodySmall?.copyWith(color: tx.muted),
+                    ).textTheme.labelSmall?.copyWith(color: b.fg2),
                   ),
                   SelectableText(
                     k.publicKey!,
                     style: const TextStyle(
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: AppFont.mono,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
+                  BButton(
+                    expand: true,
                     onPressed: () async {
                       await Clipboard.setData(
                         ClipboardData(text: k.publicKey!),
@@ -143,8 +150,8 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
                         );
                       }
                     },
-                    icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Copy public key'),
+                    icon: Icons.copy_rounded,
+                    label: 'Copy public key',
                   ),
                 ],
               ],

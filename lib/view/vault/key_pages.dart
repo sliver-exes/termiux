@@ -8,10 +8,13 @@ import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/identity_editor.dart';
 import 'package:termiux/view/vault/key_detail.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Keychain: SSH keys and identities.
 class KeychainPage extends StatelessWidget {
@@ -201,12 +204,14 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 0,title: const Text('Generate key')),
+        titleSpacing: 0,
+        title: const Text('Generate key'),
+      ),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TxFormCard(
+            EditorSection(
               children: [
                 TextField(
                   key: const Key('keyName'),
@@ -255,10 +260,11 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            FilledButton(
+            BButton(
               key: const Key('keyGenerateGo'),
               onPressed: _busy ? null : _generate,
-              child: Text(_busy ? 'Generating...' : 'Generate'),
+              label: _busy ? 'Generating...' : 'Generate',
+              expand: true,
             ),
           ],
         ),
@@ -334,12 +340,14 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 0,title: const Text('Add SSH key')),
+        titleSpacing: 0,
+        title: const Text('Add SSH key'),
+      ),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TxFormCard(
+            EditorSection(
               children: [
                 TextField(
                   key: const Key('importName'),
@@ -352,7 +360,7 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   minLines: 5,
                   maxLines: 10,
                   style: const TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: AppFont.mono,
                     fontSize: 12,
                   ),
                   decoration: const InputDecoration(
@@ -377,10 +385,11 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            FilledButton(
+            BButton(
               key: const Key('importGo'),
               onPressed: _busy ? null : _import,
-              child: const Text('Import'),
+              label: 'Import',
+              expand: true,
             ),
           ],
         ),

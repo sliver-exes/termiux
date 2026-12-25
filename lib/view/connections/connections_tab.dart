@@ -13,7 +13,6 @@ import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 import 'package:termiux/view/sftp/sftp_entry.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
-import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
 
 /// Open sessions (terminal and SFTP): tap to go back to one, close it, or
 /// reconnect a dropped one.
@@ -181,25 +180,32 @@ class _SessionTileState extends State<_SessionTile> {
   void initState() {
     super.initState();
     _text.value = _snapshot();
-    if (session.isTerminal) session.terminal.addListener(_onOutput);
+    if (session.isTerminal) {
+      session.watchPreview();
+      session.previewChanges.addListener(_onOutput);
+    }
   }
 
   @override
   void dispose() {
-    if (session.isTerminal) session.terminal.removeListener(_onOutput);
+    if (session.isTerminal) {
+      session.previewChanges.removeListener(_onOutput);
+      session.unwatchPreview();
+    }
     _throttle?.cancel();
     _text.dispose();
     super.dispose();
   }
 
-  // Output arrives in bursts: refresh the text at most 4 times a second.
+  // Output arrives in bursts: refresh the text at most once per
+  // session.previewInterval.
   void _onOutput() {
     if (_throttle?.isActive ?? false) {
       _dirty = true;
       return;
     }
     _refresh();
-    _throttle = Timer(const Duration(milliseconds: 250), () {
+    _throttle = Timer(session.previewInterval, () {
       if (_dirty) {
         _dirty = false;
         _refresh();
@@ -222,27 +228,9 @@ class _SessionTileState extends State<_SessionTile> {
     }
   }
 
-  /// The last non-empty lines of the screen, read from the session's own
-  /// buffer: no platform view, works while the pane is not mounted.
-  String _snapshot() {
-    if (!session.isTerminal) return '';
-    final b = session.terminal.buffer;
-    final start = b.height > 40 ? b.height - 40 : 0;
-    final lines = b
-        .getText(
-          BufferRangeLine(
-            CellOffset(0, start),
-            CellOffset(b.viewWidth - 1, b.height - 1),
-          ),
-        )
-        .split('\n')
-        .map((l) => l.trimRight())
-        .toList();
-    while (lines.isNotEmpty && lines.last.isEmpty) {
-      lines.removeLast();
-    }
-    return lines.skip(lines.length > 9 ? lines.length - 9 : 0).join('\n');
-  }
+  /// The last non-empty lines of the screen, from the session's own output:
+  /// no platform view, works while the pane is not mounted.
+  String _snapshot() => session.previewText();
 
   @override
   Widget build(BuildContext context) {

@@ -144,8 +144,8 @@ class ReconnectController {
     try {
       final size = session.lastViewSize;
       result = await connector.connect(
-        size?.$1 ?? session.terminal.viewWidth,
-        size?.$2 ?? session.terminal.viewHeight,
+        size?.$1 ?? 80,
+        size?.$2 ?? 24,
       );
     } on Object catch (e) {
       if (epoch != _epoch || _disposed) return;

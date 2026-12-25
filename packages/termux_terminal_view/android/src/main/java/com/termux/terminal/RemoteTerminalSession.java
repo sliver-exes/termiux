@@ -30,7 +30,10 @@ public final class RemoteTerminalSession extends TerminalSession {
     private ByteArrayOutputStream mBatch;
     private int mBatchDepth;
     /** Output that arrived before the view measured itself (the emulator needs a size first). */
-    private ByteArrayOutputStream mPending = new ByteArrayOutputStream();
+    private byte[] mPending = new byte[0];
+    private int mPendingLen;
+    /** PATCH (termux_terminal_view): cap on {@link #mPending}; the oldest bytes are dropped. */
+    static final int MAX_PENDING_BYTES = 1024 * 1024;
 
     public RemoteTerminalSession(Integer transcriptRows, TerminalSessionClient client, Listener listener) {
         super(null, null, new String[0], new String[0], transcriptRows, client);
@@ -46,10 +49,30 @@ public final class RemoteTerminalSession extends TerminalSession {
     public void appendOutput(byte[] data, int offset, int count) {
         if (count <= 0) return;
         if (mEmulator == null) {
-            mPending.write(data, offset, count);
+            bufferPending(data, offset, count);
             return;
         }
         feed(data, offset, count);
+    }
+
+    /** PATCH (termux_terminal_view): keeps the newest {@link #MAX_PENDING_BYTES} of output that arrived before the first layout. */
+    private void bufferPending(byte[] data, int offset, int count) {
+        if (count >= MAX_PENDING_BYTES) {
+            offset += count - MAX_PENDING_BYTES;
+            count = MAX_PENDING_BYTES;
+            mPendingLen = 0;
+        }
+        int excess = mPendingLen + count - MAX_PENDING_BYTES;
+        if (excess > 0) {
+            System.arraycopy(mPending, excess, mPending, 0, mPendingLen - excess);
+            mPendingLen -= excess;
+        }
+        int need = mPendingLen + count;
+        if (need > mPending.length) {
+            mPending = java.util.Arrays.copyOf(mPending, Math.min(MAX_PENDING_BYTES, Math.max(need, mPending.length * 2)));
+        }
+        System.arraycopy(data, offset, mPending, mPendingLen, count);
+        mPendingLen += count;
     }
 
     private void feed(byte[] data, int offset, int count) {
@@ -73,9 +96,11 @@ public final class RemoteTerminalSession extends TerminalSession {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
         mListener.onResize(columns, rows);
         if (mPending != null) {
-            byte[] pending = mPending.toByteArray();
+            byte[] pending = mPending;
+            int len = mPendingLen;
             mPending = null;
-            if (pending.length > 0) feed(pending, 0, pending.length);
+            mPendingLen = 0;
+            if (len > 0) feed(pending, 0, len);
         }
     }
 

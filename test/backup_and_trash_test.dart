@@ -470,4 +470,12 @@ void main() {
       expect(a.engine.isConfigured, isTrue);
     });
   });
+
+  test('overlapping settings saves all finish and the last one wins', () async {
+    final store = BackupSettingsStore(File(p.join(tmp.path, 'settings.json')));
+    await Future.wait([
+      for (var i = 1; i <= 20; i++) store.save(BackupSettings()..keep = i),
+    ]);
+    expect((await store.load()).keep, 20);
+  });
 }

@@ -93,6 +93,7 @@ class BackupSettings {
 class BackupSettingsStore {
   BackupSettingsStore(this.file);
   final File file;
+  Future<void> _chain = Future<void>.value();
 
   Future<BackupSettings> load() async {
     try {
@@ -109,11 +110,18 @@ class BackupSettingsStore {
     return BackupSettings();
   }
 
-  Future<void> save(BackupSettings s) async {
-    await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(s.toJson()), flush: true);
-    await tmp.rename(file.path);
+  /// Atomic (temp file + rename) and serialised, so two overlapping saves
+  /// never share the temp file.
+  Future<void> save(BackupSettings s) {
+    final text = jsonEncode(s.toJson());
+    final next = _chain.then((_) async {
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(file.path);
+    });
+    _chain = next.catchError((Object _) {});
+    return next;
   }
 }
 

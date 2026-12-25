@@ -151,6 +151,7 @@ class ReconnectController {
       if (epoch != _epoch || _disposed) return;
       final reason = classifyConnectError(e);
       if (!reasonAllowsReconnect(reason)) {
+        if (reason == DisconnectReason.authFailed) session.typedPassword = null;
         session.setReconnect(
           ReconnectState(ReconnectPhase.stopped, attempt: _attempt),
           error: switch (reason) {
@@ -173,9 +174,8 @@ class ReconnectController {
       unawaited(_discard(result));
       return;
     }
-    final old = session.connection;
+    // attach() closes the connection it replaces.
     session.attach(result.connection, shellSession: result.shell);
-    unawaited(_discardConnection(old));
     session.writeLocal(reconnectedMarker);
     session.setReconnect(ReconnectState.idle);
   }
@@ -184,14 +184,6 @@ class ReconnectController {
     try {
       await r.shell.close();
       await r.connection.close();
-    } on Object {
-      // Already gone.
-    }
-  }
-
-  Future<void> _discardConnection(SshConnection? c) async {
-    try {
-      await c?.close();
     } on Object {
       // Already gone.
     }

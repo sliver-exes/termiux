@@ -18,12 +18,16 @@ class RestoreBackupsScreen extends StatefulWidget {
 }
 
 class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
-  late Future<List<BackupInfo>> _backups = widget.service.list();
+  late Future<List<BackupInfo>> _backups = _load();
+
+  // The FutureBuilder attaches in the next frame; until then a failure would be
+  // reported as unhandled, so mark it handled here (the builder still sees it).
+  Future<List<BackupInfo>> _load() => widget.service.list()..ignore();
 
   // The setState callback must not return the Future it assigns.
   void _reload() {
     setState(() {
-      _backups = widget.service.list();
+      _backups = _load();
     });
   }
 

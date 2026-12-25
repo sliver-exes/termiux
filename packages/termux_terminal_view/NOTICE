@@ -104,7 +104,11 @@ v0.118.3):
     copied from the static COLOR_SCHEME when it is created, and reset() uses
     them, so one tab can change its palette without touching the others
     (RemoteTerminalSession.setDefaultColors). Marked "PATCH".
-21. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+21. view/TerminalView.java: the cursor blinker runs only while the view is
+    attached and shown (it is restarted when it is shown again), and the
+    accessibility content description is set at most once per 500 ms.
+    Marked "PATCH".
+22. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

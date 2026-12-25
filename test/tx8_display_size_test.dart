@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,5 +40,37 @@ void main() {
     await gesture.up();
     await t.pump();
     expect(prefs.displayScale, isNot(1.0));
+  });
+
+  testWidgets('semantic increase commits the preference (slider.dart:2006)', (
+    t,
+  ) async {
+    // Flutter 3.44 slider.dart:2006-2012: increaseAction calls onChangeStart,
+    // onChanged and onChangeEnd, so a screen reader or arrow key commits
+    // through onChangeEnd without a drag.
+    SharedPreferences.setMockInitialValues({});
+    final prefs = AppPreferences.instance;
+    prefs.setDisplayScale(1.0);
+    addTearDown(() => prefs.setDisplayScale(1.0));
+    final handle = t.ensureSemantics();
+
+    await t.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(child: AppearanceSettingsSection()),
+        ),
+      ),
+    );
+    t.semantics.performAction(
+      find.semantics.byPredicate(
+        (n) => n.getSemanticsData().hasAction(SemanticsAction.increase),
+      ),
+      SemanticsAction.increase,
+    );
+    await t.pump();
+    expect(prefs.displayScale, greaterThan(1.0));
+    handle.dispose();
   });
 }

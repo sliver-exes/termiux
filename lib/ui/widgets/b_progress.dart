@@ -15,33 +15,44 @@ class BProgress extends StatelessWidget {
     this.value = 0,
     this.listenable,
     this.height = 3,
+    this.label = 'Progress',
   }) : indeterminate = false;
 
-  const BProgress.indeterminate({super.key, this.height = 3})
-    : value = 0,
-      listenable = null,
-      indeterminate = true;
+  const BProgress.indeterminate({
+    super.key,
+    this.height = 3,
+    this.label = 'Progress',
+  }) : value = 0,
+       listenable = null,
+       indeterminate = true;
 
   final double value;
   final ValueListenable<double>? listenable;
   final double height;
   final bool indeterminate;
 
+  /// What the bar measures, as a screen reader announces it.
+  final String label;
+
   @override
   Widget build(BuildContext context) {
     final b = context.b;
     if (indeterminate) {
-      return RepaintBoundary(
-        child: SizedBox(
-          height: height,
-          // The segment travels past both ends of the track; clip it to the
-          // bar so it never paints over the neighbouring content.
-          child: ClipRect(
-            child: ColoredBox(
-              color: b.p.track,
-              child: _Sweep(
-                color: b.accentFill,
-                still: MediaQuery.disableAnimationsOf(context),
+      return Semantics(
+        label: label,
+        value: 'In progress',
+        child: RepaintBoundary(
+          child: SizedBox(
+            height: height,
+            // The segment travels past both ends of the track; clip it to the
+            // bar so it never paints over the neighbouring content.
+            child: ClipRect(
+              child: ColoredBox(
+                color: b.p.track,
+                child: _Sweep(
+                  color: b.accentFill,
+                  still: MediaQuery.disableAnimationsOf(context),
+                ),
               ),
             ),
           ),
@@ -50,6 +61,7 @@ class BProgress extends StatelessWidget {
     }
     final l = listenable;
     Widget bar(double v) => Semantics(
+      label: label,
       value: '${(v.clamp(0.0, 1.0) * 100).round()}%',
       child: RepaintBoundary(
         child: SizedBox(

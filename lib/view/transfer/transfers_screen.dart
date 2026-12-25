@@ -88,9 +88,7 @@ class _TransfersScreenState extends State<TransfersScreen> {
     final d = await sftpSessionFor(context, dst);
     if (d == null || !mounted) return;
     final conn = s.connection;
-    final hostKey = d.connection == null
-        ? null
-        : openSshHostKey(d.connection!);
+    final hostKey = d.connection == null ? null : openSshHostKey(d.connection!);
     if (conn is! SshRemoteOps || hostKey == null) {
       _toast('This connection cannot run a direct transfer.');
       return;
@@ -210,10 +208,7 @@ class _TransferTile extends StatelessWidget {
     final what = n == 1 ? r.paths.first.split('/').last : '$n items';
     final watched = controller.isWatched(r);
     final status = switch (r.status) {
-      TransferStatus.running =>
-        r.percent == 0 && r.rate.isEmpty
-            ? 'Starting'
-            : '${r.percent}%  ·  ${r.rate}  ·  ETA ${r.eta}',
+      TransferStatus.running => r.statusText,
       TransferStatus.done => 'Done${r.cleanupOk ? '' : ' (cleanup pending)'}',
       TransferStatus.failed => 'Failed',
       TransferStatus.cancelled => 'Cancelled',
@@ -246,6 +241,8 @@ class _TransferTile extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               '${r.srcLabel} → ${r.dstLabel}:${r.destPath}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: text.bodySmall!.copyWith(
                 color: b.fg3Text,
                 fontFamily: AppFont.mono,
@@ -254,9 +251,9 @@ class _TransferTile extends StatelessWidget {
             if (r.isRunning) ...[
               const SizedBox(height: 8),
               if (r.percent == 0)
-                const BProgress.indeterminate()
+                const BProgress.indeterminate(label: 'Transfer progress')
               else
-                BProgress(value: r.percent / 100),
+                BProgress(value: r.percent / 100, label: 'Transfer progress'),
             ],
             const SizedBox(height: 6),
             Row(
@@ -276,6 +273,8 @@ class _TransferTile extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   r.message,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
                   style: text.bodySmall!.copyWith(color: b.p.bad),
                 ),
               ),

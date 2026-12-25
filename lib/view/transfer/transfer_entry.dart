@@ -72,10 +72,13 @@ class _TransferScreenState extends State<TransferScreen> {
   String? _message;
   bool _cleanupOk = true;
   bool _viaRelay = false;
-  double? _fraction;
-  String _progressText = '';
+  // The running view repaints through these; only the bar and the text
+  // listen, so a progress tick never rebuilds the screen.
+  final ValueNotifier<double> _fraction = ValueNotifier(0);
+  final ValueNotifier<String> _progressText = ValueNotifier('');
+  bool _indeterminate = true;
   TransferRecord? _record;
-  final TransferCancel _relayCancel = TransferCancel();
+  TransferCancel _relayCancel = TransferCancel();
   Map<String, String> _errors = const {};
 
   List<Host> get _hosts => widget.hosts ?? Services.instance.hosts.list();
@@ -90,7 +93,11 @@ class _TransferScreenState extends State<TransferScreen> {
   void dispose() {
     // A direct copy runs on the source host and is not stopped from here; it
     // stays in the Transfers list.
-    _transfers.removeListener(_syncRecord);
+    _record?.removeListener(_syncRecord);
+    // A relay runs in this screen: leaving it stops the copy.
+    if (_viaRelay && _phase == _Phase.running) _relayCancel.cancel();
+    _fraction.dispose();
+    _progressText.dispose();
     _srcPath.dispose();
     _dstPath.dispose();
     _dstAddr.dispose();
@@ -161,9 +168,10 @@ class _TransferScreenState extends State<TransferScreen> {
     setState(() {
       _phase = _Phase.running;
       _viaRelay = false;
-      _fraction = null;
-      _progressText = 'Connecting to both servers';
+      _indeterminate = true;
     });
+    _fraction.value = 0;
+    _progressText.value = 'Connecting to both servers';
     final src = await _ensure(true);
     final dst = src == null ? null : await _ensure(false);
     if (src == null || dst == null || !mounted) {
@@ -222,7 +230,7 @@ class _TransferScreenState extends State<TransferScreen> {
         startedAt: DateTime.now(),
       );
       _record = record;
-      if (mounted) _transfers.addListener(_syncRecord);
+      if (mounted) record.addListener(_syncRecord);
       await _transfers.add(record, source: ops, destination: dst.connection);
       _syncRecord();
     } on TransferDestUnreachable catch (e) {
@@ -240,12 +248,12 @@ class _TransferScreenState extends State<TransferScreen> {
     if (r == null || !mounted || _phase != _Phase.running || _viaRelay) return;
     switch (r.status) {
       case TransferStatus.running:
-        setState(() {
-          _fraction = r.percent == 0 ? null : r.percent / 100;
-          _progressText = !_transfers.isWatched(r) && r.message.isNotEmpty
+        _setProgress(
+          r.percent == 0 ? null : r.percent / 100,
+          !_transfers.isWatched(r) && r.message.isNotEmpty
               ? r.message
-              : '${r.percent}%  ·  ${r.rate}  ·  ETA ${r.eta}';
-        });
+              : r.statusText,
+        );
       case TransferStatus.done:
         _cleanupOk = r.cleanupOk;
         _stopSync();
@@ -262,8 +270,19 @@ class _TransferScreenState extends State<TransferScreen> {
     }
   }
 
+  /// Updates the bar and its text; the screen rebuilds only when the bar
+  /// switches between indeterminate and determinate.
+  void _setProgress(double? fraction, String text) {
+    _progressText.value = text;
+    _fraction.value = fraction ?? 0;
+    final indeterminate = fraction == null;
+    if (indeterminate != _indeterminate) {
+      setState(() => _indeterminate = indeterminate);
+    }
+  }
+
   void _stopSync() {
-    _transfers.removeListener(_syncRecord);
+    _record?.removeListener(_syncRecord);
     _record = null;
   }
 
@@ -288,12 +307,17 @@ class _TransferScreenState extends State<TransferScreen> {
     final src = _src?.sftp;
     final dst = _dst?.sftp;
     if (src == null || dst == null) return;
+    // A cancelled token stays cancelled: every attempt gets its own.
+    _relayCancel = TransferCancel();
+    _fraction.value = 0;
+    _progressText.value = 'Relaying through this phone';
     setState(() {
       _phase = _Phase.running;
       _viaRelay = true;
-      _fraction = 0;
-      _progressText = 'Relaying through this phone';
+      _indeterminate = false;
     });
+    final clock = Stopwatch()..start();
+    var lastTick = -1000;
     try {
       await relayCopy(
         src: src,
@@ -311,10 +335,14 @@ class _TransferScreenState extends State<TransferScreen> {
         cancel: _relayCancel,
         onProgress: (done, total) {
           if (!mounted) return;
-          setState(() {
-            _fraction = total == 0 ? null : done / total;
-            _progressText = '${_mb(done)} of ${_mb(total)}';
-          });
+          // At most four updates a second; a finished file always shows.
+          final now = clock.elapsedMilliseconds;
+          if (now - lastTick < 250 && done < total) return;
+          lastTick = now;
+          _setProgress(
+            total == 0 ? null : done / total,
+            '${_mb(done)} of ${_mb(total)}',
+          );
         },
       );
       _finish(_Outcome.success, 'Copied through this phone.');
@@ -466,46 +494,95 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-  Widget _running(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _viaRelay
-                ? 'Relaying through this phone'
-                : 'Direct copy in progress',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16),
-          if (_fraction == null)
-            const BProgress.indeterminate(key: Key('transferProgress'))
-          else
-            BProgress(key: const Key('transferProgress'), value: _fraction!),
-          const SizedBox(height: 8),
-          Text(_progressText, key: const Key('progressText')),
-          if (!_viaRelay) ...[
-            const SizedBox(height: 8),
-            Text(
-              'The copy runs on the source server. You can leave this screen; '
-              'it stays in Transfers.',
-              key: const Key('backgroundHint'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+  Widget _running(BuildContext context) => PopScope(
+    // A phone relay stops when the screen goes, so ask first. A direct copy
+    // runs on the server and may be left.
+    canPop: !_viaRelay,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) unawaited(_confirmLeaveRelay());
+    },
+    child: LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _viaRelay
+                        ? 'Relaying through this phone'
+                        : 'Direct copy in progress',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  if (_indeterminate)
+                    const BProgress.indeterminate(
+                      key: Key('transferProgress'),
+                      label: 'Transfer progress',
+                    )
+                  else
+                    BProgress(
+                      key: const Key('transferProgress'),
+                      listenable: _fraction,
+                      label: 'Transfer progress',
+                    ),
+                  const SizedBox(height: 8),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _progressText,
+                    builder: (_, text, _) =>
+                        Text(text, key: const Key('progressText')),
+                  ),
+                  if (!_viaRelay) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'The copy runs on the source server. You can leave this screen; '
+                      'it stays in Transfers.',
+                      key: const Key('backgroundHint'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  BButton(
+                    key: const Key('cancelTransfer'),
+                    primary: false,
+                    onPressed: _cancel,
+                    label: 'Cancel',
+                  ),
+                ],
+              ),
             ),
-          ],
-          const SizedBox(height: 24),
-          BButton(
-            key: const Key('cancelTransfer'),
-            primary: false,
-            onPressed: _cancel,
-            label: 'Cancel',
           ),
-        ],
+        ),
       ),
     ),
   );
+
+  Future<void> _confirmLeaveRelay() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Stop the relay?'),
+        content: const Text(
+          'The copy runs through this phone and stops if you leave.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep copying'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Stop and leave'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
 
   Widget _resultView(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

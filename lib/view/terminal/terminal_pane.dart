@@ -487,7 +487,11 @@ class _TerminalPaneState extends State<TerminalPane> {
                       ),
                     ),
                     if (connecting)
-                      const Center(child: CircularProgressIndicator()),
+                      const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Connecting',
+                        ),
+                      ),
                   ],
                 ));
         return ColoredBox(
@@ -505,7 +509,10 @@ class _TerminalPaneState extends State<TerminalPane> {
               child: Column(
             children: [
               if (dropped && s.reconnect.active)
-                Material(
+                Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: Material(
                   key: const Key('reconnectingBanner'),
                   color: terminalStatusBannerBackgroundColor(colorScheme),
                   child: Padding(
@@ -542,42 +549,44 @@ class _TerminalPaneState extends State<TerminalPane> {
                       ],
                     ),
                   ),
-                )
+                ))
               else if (dropped)
-                Material(
+                Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: Material(
                   key: const Key('reconnectBanner'),
                   color: terminalStatusBannerBackgroundColor(colorScheme),
-                  child: InkWell(
-                    onTap: widget.onReconnect,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.reconnect.phase == ReconnectPhase.gaveUp
-                                  ? 'Disconnected — Tap to reconnect'
-                                  : s.lastError ?? 'Connection lost',
-                              style: TextStyle(
-                                color: terminalStatusBannerForegroundColor(
-                                  colorScheme,
-                                ),
+                  // One tap target: the Reconnect button (no InkWell around
+                  // the whole row).
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.reconnect.phase == ReconnectPhase.gaveUp
+                                ? 'Disconnected'
+                                : s.lastError ?? 'Connection lost',
+                            style: TextStyle(
+                              color: terminalStatusBannerForegroundColor(
+                                colorScheme,
                               ),
                             ),
                           ),
-                          TextButton(
-                            key: const Key('reconnectButton'),
-                            onPressed: widget.onReconnect,
-                            child: const Text('Reconnect'),
-                          ),
-                        ],
-                      ),
+                        ),
+                        TextButton(
+                          key: const Key('reconnectButton'),
+                          onPressed: widget.onReconnect,
+                          child: const Text('Reconnect'),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                )),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, cons) {

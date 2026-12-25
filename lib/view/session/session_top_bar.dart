@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/ui/b_theme_extensions.dart';
 import 'package:termiux/ui/tokens.dart';
 import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 
-/// One slim (40 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
+/// One slim (48 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
 /// chips (active highlighted, x to close, long-press for a close menu), "+"
 /// and the menu. Replaces the old bottom strip so the terminal gets the
 /// whole remaining height.
@@ -37,7 +38,10 @@ class SessionTopBar extends StatelessWidget {
           tooltip: tip,
           onPressed: onTap,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+          constraints: const BoxConstraints.tightFor(
+            width: AppSize.hit,
+            height: AppSize.hit,
+          ),
           icon: Icon(icon, size: 22, color: b.fg),
         );
     return DecoratedBox(
@@ -46,7 +50,7 @@ class SessionTopBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: b.line)),
       ),
       child: SizedBox(
-        height: 40,
+        height: AppSize.hit,
         child: Row(
           children: [
             btn(
@@ -69,7 +73,8 @@ class SessionTopBar extends StatelessWidget {
               ),
             ),
             btn(Icons.add_rounded, const Key('tabAdd'), 'New session', onAdd),
-            if (menu != null) SizedBox(width: 36, height: 36, child: menu),
+            if (menu != null)
+              SizedBox(width: AppSize.hit, height: AppSize.hit, child: menu),
             if (menu == null) const SizedBox(width: 4),
           ],
         ),
@@ -78,7 +83,7 @@ class SessionTopBar extends StatelessWidget {
   }
 }
 
-/// One tab of the strip, drawn like `BTabBar`: 36 dp, mono 12, a 2 px accent
+/// One tab of the strip, drawn like `BTabBar`: 48 dp tap height, mono 12, a 2 px accent
 /// underline on the selected tab. It adds what the session strip needs on
 /// top of that: kind glyph, status dot, close button and a close menu.
 class _SessionTab extends StatelessWidget {
@@ -127,63 +132,93 @@ class _SessionTab extends StatelessWidget {
       _ => b.p.bad,
     };
     final color = on ? b.fg : b.fg2;
-    return Semantics(
-      button: true,
-      selected: on,
-      child: InkWell(
-        key: Key('tab_${s.id}'),
-        onTap: () => onSelect(s),
-        onLongPress: () => unawaited(_closeMenu(context)),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: b.surf2,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: on ? b.accent : Colors.transparent,
-                width: 2,
-              ),
-            ),
+    final status = switch (s.status) {
+      SessionStatus.connected => 'connected',
+      SessionStatus.connecting => 'connecting',
+      SessionStatus.dropped => 'disconnected',
+      SessionStatus.closed => 'closed',
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: on ? b.accent : Colors.transparent,
+            width: 2,
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(width: AppSpace.s8),
-                sessionKindGlyph(s.kind, sftp ? b.accentText : color),
-                const SizedBox(width: AppSpace.s4),
-                if (dot != null) ...[
-                  Icon(Icons.circle_rounded, size: 7, color: dot),
-                  const SizedBox(width: AppSpace.s4),
-                ],
-                Flexible(
-                  child: Text(
-                    s.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppFont.mono,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: color,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  key: Key('tabClose_${s.id}'),
-                  onTap: () => onClose(s),
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: on,
+                label: '${s.title}, $status',
+                excludeSemantics: true,
+                onTap: () => onSelect(s),
+                onLongPress: () => unawaited(_closeMenu(context)),
+                customSemanticsActions: {
+                  const CustomSemanticsAction(label: 'Close tab'): () =>
+                      onClose(s),
+                },
+                child: InkWell(
+                  key: Key('tab_${s.id}'),
+                  onTap: () => onSelect(s),
+                  onLongPress: () => unawaited(_closeMenu(context)),
                   splashFactory: NoSplash.splashFactory,
                   highlightColor: b.surf2,
-                  child: SizedBox(
-                    width: 26,
-                    height: 34,
-                    child: Icon(Icons.close_rounded, size: 14, color: color),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: AppSpace.s8),
+                      sessionKindGlyph(s.kind, sftp ? b.accentText : color),
+                      const SizedBox(width: AppSpace.s4),
+                      if (dot != null) ...[
+                        Icon(Icons.circle_rounded, size: 7, color: dot),
+                        const SizedBox(width: AppSpace.s4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          s.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFont.mono,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: color,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            Semantics(
+              container: true,
+              button: true,
+              label: 'Close ${s.title}',
+              excludeSemantics: true,
+              onTap: () => onClose(s),
+              child: InkWell(
+                key: Key('tabClose_${s.id}'),
+                onTap: () => onClose(s),
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: b.surf2,
+                child: SizedBox(
+                  width: AppSize.hit,
+                  height: AppSize.hit,
+                  child: Icon(Icons.close_rounded, size: 14, color: color),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

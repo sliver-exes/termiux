@@ -92,9 +92,12 @@ class _QuickConnectBar extends StatefulWidget {
 
 class _QuickConnectBarState extends State<_QuickConnectBar> {
   final _text = TextEditingController();
+  final _focus = FocusNode();
+  String? _error;
 
   @override
   void dispose() {
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -102,8 +105,16 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
   void _connect() {
     final t = parseQuickConnect(_text.text);
     if (t == null) {
+      setState(
+        () => _error = _text.text.trim().isEmpty
+            ? 'Type a host to connect to'
+            : 'Use user@host or ssh user@host -p port',
+      );
       return;
     }
+    setState(() => _error = null);
+    _focus.unfocus();
+    _text.clear();
     unawaited(
       startConnect(
         context,
@@ -118,23 +129,53 @@ class _QuickConnectBarState extends State<_QuickConnectBar> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    key: const Key('quickConnectBar'),
-    padding: const EdgeInsets.fromLTRB(
-      AppSpace.screen,
-      AppSpace.s12,
-      AppSpace.screen,
-      AppSpace.s8,
-    ),
-    child: BInput(
-      controller: _text,
-      textInputAction: TextInputAction.go,
-      onSubmitted: (_) => _connect(),
-      hintText: 'Search or "ssh user@hostname -p port"',
-      mono: true,
-      suffix: TextButton(onPressed: _connect, child: const Text('Connect')),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final b = context.b;
+    return Padding(
+      key: const Key('quickConnectBar'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.screen,
+        AppSpace.s12,
+        AppSpace.screen,
+        AppSpace.s8,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BInput(
+            controller: _text,
+            focusNode: _focus,
+            textInputAction: TextInputAction.go,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _connect(),
+            hintText: 'Search or "ssh user@hostname -p port"',
+            mono: true,
+            suffix: TextButton(
+              onPressed: _connect,
+              child: const Text('Connect'),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  key: const Key('quickConnectError'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: b.p.bad),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SessionTile extends StatefulWidget {
@@ -255,7 +296,18 @@ class _SessionTileState extends State<_SessionTile> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BStatusDot(dot, glow: s.status == SessionStatus.connected),
+                Semantics(
+                  label: switch (s.status) {
+                    SessionStatus.connected => 'Connected',
+                    SessionStatus.connecting => 'Connecting',
+                    SessionStatus.dropped => 'Dropped',
+                    SessionStatus.closed => 'Closed',
+                  },
+                  child: BStatusDot(
+                    dot,
+                    glow: s.status == SessionStatus.connected,
+                  ),
+                ),
                 const SizedBox(width: AppSpace.s8),
                 sessionKindGlyph(s.kind, dropped ? b.p.bad : b.fg2),
                 if (dropped)

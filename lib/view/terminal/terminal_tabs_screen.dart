@@ -213,99 +213,118 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
     }
   }
 
+  // The pane is cached per session id and handed back as the same widget
+  // instance, so manager notifications (selection, status) rebuild only the
+  // tab strip and never the terminal subtree.
+  Widget? _pane;
+  String? _paneId;
+
+  void _reconnectCurrent() {
+    final s = _current;
+    if (s != null) unawaited(_reconnect(s));
+  }
+
+  Widget _paneFor(AppSession s) {
+    if (_paneId != s.id || _pane == null) {
+      _paneId = s.id;
+      _pane = TerminalPane(
+        key: ValueKey(s.id),
+        session: s,
+        onReconnect: _reconnectCurrent,
+      );
+    }
+    return _pane!;
+  }
+
+  Widget _topBar(AppSession current) => SessionTopBar(
+    sessions: _manager.sessions,
+    selected: current,
+    onSelect: (s) {
+      if (s.id != current.id) {
+        unawaited(HapticFeedback.selectionClick());
+      }
+      unawaited(showSession(context, s));
+    },
+    onClose: _closeTab,
+    onAdd: () => unawaited(_newTab()),
+    menu: PopupMenuButton<String>(
+      key: const Key('terminalMenu'),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
+      onSelected: (v) {
+        switch (v) {
+          case 'password':
+            _pastePassword(current);
+          case 'snippets':
+            unawaited(_snippets(current));
+          case 'sftp':
+            unawaited(openSftp(context, current.host, forceNew: true));
+          case 'disconnect':
+            unawaited(_closeTab(current));
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'password',
+          child: BMenuRow(Icons.key_rounded, 'Paste saved password'),
+        ),
+        PopupMenuItem(
+          value: 'snippets',
+          child: BMenuRow(Icons.code_rounded, 'Snippets'),
+        ),
+        PopupMenuItem(
+          value: 'sftp',
+          child: BMenuRow(Icons.folder_rounded, 'SFTP for this host'),
+        ),
+        PopupMenuItem(
+          value: 'disconnect',
+          child: BMenuRow(Icons.link_off_rounded, 'Disconnect'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _manager,
-      builder: (context, _) {
-        final current = _current;
-        if (current == null) {
-          return const Scaffold(
-            body: BEmptyState(
-              icon: Icons.terminal_rounded,
-              title: 'No open terminals',
-              text: 'Open a host from the Vault to start one.',
+    return Scaffold(
+      // The pane lays the terminal out once per keyboard open/close itself.
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ListenableBuilder(
+              listenable: _manager,
+              builder: (context, _) {
+                final current = _current;
+                return current == null
+                    ? const SizedBox.shrink()
+                    : _topBar(current);
+              },
             ),
-          );
-        }
-        return Scaffold(
-          // The pane lays the terminal out once per keyboard open/close itself.
-          resizeToAvoidBottomInset: false,
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                SessionTopBar(
-                  sessions: _manager.sessions,
-                  selected: current,
-                  onSelect: (s) {
-                    if (s.id != current.id) {
-                      unawaited(HapticFeedback.selectionClick());
-                    }
-                    unawaited(showSession(context, s));
-                  },
-                  onClose: _closeTab,
-                  onAdd: () => unawaited(_newTab()),
-                  menu: PopupMenuButton<String>(
-                    key: const Key('terminalMenu'),
-                    padding: EdgeInsets.zero,
-                    iconSize: 20,
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'password':
-                          _pastePassword(current);
-                        case 'snippets':
-                          unawaited(_snippets(current));
-                        case 'sftp':
-                          unawaited(
-                            openSftp(context, current.host, forceNew: true),
-                          );
-                        case 'disconnect':
-                          unawaited(_closeTab(current));
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'password',
-                        child: BMenuRow(
-                          Icons.key_rounded,
-                          'Paste saved password',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'snippets',
-                        child: BMenuRow(Icons.code_rounded, 'Snippets'),
-                      ),
-                      PopupMenuItem(
-                        value: 'sftp',
-                        child: BMenuRow(
-                          Icons.folder_rounded,
-                          'SFTP for this host',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'disconnect',
-                        child: BMenuRow(Icons.link_off_rounded, 'Disconnect'),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_showHint)
-                  _TerminalHint(
-                    onDismiss: () => setState(() => _showHint = false),
-                  ),
-                Expanded(
-                  child: TerminalPane(
-                    key: ValueKey(current.id),
-                    session: current,
-                    onReconnect: () => unawaited(_reconnect(current)),
-                  ),
-                ),
-              ],
+            if (_showHint)
+              _TerminalHint(onDismiss: () => setState(() => _showHint = false)),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _manager,
+                builder: (context, _) {
+                  final current = _current;
+                  if (current == null) {
+                    _pane = null;
+                    _paneId = null;
+                    return const BEmptyState(
+                      icon: Icons.terminal_rounded,
+                      title: 'No open terminals',
+                      text: 'Open a host from the Vault to start one.',
+                    );
+                  }
+                  return _paneFor(current);
+                },
+              ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

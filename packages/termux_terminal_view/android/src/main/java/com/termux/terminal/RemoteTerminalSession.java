@@ -59,7 +59,12 @@ public final class RemoteTerminalSession extends TerminalSession {
             chunk = new byte[count];
             System.arraycopy(data, offset, chunk, 0, count);
         }
-        mEmulator.append(chunk, count);
+        try {
+            mEmulator.append(chunk, count);
+        } catch (RuntimeException e) {
+            // PATCH (termux_terminal_view): hostile output must not drop the chunk or skip the redraw.
+            android.util.Log.w("RemoteTerminalSession", "emulator rejected output", e);
+        }
         notifyScreenUpdate();
     }
 

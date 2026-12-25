@@ -137,7 +137,8 @@ class AppSession extends ChangeNotifier {
   static const rawHistoryLimit = 512 * 1024;
   final Queue<Uint8List> _rawHistory = Queue<Uint8List>();
   int _rawHistoryBytes = 0;
-  /// Read-only view, no copy. Callers iterate it synchronously.
+
+  /// Read-only view, oldest chunk first. Not a copy: do not hold it across writes.
   Iterable<Uint8List> get rawHistory => _rawHistory;
 
   Uint8List _recordRaw(Uint8List chunk) {

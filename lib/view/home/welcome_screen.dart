@@ -78,7 +78,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: LayoutBuilder(
-                // Portrait keeps its layout; short or large-text screens scroll.
+                // Portrait is unchanged; short or large-text screens scroll.
                 builder: (context, box) => SingleChildScrollView(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: box.maxHeight),
@@ -148,7 +148,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 width: double.infinity,
                                 child: FilledButton(
                                   key: const Key('continueLocal'),
-                                  onPressed: () => widget.onDone(openSync: false),
+                                  onPressed: () =>
+                                      widget.onDone(openSync: false),
                                   child: const Text('Continue without sync'),
                                 ),
                               ),

@@ -151,7 +151,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
   Future<void> _importFile() async {
     if (_busy) return;
     final path = await _picker.pickBackup();
-    if (path == null) return;
+    if (path == null || !mounted) return;
     final bytes = await _readImport(path);
     if (bytes == null || !mounted) return;
     await restoreFromBytes(context, _svc!, bytes);

@@ -49,6 +49,20 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
             child: FutureBuilder<List<BackupInfo>>(
               future: _backups,
               builder: (context, snap) {
+                if (snap.hasError) {
+                  return EmptyState(
+                    key: const Key('backupsError'),
+                    icon: Icons.error_outline_rounded,
+                    title: 'Could not list backups',
+                    text: friendlyBackupError(
+                      snap.error!,
+                      android: Platform.isAndroid,
+                    ).message,
+                    actionLabel: 'Retry',
+                    onAction: () =>
+                        setState(() => _backups = widget.service.list()),
+                  );
+                }
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }

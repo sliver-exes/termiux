@@ -686,7 +686,7 @@ class BackupService {
         if (local != null && !local.deleted) deletes.add(r.id);
       } else if (local == null ||
           local.deleted ||
-          jsonEncode(local.data) != jsonEncode(r.data)) {
+          !_deepEqual(local.data, r.data)) {
         writes.add(r);
       }
     }
@@ -729,4 +729,24 @@ Future<String> defaultLocalBackupDir() async {
   if (Platform.isAndroid) return privateLocalBackupDir();
   final home = Platform.environment['HOME'] ?? '.';
   return p.join(home, 'Documents', 'Termiux', 'backups');
+}
+
+/// Structural equality for decoded JSON values, without re-encoding them.
+bool _deepEqual(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !_deepEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }

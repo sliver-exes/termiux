@@ -53,6 +53,8 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private static final String TAG = "TermuxPlatformView";
     private static final int BELL_NONE = 0, BELL_VIBRATE = 1, BELL_VISUAL = 2;
     private static final long BELL_MIN_GAP_MS = 250;
+    /** At most one remote (OSC 52) clipboard write per this time; the rest are dropped. */
+    private static final long OSC52_MIN_GAP_MS = 1000;
     private static final int MOD_OFF = 0, MOD_LOCKED = 2;
     private static final Pattern URL_PATTERN = Pattern.compile("(?:https?|ftp|ssh|git|file)://[^\\s\"'<>`]{1,2048}");
 
@@ -73,6 +75,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private long lastBellUptime = -BELL_MIN_GAP_MS;
     private boolean charBasedInput = true;
     private boolean allowOsc52 = true;
+    private long lastOsc52Uptime = -OSC52_MIN_GAP_MS;
     private int ctrlState = MOD_OFF, altState = MOD_OFF;
     private boolean disposed = false;
 
@@ -342,6 +345,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     @Override
     public void onRemoteCopy(String text) {
         if (!allowOsc52 || text == null || text.isEmpty()) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastOsc52Uptime < OSC52_MIN_GAP_MS) {
+            Log.w(TAG, "Dropped an OSC 52 clipboard write (" + text.length() + " chars): more than one per second");
+            return;
+        }
+        lastOsc52Uptime = now;
         if (copyToClipboard(text)) emit("remoteCopied", text.length());
     }
 

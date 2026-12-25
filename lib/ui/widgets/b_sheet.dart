@@ -42,7 +42,16 @@ class BSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
             child: Text(title!, style: Theme.of(context).textTheme.titleMedium),
           ),
-        ...children,
+        // Rows scroll under the fixed title when the sheet is height-capped
+        // (large text scale, landscape).
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ),
       ],
     ),
   );

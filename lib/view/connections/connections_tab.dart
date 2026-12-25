@@ -296,17 +296,15 @@ class _SessionTileState extends State<_SessionTile> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Semantics(
+                BStatusDot(
+                  dot,
+                  glow: s.status == SessionStatus.connected,
                   label: switch (s.status) {
                     SessionStatus.connected => 'Connected',
                     SessionStatus.connecting => 'Connecting',
                     SessionStatus.dropped => 'Dropped',
                     SessionStatus.closed => 'Closed',
                   },
-                  child: BStatusDot(
-                    dot,
-                    glow: s.status == SessionStatus.connected,
-                  ),
                 ),
                 const SizedBox(width: AppSpace.s8),
                 sessionKindGlyph(s.kind, dropped ? b.p.bad : b.fg2),

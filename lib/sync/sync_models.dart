@@ -45,6 +45,8 @@ class RetiredDir {
 /// How long the old generation stays after a passphrase change.
 const retiredRetention = Duration(days: 30);
 
+final RegExp _recordsDirName = RegExp(r'^records(-g[0-9]+)?$');
+
 /// `vault.json`: everything a new device needs except the passphrase. No
 /// secrets in clear: the salt and KDF parameters are public by design, the
 /// check blob is a constant sealed under the derived key.
@@ -136,7 +138,7 @@ class VaultHeader {
       );
     }
     try {
-      return VaultHeader(
+      final header = VaultHeader(
         format: format,
         kdf: raw['kdf']! as String,
         salt: base64Decode(raw['salt']! as String),
@@ -154,6 +156,13 @@ class VaultHeader {
             ),
         ],
       );
+      // The header is not authenticated: only accept the directory names
+      // this app writes, so it cannot point reads or purges elsewhere.
+      final dirs = [header.recordsDir, for (final r in header.retired) r.dir];
+      if (!dirs.every(_recordsDirName.hasMatch)) {
+        throw const SyncException('vault.json names an invalid directory');
+      }
+      return header;
     } on TypeError {
       throw const SyncException('vault.json is incomplete');
     }

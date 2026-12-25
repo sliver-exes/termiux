@@ -29,12 +29,25 @@ final class SessionRegistry {
         }
     }
 
+    /** Where replies to terminal queries go while no view shows a session (set by the plugin). */
+    interface ReplySink {
+        void onDetachedInput(String id, byte[] data);
+    }
+
+    private static ReplySink replySink;
+
+    static void setReplySink(ReplySink sink) {
+        replySink = sink;
+    }
+
     private static final class Entry {
         final RemoteTerminalSession session;
+        final Detached detached;
         Object owner;
 
-        Entry(RemoteTerminalSession session, Object owner) {
+        Entry(String id, RemoteTerminalSession session, Object owner) {
             this.session = session;
+            this.detached = new Detached(id);
             this.owner = owner;
         }
     }
@@ -43,7 +56,17 @@ final class SessionRegistry {
 
     /** Receives the session's callbacks while no view shows it. */
     private static final class Detached implements TerminalSessionClient, RemoteTerminalSession.Listener {
-        @Override public void onInput(byte[] data) { }
+        private final String id;
+
+        Detached(String id) {
+            this.id = id;
+        }
+
+        /** Replies to DA, CPR, OSC colour queries and the like: the shell still waits for them. */
+        @Override public void onInput(byte[] data) {
+            ReplySink sink = replySink;
+            if (sink != null) sink.onDetachedInput(id, data);
+        }
         @Override public void onResize(int columns, int rows) { }
         /** New output scrolls a shown view to the bottom; do the same for the saved position. */
         @Override public void onTextChanged(@NonNull TerminalSession s) {
@@ -69,8 +92,6 @@ final class SessionRegistry {
         @Override public void logStackTrace(String tag, Exception e) { }
     }
 
-    private static final Detached DETACHED = new Detached();
-
     private SessionRegistry() {
     }
 
@@ -80,7 +101,7 @@ final class SessionRegistry {
         Entry e = ENTRIES.get(id);
         if (e == null) {
             RemoteTerminalSession session = new RemoteTerminalSession(scrollback, client, listener);
-            ENTRIES.put(id, new Entry(session, owner));
+            ENTRIES.put(id, new Entry(id, session, owner));
             return new Lease(session, false);
         }
         e.owner = owner;
@@ -104,6 +125,13 @@ final class SessionRegistry {
         return true;
     }
 
+    /** A theme change: sessions without a view take the new defaults too (shown ones get their own configure). */
+    static void applyColorsToDetached(int[] scheme) {
+        for (Entry e : ENTRIES.values()) {
+            if (e.owner == null) e.session.setDefaultColors(scheme);
+        }
+    }
+
     static boolean contains(String id) {
         return ENTRIES.containsKey(id);
     }
@@ -122,7 +150,7 @@ final class SessionRegistry {
 
     private static void unbind(Entry e) {
         e.owner = null;
-        e.session.setListener(DETACHED);
-        e.session.updateTerminalSessionClient(DETACHED);
+        e.session.setListener(e.detached);
+        e.session.updateTerminalSessionClient(e.detached);
     }
 }

@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/l10n/l10n_extensions.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/glass_chrome.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/terminal_visuals.dart';
 
@@ -68,6 +68,22 @@ class TerminalThemePreview extends StatelessWidget {
   }
 }
 
+/// Awaits a settings write and shows a snackbar when it fails, so the UI never
+/// silently disagrees with storage.
+Future<void> _guardedWrite(
+  BuildContext context,
+  Future<void> Function() write,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await write();
+  } on Object {
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('Could not save the setting')),
+    );
+  }
+}
+
 /// Terminal theme, font and font size: the content of Font & colours.
 class FontColoursSection extends StatefulWidget {
   const FontColoursSection({super.key});
@@ -105,9 +121,13 @@ class _FontColoursSectionState extends State<FontColoursSection> {
     }
   }
 
+  /// Runs a preference write; a failure is reported instead of left unhandled.
+  Future<void> _save(Future<void> Function() write) =>
+      _guardedWrite(context, write);
+
   Future<void> _pick() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalThemeChoice>(
+    final picked = await showBDialog<TerminalThemeChoice>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalThemeSetting),
@@ -132,7 +152,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
       return;
     }
     setState(() => _choice = picked);
-    await _repo.setTerminalTheme(picked);
+    await _save(() => _repo.setTerminalTheme(picked));
   }
 
   String _fontLabel(TerminalFont f) => switch (f) {
@@ -145,7 +165,7 @@ class _FontColoursSectionState extends State<FontColoursSection> {
 
   Future<void> _pickFont() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalFont>(
+    final picked = await showBDialog<TerminalFont>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalFontSetting),
@@ -168,32 +188,38 @@ class _FontColoursSectionState extends State<FontColoursSection> {
       return;
     }
     setState(() => _font = picked);
-    await _repo.setTerminalFont(picked);
+    await _save(() => _repo.setTerminalFont(picked));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return TxListGroup(
+    return SettingsGroup(
       children: [
         ListTile(
           key: const Key('terminalThemeTile'),
-          leading: const TxLeading(Icons.terminal_rounded),
+          leading: const BLeadingIcon(Icons.terminal_rounded),
           title: Text(l10n.terminalThemeSetting),
-          subtitle: Text(terminalThemeLabel(l10n, _choice)),
-          trailing: TerminalThemePreview(choice: _choice),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(terminalThemeLabel(l10n, _choice)),
+              const SizedBox(height: 6),
+              TerminalThemePreview(choice: _choice),
+            ],
+          ),
           onTap: _pick,
         ),
         ListTile(
           key: const Key('terminalFontTile'),
-          leading: const TxLeading(Icons.font_download_rounded),
+          leading: const BLeadingIcon(Icons.font_download_rounded),
           title: Text(l10n.terminalFontSetting),
           subtitle: Text(_fontLabel(_font)),
-          trailing: const TxLeading(Icons.chevron_right_rounded, size: 24),
+          trailing: const BLeadingIcon(Icons.chevron_right_rounded, size: 24),
           onTap: _pickFont,
         ),
         ListTile(
-          leading: const TxLeading(Icons.format_size_rounded),
+          leading: const BLeadingIcon(Icons.format_size_rounded),
           title: Text(l10n.terminalFontSizeSetting),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +233,8 @@ class _FontColoursSectionState extends State<FontColoursSection> {
                 value: _fontSize,
                 label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
                 onChanged: (v) => setState(() => _fontSize = v),
-                onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
+                onChangeEnd: (v) =>
+                    unawaited(_save(() => _repo.setTerminalFontSize(v))),
               ),
             ],
           ),
@@ -219,7 +246,6 @@ class _FontColoursSectionState extends State<FontColoursSection> {
     );
   }
 }
-
 
 String terminalFontLabel(AppLocalizations l10n, TerminalFont f) => switch (f) {
   TerminalFont.ubuntuMono => 'Ubuntu Mono',
@@ -291,7 +317,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   }
 
   Future<void> _pickScrollback() async {
-    final picked = await showGlassDialog<int>(
+    final picked = await showBDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Terminal back buffer size'),
@@ -300,17 +326,19 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
             ListTile(
               key: Key('scrollback_$n'),
               title: Text('$n lines'),
-              trailing: n == _scrollback ? const Icon(Icons.check_rounded) : null,
+              trailing: n == _scrollback
+                  ? const Icon(Icons.check_rounded)
+                  : null,
               onTap: () => Navigator.of(context).pop(n),
             ),
         ],
       ),
     );
-    if (picked == null || picked == _scrollback) {
+    if (!mounted || picked == null || picked == _scrollback) {
       return;
     }
     setState(() => _scrollback = picked);
-    await _repo.setTerminalScrollback(picked);
+    await _guardedWrite(context, () => _repo.setTerminalScrollback(picked));
   }
 
   static const _orientations = {
@@ -326,7 +354,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   };
 
   Future<void> _pickExtraKeys(AppPreferences prefs) async {
-    final picked = await showGlassDialog<String>(
+    final picked = await showBDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Extra keys bar'),
@@ -349,7 +377,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   }
 
   Future<void> _pickOrientation(AppPreferences prefs) async {
-    final picked = await showGlassDialog<String>(
+    final picked = await showBDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Orientation'),
@@ -378,7 +406,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
       listenable: AppPreferences.instance,
       builder: (context, _) {
         final prefs = AppPreferences.instance;
-        return TxListGroup(
+        return SettingsGroup(
           title: 'Terminal',
           children: [
             SettingsRow(
@@ -428,7 +456,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               value: _brightBold,
               onChanged: (v) {
                 setState(() => _brightBold = v);
-                unawaited(_repo.setBrightBold(v));
+                unawaited(_guardedWrite(context, () => _repo.setBrightBold(v)));
               },
             ),
             SettingsSwitchRow(
@@ -439,7 +467,9 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               value: _remoteClipboard,
               onChanged: (v) {
                 setState(() => _remoteClipboard = v);
-                unawaited(_repo.setRemoteClipboard(v));
+                unawaited(
+                  _guardedWrite(context, () => _repo.setRemoteClipboard(v)),
+                );
               },
             ),
             SettingsRow(

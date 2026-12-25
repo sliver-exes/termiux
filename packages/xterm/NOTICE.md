@@ -21,5 +21,9 @@ lines safely"), version 4.0.0, MIT licence (see `LICENSE`).
   treated as SGR (PR #244), and SGR 22 clears bold as well as faint (PR #246).
   File: `lib/src/core/escape/parser.dart`, tests in
   `test/src/core/escape/parser_test.dart`.
+- Patch (termiux): mouse wheel buttons are reported as 64-67 instead of 68-71,
+  which wrongly set the Shift bit (PR #238). File:
+  `lib/src/core/mouse/button.dart`, tests in
+  `test/src/core/mouse/reporter_test.dart`.
 
 Everything else is unchanged.

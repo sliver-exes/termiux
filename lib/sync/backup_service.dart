@@ -32,6 +32,9 @@ class BackupSettings {
 
   /// Automatic backups kept per destination.
   int keep = 30;
+
+  /// Keeps [keep] in 1..365 so rotation never deletes everything or throws.
+  static int clampKeep(int keep) => keep.clamp(1, 365);
   bool localEnabled = true;
 
   /// Chosen folder; null means the default place: Downloads/Termiux/backups
@@ -74,7 +77,7 @@ class BackupSettings {
       (e) => e.name == j['schedule'],
       orElse: () => BackupSchedule.daily,
     );
-    s.keep = (j['keep'] as num?)?.toInt() ?? 30;
+    s.keep = clampKeep((j['keep'] as num?)?.toInt() ?? 30);
     s.localEnabled = j['localEnabled'] as bool? ?? true;
     s.localDir = j['localDir'] as String?;
     s.cloudEnabled = j['cloudEnabled'] as bool? ?? true;
@@ -95,19 +98,36 @@ class BackupSettingsStore {
   final File file;
   Future<void> _chain = Future<void>.value();
 
+  /// Set when the last [load] found a settings file it could not read, to
+  /// show to the user. The unreadable file is kept next to it as `*.corrupt`.
+  String? loadError;
+
   Future<BackupSettings> load() async {
-    try {
-      if (file.existsSync()) {
-        return BackupSettings.fromJson(
-          Map<String, Object?>.from(
-            jsonDecode(await file.readAsString()) as Map,
-          ),
-        );
-      }
-    } on Object {
-      // Defaults.
+    loadError = null;
+    if (!await file.exists()) {
+      return BackupSettings();
     }
-    return BackupSettings();
+    try {
+      return BackupSettings.fromJson(
+        Map<String, Object?>.from(jsonDecode(await file.readAsString()) as Map),
+      );
+    } on Object catch (e) {
+      // Never silently reset: the backup password's salt and check live here.
+      var kept = '';
+      if (e is FormatException || e is TypeError) {
+        try {
+          final copy = '${file.path}.${DateTime.now().millisecondsSinceEpoch}.corrupt';
+          await file.rename(copy);
+          kept = ' A copy was kept as ${p.basename(copy)}.';
+        } on Object {
+          // The error below still shows.
+        }
+      }
+      loadError =
+          'The backup settings could not be read, so defaults are in use. '
+          'Set the backup password again if backups ask for it.$kept';
+      return BackupSettings();
+    }
   }
 
   /// Atomic (temp file + rename) and serialised, so two overlapping saves
@@ -218,6 +238,11 @@ class BackupService {
 
   Future<void> init() async {
     settings = await settingsStore.load();
+    final loadError = settingsStore.loadError;
+    if (loadError != null) {
+      settings.lastError = loadError;
+      settings.lastFix = null;
+    }
     // Shared storage is not writable with dart:io under scoped storage: an
     // old "/storage/emulated/..." folder moves to the MediaStore default.
     // The app's own external folder (Android/data/...) stays valid.
@@ -235,6 +260,7 @@ class BackupService {
 
   Future<void> update(void Function(BackupSettings s) change) async {
     change(settings);
+    settings.keep = BackupSettings.clampKeep(settings.keep);
     await settingsStore.save(settings);
     _changes.add(null);
   }
@@ -287,7 +313,7 @@ class BackupService {
   /// Sets or replaces the local-only backup password. Existing backups keep
   /// the old password (their header names their own salt).
   Future<void> setBackupPassword(String password) async {
-    final salt = _crypto.randomBytes(16);
+    final salt = await _crypto.randomBytes(16);
     final key = await _crypto.deriveKey(password, salt);
     final check = await _crypto.seal(
       key,
@@ -295,11 +321,12 @@ class BackupService {
       aad: Uint8List.fromList(utf8.encode(_checkAad)),
     );
     await _secrets.write(passwordSecretName, base64Encode(key));
+    final pwId = _hex(await _crypto.randomBytes(8));
     await update((s) {
       s.pwKdf = _crypto.kdf;
       s.pwSalt = base64Encode(salt);
       s.pwCheck = base64Encode(check);
-      s.pwId = _hex(_crypto.randomBytes(8));
+      s.pwId = pwId;
     });
   }
 
@@ -365,16 +392,21 @@ class BackupService {
     bool manual = false,
     bool forceLocal = false,
   }) async {
-    final running = _running;
-    if (running != null) {
-      await running;
-    }
-    final run = _runNow(manual: manual, forceLocal: forceLocal);
+    // Serial queue: each run starts after the previous one settles, and the
+    // previous run's failure is not rethrown to this caller.
+    final previous = _running;
+    final run = (previous == null
+        ? _runNow(manual: manual, forceLocal: forceLocal)
+        : previous
+              .then<void>((_) {}, onError: (Object _) {})
+              .then((_) => _runNow(manual: manual, forceLocal: forceLocal)));
     _running = run;
     try {
       return (await run)!;
     } finally {
-      _running = null;
+      if (identical(_running, run)) {
+        _running = null;
+      }
     }
   }
 
@@ -440,7 +472,7 @@ class BackupService {
           cloudPath = '${cfg.base}/backups/$name';
           await engine.remote.copyTo(tmp.path, cloudPath);
         } finally {
-          if (tmp.existsSync()) {
+          if (await tmp.exists()) {
             await tmp.delete();
           }
         }
@@ -672,26 +704,33 @@ class BackupService {
     final writes = <SyncRecord>[];
     final deletes = <String>[];
     for (final r in backup) {
+      // A record type this build does not know cannot be written back as a
+      // typed draft; the store keeps what it has.
+      if (r.type == RecordType.unknown) continue;
       final local = store.get(r.id);
       if (r.deleted) {
         if (local != null && !local.deleted) deletes.add(r.id);
       } else if (local == null ||
           local.deleted ||
-          jsonEncode(local.data) != jsonEncode(r.data)) {
+          !_deepEqual(local.data, r.data)) {
         writes.add(r);
       }
     }
     for (final l in store.all()) {
+      if (l.type == RecordType.unknown) continue;
       if (!l.deleted && !byId.containsKey(l.id)) deletes.add(l.id);
     }
     final live = store.all().where((r) => !r.deleted).length;
     if (!confirmed && isMassDelete(deletes.length, live)) {
       throw MassDeleteException(deletes.length);
     }
-    await store.upsertAll([
-      for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
-    ]);
-    await store.deleteAll(deletes);
+    // One write: a failure cannot leave the vault half restored.
+    await store.applyAll(
+      upserts: [
+        for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
+      ],
+      deletes: deletes,
+    );
     return ImportResult(applied: writes.length, deleted: deletes.length);
   }
 
@@ -720,4 +759,24 @@ Future<String> defaultLocalBackupDir() async {
   if (Platform.isAndroid) return privateLocalBackupDir();
   final home = Platform.environment['HOME'] ?? '.';
   return p.join(home, 'Documents', 'Termiux', 'backups');
+}
+
+/// Structural equality for decoded JSON values, without re-encoding them.
+bool _deepEqual(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !_deepEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }

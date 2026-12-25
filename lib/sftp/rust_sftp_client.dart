@@ -5,6 +5,7 @@ import 'package:termiux/sftp/sftp_client.dart';
 import 'package:termiux/src/rust/api/common.dart' as rc;
 import 'package:termiux/src/rust/api/error.dart';
 import 'package:termiux/src/rust/api/sftp.dart' as rs;
+import 'package:termiux/ssh/tx_error_message.dart';
 
 /// Progress of an upload or download.
 class SftpProgress {
@@ -33,7 +34,7 @@ class RustSftpClient implements SftpClient {
     try {
       return await f();
     } on TxError catch (e) {
-      throw SftpException(e.toString());
+      throw SftpException(txErrorMessage(e));
     }
   }
 
@@ -59,9 +60,28 @@ class RustSftpClient implements SftpClient {
   Future<SftpEntry> stat(String path) =>
       _g(() async => _entry(await _h.stat(path: path)));
 
+  /// Pulls one chunk at a time from the Rust reader, which reads at most a
+  /// few chunks ahead. Cancelling the subscription stops the reader.
   @override
-  Stream<Uint8List> read(String path, {int offset = 0}) =>
-      _h.readStream(path: path, offset: BigInt.from(offset));
+  Stream<Uint8List> read(String path, {int offset = 0}) async* {
+    final token = rc.CancelToken();
+    try {
+      final r = await _g(
+        () => _h.openReader(
+          path: path,
+          offset: BigInt.from(offset),
+          cancel: token,
+        ),
+      );
+      while (true) {
+        final chunk = await _g(r.nextChunk);
+        if (chunk == null) break;
+        yield chunk;
+      }
+    } finally {
+      token.cancel();
+    }
+  }
 
   @override
   Future<void> write(
@@ -95,7 +115,7 @@ class RustSftpClient implements SftpClient {
       _g(() => _h.rename(from: from, to: to));
 
   @override
-  Future<void> close() => _h.close();
+  Future<void> close() => _g(_h.close);
 
   /// Deletes a file or a whole directory tree (links are not followed).
   Future<void> deleteRecursive(String path) =>
@@ -146,6 +166,6 @@ class RustSftpClient implements SftpClient {
       .map((p) => SftpProgress(p.transferred.toInt(), p.total.toInt(), p.done))
       .handleError((Object e) {
         if (e is TxError_Cancelled) throw const SftpException('Cancelled');
-        throw e is TxError ? SftpException(e.toString()) : e;
+        throw e is TxError ? SftpException(txErrorMessage(e)) : e;
       });
 }

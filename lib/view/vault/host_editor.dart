@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/ui/os_icons.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -69,6 +72,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     super.dispose();
   }
 
+  String? _savedId;
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) {
       return;
@@ -85,7 +90,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       address: _address.text,
       port: int.parse(_port.text.trim()),
       username: _username.text,
-      exceptId: old?.id,
+      exceptId: old?.id ?? _savedId,
     );
     if (dup != null) {
       final choice = await askDuplicateHost(context, dup);
@@ -101,7 +106,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     }
     final saved = await _services.hosts.save(
       Host(
-        id: old?.id ?? '',
+        id: old?.id ?? _savedId ?? '',
         label: _label.text.trim().isEmpty
             ? _address.text.trim()
             : _label.text.trim(),
@@ -121,6 +126,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
         startupSnippetId: _snippetId,
       ),
     );
+    // A retry after a later write failed updates this host, not a new one.
+    _savedId = saved.id;
     await _services.forwards.deleteAll(_removedRules);
     await _services.forwards.saveAll([
       for (final r in _rules)
@@ -143,9 +150,9 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   String? _required(String? v) =>
       v == null || v.trim().isEmpty ? 'Required' : null;
 
-  String? _number(String? v) {
+  String? _portCheck(String? v) {
     final n = int.tryParse(v?.trim() ?? '');
-    return n == null || n < 0 || n > 65535 ? 'Number 0-65535' : null;
+    return n == null || n < 1 || n > 65535 ? 'Number 1-65535' : null;
   }
 
   String? _keepAliveCheck(String? v) {
@@ -156,7 +163,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   Future<void> _pickGroup() async {
     final c = await chooseGroup(context, current: _groupId);
     if (c != null) {
-      setState(() => _groupId = c.clear ? null : c.id);
+      edited(() => _groupId = c.clear ? null : c.id);
     }
   }
 
@@ -175,7 +182,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
           : 'No identities yet. Add one under Keychain.',
     );
     if (id != null) {
-      setState(() => _refId = id == chooseNone ? null : id);
+      edited(() => _refId = id == chooseNone ? null : id);
     }
   }
 
@@ -192,7 +199,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       emptyText: 'No other hosts yet.',
     );
     if (id != null) {
-      setState(() => _jumpHostId = id == chooseNone ? null : id);
+      edited(() => _jumpHostId = id == chooseNone ? null : id);
     }
   }
 
@@ -205,7 +212,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       emptyText: 'No snippets yet.',
     );
     if (id != null) {
-      setState(() => _snippetId = id == chooseNone ? null : id);
+      edited(() => _snippetId = id == chooseNone ? null : id);
     }
   }
 
@@ -223,7 +230,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     if (rule == null) {
       return;
     }
-    setState(() {
+    edited(() {
       if (index != null) {
         _rules[index] = rule;
       } else {
@@ -242,8 +249,10 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final tx = context.tx;
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
+    final b = context.b;
     final groupName = _groupId == null
         ? null
         : _services.groups.get(_groupId!)?.name;
@@ -271,167 +280,123 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 23.6, 16, 16),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
             children: [
-              TxCard(
-                fill: TxFill.variant,
-                radius: Tx.radiusMedium,
-                height: 40,
-                margin: const EdgeInsets.only(bottom: 15),
+              BPanel(
+                margin: const EdgeInsets.only(bottom: AppSpace.s12),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.lock_rounded, size: 20, color: tx.text),
-                    const SizedBox(width: 12),
+                    Icon(Icons.lock_rounded, size: 18, color: b.fg2),
+                    const SizedBox(width: 8),
                     Text(
                       'Personal Vault',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(letterSpacing: -0.35),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 8,
-                      child: OverflowBox(
-                        maxWidth: 24,
-                        child: Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: 24,
-                          color: tx.text,
-                        ),
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ],
                 ),
               ),
-              TxFormCard(
-                padding: const EdgeInsets.fromLTRB(16, 17.8, 16, 17.9),
+              EditorSection(
                 children: [
-                  TxField(
+                  EditorField(
                     key: const Key('hostLabel'),
                     controller: _label,
                     label: 'Alias',
                   ),
-                  const SizedBox(height: 19.8),
-                  TxField(
+                  EditorField(
                     key: const Key('hostAddress'),
                     controller: _address,
                     label: 'Hostname or IP address',
                     keyboardType: TextInputType.url,
+                    autocorrect: false,
                     validator: _required,
                   ),
-                  const SizedBox(height: 19.8),
-                  TxInlineChooser(
+                  ChooserField(
                     key: const Key('hostGroup'),
+                    icon: Icons.folder_outlined,
                     label: 'Group',
                     value: groupName,
                     onTap: _pickGroup,
-                    onClear: () => setState(() => _groupId = null),
+                    onClear: () => edited(() => _groupId = null),
                   ),
-                  TxField(
+                  EditorField(
                     key: const Key('hostTags'),
                     controller: _tags,
                     label: 'Tags',
-                    height: 53.4,
-                    valueCenter: 31.05,
+                    autocorrect: false,
                   ),
-                  const SizedBox(height: 8.7),
-                  SizedBox(
-                    height: 41.9,
-                    child: Row(
-                      children: [
-                        OsTile(osId: osId, size: 32),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            osSlug(osId) == null
-                                ? 'OS is detected after the first connection'
-                                : 'Detected OS: ${_seed?.prettyName ?? osSlug(osId)}',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodySmall?.copyWith(color: tx.muted),
-                          ),
+                  Row(
+                    children: [
+                      OsTile(osId: osId, size: 32),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          osSlug(osId) == null
+                              ? 'OS is detected after the first connection'
+                              : 'Detected OS: ${_seed?.prettyName ?? osSlug(osId)}',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: b.fg3Text),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              TxFormCard(
-                padding: const EdgeInsets.fromLTRB(16, 17.9, 16, 30.7),
+              EditorSection(
+                title: 'SSH',
                 children: [
-                  SizedBox(
-                    height: 48,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'SSH',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              color: txFormHint,
-                            ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18.2),
-                  TxField(
+                  EditorField(
                     key: const Key('hostKeepAlive'),
                     controller: _keepAlive,
                     label: 'Keep-alive interval (seconds)',
                     keyboardType: TextInputType.number,
                     validator: _keepAliveCheck,
                   ),
-                  const SizedBox(height: 9.2),
-                  TxField(
+                  EditorField(
                     key: const Key('hostPort'),
                     controller: _port,
                     label: 'Port',
                     keyboardType: TextInputType.number,
-                    validator: _number,
+                    validator: _portCheck,
                   ),
                 ],
               ),
-              TxFormCard(
+              EditorSection(
                 title: 'Credentials',
-                boldTitle: true,
-                padding: const EdgeInsets.fromLTRB(16, 19.4, 16, 12),
                 children: [
-                  const SizedBox(height: 5),
-                  TxField(
+                  EditorField(
                     key: const Key('hostUsername'),
                     controller: _username,
                     label: 'Username',
                     autocorrect: false,
                   ),
-                  const SizedBox(height: 8),
-                  SegmentedButton<AuthKind>(
+                  ChoiceSegments<AuthKind>(
                     key: const Key('authKind'),
-                    segments: const [
-                      ButtonSegment(
-                        value: AuthKind.password,
-                        label: Text('Password'),
-                      ),
-                      ButtonSegment(value: AuthKind.key, label: Text('Key')),
-                      ButtonSegment(
-                        value: AuthKind.identity,
-                        label: Text('Identity'),
-                      ),
-                    ],
-                    selected: {_authKind},
-                    onSelectionChanged: (s) => setState(() {
-                      _authKind = s.first;
+                    options: const {
+                      AuthKind.password: 'Password',
+                      AuthKind.key: 'Key',
+                      AuthKind.identity: 'Identity',
+                    },
+                    selected: _authKind,
+                    onChanged: (k) => edited(() {
+                      _authKind = k;
                       _refId = null;
                     }),
                   ),
                   if (_authKind == AuthKind.password)
-                    TxField(
+                    EditorField(
                       key: const Key('hostPassword'),
                       controller: _password,
                       label: 'Password',
                       obscureText: !_showPassword,
                       suffix: IconButton(
+                        tooltip: _showPassword
+                            ? 'Hide password'
+                            : 'Show password',
                         icon: Icon(
                           _showPassword
                               ? Icons.visibility_off_outlined
@@ -442,7 +407,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       ),
                     )
                   else
-                    TxChooserRow(
+                    ChooserField(
                       key: const Key('hostRef'),
                       icon: _authKind == AuthKind.key
                           ? Icons.key_rounded
@@ -450,32 +415,32 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       label: _authKind == AuthKind.key ? 'Key' : 'Identity',
                       value: _refName(),
                       onTap: _pickRef,
-                      onClear: () => setState(() => _refId = null),
+                      onClear: () => edited(() => _refId = null),
                     ),
                 ],
               ),
-              TxFormCard(
+              EditorSection(
                 title: 'Connection',
                 children: [
-                  TxChooserRow(
+                  ChooserField(
                     key: const Key('hostJump'),
                     icon: Icons.alt_route_rounded,
                     label: 'Jump host',
                     value: jumpName,
                     onTap: _pickJump,
-                    onClear: () => setState(() => _jumpHostId = null),
+                    onClear: () => edited(() => _jumpHostId = null),
                   ),
-                  TxChooserRow(
+                  ChooserField(
                     key: const Key('hostSnippet'),
                     icon: Icons.data_object_rounded,
                     label: 'Startup snippet',
                     value: snippetName,
                     onTap: _pickSnippet,
-                    onClear: () => setState(() => _snippetId = null),
+                    onClear: () => edited(() => _snippetId = null),
                   ),
                 ],
               ),
-              TxFormCard(
+              EditorSection(
                 title: 'Port forwarding rules',
                 children: [
                   if (_rules.isEmpty)
@@ -483,25 +448,28 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
                         'No rules for this host.',
-                        style: TextStyle(color: tx.muted),
+                        style: TextStyle(color: b.fg3Text),
                       ),
                     ),
                   for (var i = 0; i < _rules.length; i++)
-                    ListTile(
+                    BRow(
                       key: Key('rule_$i'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: const TxLeading(Icons.arrow_forward_rounded),
-                      title: Text(
-                        _rules[i].label.isEmpty
-                            ? describeForward(_rules[i])
-                            : _rules[i].label,
+                      padding: EdgeInsets.zero,
+                      divider: false,
+                      leading: Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 20,
+                        color: b.fg2,
                       ),
-                      subtitle: Text(describeForward(_rules[i])),
+                      title: _rules[i].label.isEmpty
+                          ? describeForward(_rules[i])
+                          : _rules[i].label,
+                      subtitle: describeForward(_rules[i]),
                       onTap: () => _addRule(edit: _rules[i], index: i),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline_rounded),
                         tooltip: 'Remove rule',
-                        onPressed: () => setState(() {
+                        onPressed: () => edited(() {
                           final r = _rules.removeAt(i);
                           if (r.id.isNotEmpty) {
                             _removedRules.add(r.id);

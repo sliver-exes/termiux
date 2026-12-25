@@ -4,14 +4,20 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/key_tools.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_action_sheet.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/identity_editor.dart';
 import 'package:termiux/view/vault/key_detail.dart';
 import 'package:termiux/view/vault/page_frame.dart';
+import 'package:termiux/view/vault/save_guard.dart';
 
 /// Keychain: SSH keys and identities.
 class KeychainPage extends StatelessWidget {
@@ -36,7 +42,7 @@ class KeychainPage extends StatelessWidget {
             subtitle: 'Key type: ${(k.algorithm ?? 'unknown').toUpperCase()}',
             subtitleIcon: Icons.vpn_key_rounded,
             section: 'SSH keys',
-            leading: const TxIconTile(icon: Icons.key_rounded),
+            leading: const BIconTile(icon: Icons.key_rounded),
             updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
             onEdit: (ctx) => pushPage<void>(ctx, KeyDetail(sshKey: k)),
@@ -50,7 +56,7 @@ class KeychainPage extends StatelessWidget {
             subtitle: i.username,
             subtitleIcon: Icons.person_rounded,
             section: 'Identities',
-            leading: const TxIconTile(icon: Icons.person_rounded),
+            leading: const BIconTile(icon: Icons.person_rounded),
             updatedAt: s.store.get(i.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
             onEdit: (ctx) => pushPage<void>(ctx, IdentityEditor(identity: i)),
@@ -60,20 +66,20 @@ class KeychainPage extends StatelessWidget {
       ],
       changes: [s.keys.watch(), s.identities.watch()],
       fabItems: (ctx) => [
-        SheetItem(
+        BSheetItem(
           Icons.person_add_alt_rounded,
           'New identity',
           () => pushPage<void>(ctx, const IdentityEditor()),
           key: const Key('newIdentity'),
         ),
-        SheetItem(
+        BSheetItem(
           Icons.key_rounded,
           'New SSH key',
           () => showNewKeySheet(ctx),
           key: const Key('newSshKey'),
         ),
       ],
-      empty: (ctx) => EmptyState(
+      empty: (ctx) => BEmptyState(
         icon: Icons.key_rounded,
         title: 'Add a key or identity',
         text: 'Keys and identities can be attached to hosts and reused.',
@@ -85,39 +91,42 @@ class KeychainPage extends StatelessWidget {
 }
 
 /// "New SSH key": Generate, Paste, or Import from a file.
-Future<void> showNewKeySheet(BuildContext context) => showActionSheet(context, [
-  SheetItem(
-    Icons.auto_awesome_rounded,
-    'Generate',
-    () => pushPage<void>(context, const KeyGenerateEditor()),
-    key: const Key('keyGenerate'),
-  ),
-  SheetItem(
-    Icons.content_paste_rounded,
-    'Paste',
-    () => pushPage<void>(context, const KeyImportEditor()),
-    key: const Key('keyPaste'),
-  ),
-  SheetItem(Icons.upload_file_rounded, 'Import from file', () async {
-    String? text;
-    try {
-      final f = await FilePicker.pickFile(dialogTitle: 'Choose a private key');
-      if (f?.path != null) {
-        text = await File(f!.path!).readAsString();
-      }
-    } on Object catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not read the file: $e')));
-      }
-      return;
-    }
-    if (text != null && context.mounted) {
-      await pushPage<void>(context, KeyImportEditor(initialText: text));
-    }
-  }, key: const Key('keyFile')),
-], title: 'New SSH key');
+Future<void> showNewKeySheet(BuildContext context) =>
+    showBActionSheet(context, [
+      BSheetItem(
+        Icons.auto_awesome_rounded,
+        'Generate',
+        () => pushPage<void>(context, const KeyGenerateEditor()),
+        key: const Key('keyGenerate'),
+      ),
+      BSheetItem(
+        Icons.content_paste_rounded,
+        'Paste',
+        () => pushPage<void>(context, const KeyImportEditor()),
+        key: const Key('keyPaste'),
+      ),
+      BSheetItem(Icons.upload_file_rounded, 'Import from file', () async {
+        String? text;
+        try {
+          final f = await FilePicker.pickFile(
+            dialogTitle: 'Choose a private key',
+          );
+          if (f?.path != null) {
+            text = await File(f!.path!).readAsString();
+          }
+        } on Object catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not read the file: $e')),
+            );
+          }
+          return;
+        }
+        if (text != null && context.mounted) {
+          await pushPage<void>(context, KeyImportEditor(initialText: text));
+        }
+      }, key: const Key('keyFile')),
+    ], title: 'New SSH key');
 
 Future<SshKey> _saveKeyInfo(
   KeyInfo info, {
@@ -173,6 +182,9 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
         comment: name,
         passphrase: pass,
       );
+      if (!mounted) {
+        return;
+      }
       final saved = await _saveKeyInfo(
         info,
         label: name,
@@ -197,35 +209,55 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_name, _pass]),
+    builder: (context, _) => LeaveGuard(
+      busy: _busy,
+      dirty: _name.text.isNotEmpty || _pass.text.isNotEmpty,
+      child: _editor(context),
+    ),
+  );
+
+  Widget _editor(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 0,title: const Text('Generate key')),
+        titleSpacing: 0,
+        title: const Text('Generate key'),
+      ),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TxFormCard(
+            EditorSection(
               children: [
                 TextField(
                   key: const Key('keyName'),
                   controller: _name,
+                  enabled: !_busy,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
-                const SizedBox(height: 8),
                 DropdownButtonFormField<GeneratedKeyKind>(
                   key: const Key('keyType'),
+                  isExpanded: true,
                   initialValue: _kind,
                   decoration: const InputDecoration(labelText: 'Type'),
                   items: const [
                     DropdownMenuItem(
                       value: GeneratedKeyKind.ed25519,
-                      child: Text('ED25519 (OpenSSH 6.5+)'),
+                      child: Text(
+                        'ED25519 (OpenSSH 6.5+)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: GeneratedKeyKind.rsa4096,
-                      child: Text('RSA 4096 (legacy devices)'),
+                      child: Text(
+                        'RSA 4096 (legacy devices)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   onChanged: (v) => setState(() => _kind = v ?? _kind),
@@ -233,18 +265,25 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                 TextField(
                   key: const Key('keyPassphrase'),
                   controller: _pass,
+                  enabled: !_busy,
                   obscureText: true,
                   decoration: const InputDecoration(
                     labelText: 'Passphrase (optional)',
                   ),
                 ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _savePass,
-                  onChanged: (v) => setState(() => _savePass = v ?? true),
-                  title: const Text('Save passphrase'),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
+                if (_pass.text.isNotEmpty)
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _savePass,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _savePass = v ?? true),
+                      title: const Text('Save passphrase'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                  ),
               ],
             ),
             if (_error != null)
@@ -255,10 +294,11 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            FilledButton(
+            BButton(
               key: const Key('keyGenerateGo'),
               onPressed: _busy ? null : _generate,
-              child: Text(_busy ? 'Generating...' : 'Generate'),
+              label: _busy ? 'Generating...' : 'Generate',
+              expand: true,
             ),
           ],
         ),
@@ -306,6 +346,9 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
     try {
       final pass = _pass.text.isEmpty ? null : _pass.text;
       final info = await KeyTools.import(_text.text, passphrase: pass);
+      if (!mounted) {
+        return;
+      }
       final saved = await _saveKeyInfo(info, label: name, passphrase: pass);
       if (!mounted) {
         return;
@@ -316,12 +359,14 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
         ),
       );
     } on SshKeyPassphraseException catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _needPass = true;
         _error = e.wrong ? 'Wrong passphrase' : 'This key needs a passphrase';
       });
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = e is SshException ? e.message : '$e';
@@ -330,29 +375,46 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_name, _text, _pass]),
+    child: _editor(context),
+    builder: (context, child) => LeaveGuard(
+      busy: _busy,
+      dirty:
+          _name.text.isNotEmpty ||
+          _pass.text.isNotEmpty ||
+          _text.text != (widget.initialText ?? ''),
+      child: child!,
+    ),
+  );
+
+  Widget _editor(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 0,title: const Text('Add SSH key')),
+        titleSpacing: 0,
+        title: const Text('Add SSH key'),
+      ),
       body: PageFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TxFormCard(
+            EditorSection(
               children: [
                 TextField(
                   key: const Key('importName'),
                   controller: _name,
+                  enabled: !_busy,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
                 TextField(
                   key: const Key('importText'),
                   controller: _text,
+                  enabled: !_busy,
                   minLines: 5,
                   maxLines: 10,
                   style: const TextStyle(
-                    fontFamily: 'JetBrainsMono',
+                    fontFamily: AppFont.mono,
                     fontSize: 12,
                   ),
                   decoration: const InputDecoration(
@@ -364,6 +426,7 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   TextField(
                     key: const Key('importPassphrase'),
                     controller: _pass,
+                    enabled: !_busy,
                     obscureText: true,
                     decoration: const InputDecoration(labelText: 'Passphrase'),
                   ),
@@ -377,10 +440,11 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            FilledButton(
+            BButton(
               key: const Key('importGo'),
               onPressed: _busy ? null : _import,
-              child: const Text('Import'),
+              label: _busy ? 'Importing...' : 'Import',
+              expand: true,
             ),
           ],
         ),

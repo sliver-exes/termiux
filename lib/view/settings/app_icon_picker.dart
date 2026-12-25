@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:termiux/core/ui/glass_card.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 
 /// Native side: launcher activity-alias switch (MainActivity.kt).
 const appIconChannel = MethodChannel('termiux/app_icon');
@@ -32,7 +33,8 @@ class _AppIconPickerState extends State<AppIconPicker> {
     try {
       final v = await widget.channel.invokeMethod<int>('get');
       if (mounted && (v == 1 || v == 2)) setState(() => _selected = v!);
-    } on PlatformException catch (_) {} on MissingPluginException catch (_) {}
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
   }
 
   Future<void> _pick(int icon) async {
@@ -54,48 +56,43 @@ class _AppIconPickerState extends State<AppIconPicker> {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const SizedBox.shrink();
     }
-    return TxCard(
-      margin: const EdgeInsets.only(bottom: Tx.s12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const TxLeading(Icons.apps_rounded),
-                const SizedBox(width: 16),
-                Text(
-                  'App icon',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final i in const [1, 2])
-                  ChoiceChip(
-                    key: Key('appIcon_$i'),
-                    avatar: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(
-                        'assets/app_icons/icon_$i.png',
-                        width: 28,
-                        height: 28,
-                        errorBuilder: (_, _, _) => const SizedBox(width: 28),
-                      ),
+    return BPanel(
+      margin: const EdgeInsets.only(bottom: AppSpace.s12),
+      padding: const EdgeInsets.all(AppSpace.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const BLeadingIcon(Icons.apps_rounded),
+              const SizedBox(width: 16),
+              Text('App icon', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final i in const [1, 2])
+                ChoiceChip(
+                  key: Key('appIcon_$i'),
+                  avatar: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.asset(
+                      'assets/app_icons/icon_$i.png',
+                      width: 28,
+                      height: 28,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 28),
                     ),
-                    label: Text(i == 1 ? 'Prompt' : 'Brackets'),
-                    selected: _selected == i,
-                    onSelected: (_) => _pick(i),
                   ),
-              ],
-            ),
-          ],
-        ),
+                  label: Text(i == 1 ? 'Prompt' : 'Brackets'),
+                  selected: _selected == i,
+                  onSelected: (_) => _pick(i),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

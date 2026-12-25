@@ -8,10 +8,10 @@ import 'error.dart';
 import 'os_detect.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `authenticate`, `connect_one`, `socks5`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Client`, `HkState`, `Inner`, `KbdPlan`, `ShellCmd`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `check_server_key`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `disconnected`, `eq`, `fmt`, `fmt`, `fmt`, `server_channel_open_forwarded_tcpip`
-// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `exec_stream`, `open_direct`, `open_session_channel`, `open_shell_cb`, `plan_kbd_round`, `ssh_connect_core`
+// These functions are ignored because they are not marked as `pub`: `authenticate_interactive`, `authenticate`, `connect_one`, `new`, `port_u16`, `set_tcp_keepalive`, `socks5_negotiate`, `socks5`, `start_shell`, `timeout_unless_prompting`, `try_publickey`, `until_closed`, `wait_flag`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Client`, `HkState`, `Inner`, `KbdPlan`, `PromptGuard`, `RemoteFwd`, `ShellCmd`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `check_server_key`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `disconnected`, `drop`, `drop`, `drop`, `eq`, `fmt`, `fmt`, `fmt`, `server_channel_open_forwarded_tcpip`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `exec_capped`, `exec_stream`, `open_direct`, `open_session_channel`, `open_shell_cb`, `plan_kbd_round`, `ssh_connect_core`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// NOTE: unused by the app. Host-key trust is decided in Dart
@@ -48,11 +48,13 @@ abstract class ForwardHandle implements RustOpaqueInterface {
   /// Port actually bound (local port for local/dynamic, server port for remote).
   int port();
 
+  /// Stops the forward and releases its remote port.
   Future<void> stop();
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShellHandle>>
 abstract class ShellHandle implements RustOpaqueInterface {
+  /// Ends the shell channel.
   void close();
 
   /// Exit status the remote shell reported (a signal counts as 255), or
@@ -64,19 +66,25 @@ abstract class ShellHandle implements RustOpaqueInterface {
   /// ends when the shell ends.
   Stream<Uint8List> output();
 
+  /// Tells the remote pty its new size.
   void resize({required int cols, required int rows});
 
+  /// Sends keyboard input to the shell.
   void write({required List<int> data});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SshSession>>
 abstract class SshSession implements RustOpaqueInterface {
+  /// Disconnects and stops every forward. Marks the session closed first, so
+  /// nothing waits on a link that no longer answers.
   Future<void> close();
 
   /// Detects the remote OS with one exec probe (falls back to `cmd /c ver`).
   Future<OsInfo> detectOs();
 
   /// Runs [command], returns captured output. [stdin] is sent, then EOF.
+  /// At most 4 MiB of output is kept (`truncated` is set and the command is
+  /// closed when there is more).
   Future<ExecResult> exec({
     required String command,
     Uint8List? stdin,
@@ -107,8 +115,10 @@ abstract class SshSession implements RustOpaqueInterface {
     required int localPort,
   });
 
+  /// The host key seen at connect time.
   HostKeyInfo? hostKey();
 
+  /// True once the connection was closed or dropped.
   bool isClosed();
 
   /// Opens an interactive shell with an xterm-256color pty. Read its bytes
@@ -119,15 +129,28 @@ abstract class SshSession implements RustOpaqueInterface {
   Future<void> waitClosed();
 }
 
+/// Output and exit status of a remote command.
 class ExecResult {
   final Uint8List stdout;
   final Uint8List stderr;
   final int? exitCode;
 
-  const ExecResult({required this.stdout, required this.stderr, this.exitCode});
+  /// The output hit the size cap and was cut; the command was closed.
+  final bool truncated;
+
+  const ExecResult({
+    required this.stdout,
+    required this.stderr,
+    this.exitCode,
+    required this.truncated,
+  });
 
   @override
-  int get hashCode => stdout.hashCode ^ stderr.hashCode ^ exitCode.hashCode;
+  int get hashCode =>
+      stdout.hashCode ^
+      stderr.hashCode ^
+      exitCode.hashCode ^
+      truncated.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -136,9 +159,11 @@ class ExecResult {
           runtimeType == other.runtimeType &&
           stdout == other.stdout &&
           stderr == other.stderr &&
-          exitCode == other.exitCode;
+          exitCode == other.exitCode &&
+          truncated == other.truncated;
 }
 
+/// A server host key as presented during the handshake.
 class HostKeyInfo {
   final String host;
   final int port;
@@ -211,6 +236,7 @@ class KbdPrompt {
           echo == other.echo;
 }
 
+/// Credentials: a password, a private key, or both to try in turn.
 class SshAuth {
   final String username;
   final String? password;
@@ -242,6 +268,7 @@ class SshAuth {
           passphrase == other.passphrase;
 }
 
+/// Where to connect and how long to wait.
 class SshEndpoint {
   final String host;
   final int port;

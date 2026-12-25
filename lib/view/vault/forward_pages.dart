@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -44,7 +46,7 @@ class ForwardsPage extends StatelessWidget {
             subtitle:
                 '${s.hosts.get(f.hostId)?.label ?? 'No host'}  ${describeForward(f)}',
             subtitleIcon: Icons.swap_horiz_rounded,
-            leading: const TxIconTile(icon: Icons.arrow_forward_rounded),
+            leading: const BIconTile(icon: Icons.arrow_forward_rounded),
             updatedAt: s.store.get(f.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
             onEdit: (ctx) => pushPage<void>(ctx, ForwardEditor(forward: f)),
@@ -54,13 +56,12 @@ class ForwardsPage extends StatelessWidget {
       ],
       changes: [s.forwards.watch(), s.hosts.watch()],
       onAdd: (ctx) => pushPage<void>(ctx, const ForwardEditor()),
-      empty: (ctx) => const EmptyState(
+      empty: (ctx) => const BEmptyState(
         icon: Icons.arrow_forward_rounded,
         title: 'Set up port forwarding',
         text:
             'Save port forwarding to access databases, web apps, and other '
             'services.',
-        bodyGap: 7.9,
       ),
     );
   }
@@ -167,8 +168,10 @@ class _ForwardEditorState extends State<ForwardEditor>
   };
 
   @override
-  Widget build(BuildContext context) {
-    final tx = context.tx;
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
+    final b = context.b;
     final hostName = _isDraft
         ? widget.draftHostName
         : (_hostId == null ? null : _services.hosts.get(_hostId!)?.label);
@@ -189,33 +192,25 @@ class _ForwardEditorState extends State<ForwardEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              SegmentedButton<ForwardKind>(
+              ChoiceSegments<ForwardKind>(
                 key: const Key('forwardKind'),
-                segments: const [
-                  ButtonSegment(value: ForwardKind.local, label: Text('Local')),
-                  ButtonSegment(
-                    value: ForwardKind.remote,
-                    label: Text('Remote'),
-                  ),
-                  ButtonSegment(
-                    value: ForwardKind.dynamic,
-                    label: Text('Dynamic'),
-                  ),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
+                options: const {
+                  ForwardKind.local: 'Local',
+                  ForwardKind.remote: 'Remote',
+                  ForwardKind.dynamic: 'Dynamic',
+                },
+                selected: _kind,
+                onChanged: (k) => edited(() => _kind = k),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _explain[_kind]!,
-                  style: TextStyle(color: tx.muted),
-                ),
+                child: Text(_explain[_kind]!, style: TextStyle(color: b.fg2)),
               ),
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('forwardLabel'),
@@ -223,7 +218,7 @@ class _ForwardEditorState extends State<ForwardEditor>
                     decoration: const InputDecoration(labelText: 'Label'),
                   ),
                   if (!_isDraft)
-                    TxChooserRow(
+                    ChooserField(
                       key: const Key('forwardHost'),
                       icon: Icons.dns_rounded,
                       label: 'Intermediate host',
@@ -241,13 +236,16 @@ class _ForwardEditorState extends State<ForwardEditor>
                           emptyText: 'No hosts yet.',
                         );
                         if (id != null) {
-                          setState(() => _hostId = id);
+                          edited(() => _hostId = id);
                         }
                       },
                     ),
                   TextFormField(
                     key: const Key('forwardBindHost'),
                     controller: _bindHost,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     decoration: const InputDecoration(
                       labelText: 'Bind address',
                     ),
@@ -267,6 +265,9 @@ class _ForwardEditorState extends State<ForwardEditor>
                     TextFormField(
                       key: const Key('forwardDestHost'),
                       controller: _destHost,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textCapitalization: TextCapitalization.none,
                       decoration: const InputDecoration(
                         labelText: 'Destination address',
                       ),

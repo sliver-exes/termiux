@@ -15,7 +15,9 @@ import io.flutter.plugin.common.MethodChannel
 //   termiux/dynamic_color  getCorePalette()          Material You palette
 //   termiux/native         nativeLibraryDir()        path of librclone.so dir
 //   termiux/session_service start(count) / stop()    foreground service;
-//                          native -> Dart notificationAction(openConnections|disconnectAll)
+//                          getInitialAction() -> cold-start notification action (once)
+//                          native -> Dart notificationAction(openConnections|disconnectAll),
+//                          serviceTimedOut (Android 15 dataSync cap reached)
 //   termiux/network        native -> Dart defaultNetworkChanged (NetworkWatcher)
 //   termiux/app_icon       get() / set(icon: 1|2)     launcher activity-alias switch
 //   termiux/downloads      publish(path, name[, subdir]) temp file -> Downloads/Termiux[/subdir]
@@ -26,6 +28,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var sessionChannel: MethodChannel? = null
     private var networkWatcher: NetworkWatcher? = null
     private var pendingLegacyWrite: ((Boolean) -> Unit)? = null
+    private var pendingLegacyResult: MethodChannel.Result? = null
+    // Notification action the activity was cold-started with; Dart fetches it
+    // through getInitialAction once its handler is ready.
+    private var launchAction: String? = null
     private var notificationAsked = false
 
     // Ask for the panel's top refresh rate at the current resolution (120 Hz
@@ -51,9 +57,15 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+        launchAction = intent?.getStringExtra(SessionService.EXTRA_ACTION)
+        intent?.removeExtra(SessionService.EXTRA_ACTION)
     }
 
     override fun onDestroy() {
+        SessionService.timeoutListener = null
+        // A permission dialog that outlives the activity would leave the Dart
+        // await hanging forever.
+        failPendingLegacyWrite()
         networkWatcher?.stop()
         networkWatcher = null
         super.onDestroy()
@@ -73,11 +85,19 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == REQ_LEGACY_WRITE) {
             val cb = pendingLegacyWrite
             pendingLegacyWrite = null
+            pendingLegacyResult = null
             cb?.invoke(
                 grantResults.isNotEmpty() &&
                     grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
             )
         }
+    }
+
+    private fun failPendingLegacyWrite() {
+        val old = pendingLegacyResult
+        pendingLegacyWrite = null
+        pendingLegacyResult = null
+        old?.error("permission_pending", "Storage permission request was replaced", null)
     }
 
     // Android 13+: the session notification (and its Disconnect all action)
@@ -176,18 +196,42 @@ class MainActivity : FlutterFragmentActivity() {
         }.also { it.start() }
 
         sessionChannel = MethodChannel(messenger, "termiux/session_service")
+        SessionService.timeoutListener = {
+            sessionChannel?.invokeMethod("serviceTimedOut", null)
+        }
         sessionChannel!!.setMethodCallHandler { call, result ->
                 val intent = android.content.Intent(this, SessionService::class.java)
                 when (call.method) {
                     "start" -> {
                         askNotificationPermission()
                         intent.putExtra("count", call.argument<Int>("count") ?: 1)
-                        androidx.core.content.ContextCompat.startForegroundService(this, intent)
-                        result.success(null)
+                        try {
+                            androidx.core.content.ContextCompat.startForegroundService(this, intent)
+                            result.success(null)
+                        } catch (e: IllegalStateException) {
+                            // Android 12+: not allowed to start from the background.
+                            result.error("fgs_not_allowed", e.message, null)
+                        }
                     }
                     "stop" -> {
-                        stopService(intent)
+                        // Not stopService(): if the matching start has not
+                        // reached startForeground yet, the service would die
+                        // first and Android would kill the app. ACTION_STOP
+                        // goes through the same startForegroundService path.
+                        intent.action = SessionService.ACTION_STOP
+                        try {
+                            androidx.core.content.ContextCompat.startForegroundService(this, intent)
+                        } catch (e: IllegalStateException) {
+                            // Background: the service cannot be started, so
+                            // fall back to a plain stop.
+                            stopService(android.content.Intent(this, SessionService::class.java))
+                        }
                         result.success(null)
+                    }
+                    "getInitialAction" -> {
+                        val action = launchAction
+                        launchAction = null
+                        result.success(action)
                     }
                     else -> result.notImplemented()
                 }
@@ -200,7 +244,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "list" -> {
                         val sub = call.argument<String>("subdir") ?: ""
                         val prefix = call.argument<String>("prefix") ?: ""
-                        publisher.async({ publisher.list(sub, prefix) }) { rows, err ->
+                        publisher.asyncRead({ publisher.list(sub, prefix) }) { rows, err ->
                             runOnUiThread {
                                 if (rows != null) {
                                     result.success(rows.map {
@@ -222,7 +266,10 @@ class MainActivity : FlutterFragmentActivity() {
                         publisher.async({ publisher.delete(uri) }) { _, err ->
                             runOnUiThread {
                                 if (err == null) result.success(null)
-                                else result.error("delete_failed", err.message ?: "Delete failed", null)
+                                else result.error(
+                                    if (err is DownloadsPublisher.BadUri) "bad_args" else "delete_failed",
+                                    err.message ?: "Delete failed", null
+                                )
                             }
                         }
                         return@setMethodCallHandler
@@ -233,10 +280,13 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("bad_args", "uri required", null)
                             return@setMethodCallHandler
                         }
-                        publisher.async({ publisher.read(uri) }) { bytes, err ->
+                        publisher.asyncRead({ publisher.read(uri) }) { bytes, err ->
                             runOnUiThread {
                                 if (bytes != null) result.success(bytes)
-                                else result.error("read_failed", err?.message ?: "Read failed", null)
+                                else result.error(
+                                    if (err is DownloadsPublisher.BadUri) "bad_args" else "read_failed",
+                                    err?.message ?: "Read failed", null
+                                )
                             }
                         }
                         return@setMethodCallHandler
@@ -261,6 +311,8 @@ class MainActivity : FlutterFragmentActivity() {
                     publishDownload(path, name, subdir, result)
                 } else {
                     // API 24-28 only: public Downloads needs the legacy permission.
+                    failPendingLegacyWrite()
+                    pendingLegacyResult = result
                     pendingLegacyWrite = { granted ->
                         if (granted) {
                             publishDownload(path, name, subdir, result)

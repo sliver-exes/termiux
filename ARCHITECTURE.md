@@ -11,10 +11,10 @@ singletons for look/lock settings, `Stream`s from the record store for data,
 lib/
   main.dart                  Services.init() then runApp
   app/
-    termiux_app.dart         MaterialApp: glass theme, display scale, app lock gate
+    termiux_app.dart         MaterialApp: B theme, display scale, app lock gate
     services.dart            composition root: store, repositories, connectors
   core/                      copied from PVE Manager (MIT), see README credits
-    ui/                      glass design system (GlassCard, GlassAppBar, tokens, accent)
+    ui/os_icons.dart         host OS icons
     settings/                AppPreferences, terminal font/size/zoom helpers
     security/                app lock (local_auth), FLAG_SECURE channel
     terminal/                terminal_keys.dart (sticky Ctrl/Alt, key sequences), pinch zoom
@@ -38,6 +38,9 @@ lib/
   rclone/rclone_runner.dart  RcloneRunner: exec rclone with --config
   sync/sync_engine.dart      SyncEngine interface only
   testing/fakes.dart         in-memory fakes (tests only)
+  ui/                        design system "B" (bold minimal): tokens.dart, theme.dart
+                             (buildBTheme/BThemeCache/buildAppTheme), b_theme_extensions.dart,
+                             transitions.dart, accent_choice.dart, helpers.dart, widgets/b_*.dart
   view/                      shell UI: home (nav), hosts, settings, placeholders
 packages/xterm/              vendored xterm.dart + boldAsBright patch
 assets/fonts/                terminal fonts + FONTS.md
@@ -247,11 +250,29 @@ test (`test/rclone_sync_integration_test.dart`) needs a real `rclone` on PATH
 
 ## UI
 
-Minimal shell, not polished: bottom navigation (Hosts, SFTP, Keychain,
-Snippets, Settings), host list with groups and search, host editor, terminal.
-SFTP, Keychain and Snippets are `ComingSoonScreen`. A UI spec (Termius UX) is
-being captured; restyle against it later. New screens use English literals;
-only the copied settings/lock screens use `lib/l10n/app_en.arb`.
+Design direction B ("bold minimal dark"): flat near-black surfaces, hairline
+dividers instead of cards, mono for anything technical, one accent used for
+the active state. Everything lives in `lib/ui/`:
+
+- `tokens.dart`: colours (`BPalette`), `AppSpace`, `AppRadius`, `AppSize`,
+  `AppMotion`, `AppFont`, `AppAccent`. `const` only.
+- `theme.dart`: `buildBTheme` (dark, and the light inverse), `BThemeCache`
+  (one `ThemeData` per brightness and accent; never build a theme in `build`),
+  `buildAppTheme` (app entry, Material You replaces only the accent).
+- `b_theme_extensions.dart`: `BColors` (`context.b`), `StatusColors`, `ChartColors`.
+- `widgets/`: `BRow`, `BSectionHeader`/`BPanel`, `BChip`, `BStatusDot`, `BButton`,
+  `BTabBar`, `BNavBar`, `BSheet`/`showBSheet`, `BDialog`/`showBDialog`,
+  `BProgress` (determinate, and `BProgress.indeterminate` for unknown totals:
+  one shared animation), `BEmptyState`, `BInput`, `BIconTile`, `BMenuRow`,
+  `BBackLabel`, `showBActionSheet`.
+- Material 3 stays underneath (`NavigationBar`, `ListTile`, `Slider`, ...); B is
+  applied through component themes. Light theme is kept (B inverse).
+
+Perf rules (checked by `test/perf/perf_budget_test.dart`): no `BackdropFilter`,
+no shadows, `const` subtrees, state scoped to the smallest listener, lazy lists,
+`MediaQuery.sizeOf`/`textScalerOf` instead of `MediaQuery.of`. The extra-keys
+bar (`lib/terminal/extra_keys_bar.dart`) is frozen. The old `Tx*`/`Glass*`
+compatibility layer is gone; do not reintroduce it.
 
 Native channels (Android `MainActivity.kt`): `termiux/privacy` (FLAG_SECURE),
 `termiux/dynamic_color`, `termiux/native` (`nativeLibraryDir`),

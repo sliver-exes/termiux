@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:termiux/core/security/app_lock_policy.dart';
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:termiux/ui/accent_choice.dart' show AccentChoice;
 import 'package:termiux/view/terminal_visuals.dart' show TerminalThemeChoice;
 
 class AppSettingsRepository {
@@ -123,7 +123,6 @@ class AppSettingsRepository {
 
   // Appearance.
   static const _accentKey = 'accent_colour';
-  static const _reduceTransparencyKey = 'reduce_transparency';
 
   Future<AccentChoice> getAccent() async => AccentChoice.fromName(
     (await SharedPreferences.getInstance()).getString(_accentKey),
@@ -131,16 +130,6 @@ class AppSettingsRepository {
 
   Future<void> setAccent(AccentChoice value) async =>
       (await SharedPreferences.getInstance()).setString(_accentKey, value.name);
-
-  Future<bool> getReduceTransparency() async =>
-      (await SharedPreferences.getInstance()).getBool(_reduceTransparencyKey) ??
-      true;
-
-  Future<void> setReduceTransparency(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(
-        _reduceTransparencyKey,
-        value,
-      );
 
   static const _displayScaleKey = 'display_scale';
 

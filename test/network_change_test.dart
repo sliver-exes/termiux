@@ -57,6 +57,13 @@ class _Silent extends FakeSshConnection implements SshRemoteOps {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _CountingService extends SessionServiceBridge {
+  _CountingService() : super(enabled: false);
+  final counts = <int>[];
+  @override
+  void update(int liveSessions) => counts.add(liveSessions);
+}
+
 Future<void> _pump() async {
   for (var i = 0; i < 5; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -111,13 +118,55 @@ void main() {
     expect(s.status, SessionStatus.connected);
   });
 
-  test('only terminals are probed', () async {
+  test('a connected SFTP session is probed and dropped when silent', () async {
     final s = manager.create(host, SessionKind.sftp);
     s.attach(FakeSshConnection(InMemorySftpClient()), sftpClient: InMemorySftpClient());
-    var probed = false;
-    manager.probe = (_) async => probed = true;
+    manager.probe = (_) async => false;
     await manager.networkChanged();
-    expect(probed, isFalse);
+    expect(s.status, SessionStatus.dropped);
+  });
+
+  test('probes of one session do not stack', () async {
+    final s = manager.create(host, SessionKind.terminal);
+    s.attach(FakeSshConnection(InMemorySftpClient()), shellSession: FakeTerminalSession());
+    var calls = 0;
+    final gate = Completer<bool>();
+    manager.probe = (_) {
+      calls++;
+      return gate.future;
+    };
+    final a = manager.networkChanged();
+    final b = manager.networkChanged();
+    gate.complete(true);
+    await Future.wait([a, b]);
+    expect(calls, 1);
+  });
+
+  test('closing a session clears selection, history and password', () async {
+    final s = manager.create(host, SessionKind.terminal);
+    s.attach(FakeSshConnection(InMemorySftpClient()), shellSession: FakeTerminalSession());
+    s.typedPassword = 'pw';
+    s.writeLocal('x');
+    manager.selectTerminal(s);
+    await manager.close(s);
+    await _pump();
+    expect(manager.selectedTerminalId, isNull);
+    expect(s.typedPassword, isNull);
+    expect(s.rawHistory, isEmpty);
+    expect(() => s.addListener(() {}), throwsFlutterError);
+  });
+
+  test('a dropped session counts as live only while it reconnects', () async {
+    final svc = _CountingService();
+    final m = SessionManager(service: svc);
+    m.reconnectFactory = (_) => connector;
+    m.reconnectTimers = (d, cb) => _Timer(cb);
+    final s = m.create(host, SessionKind.terminal);
+    s.attach(FakeSshConnection(InMemorySftpClient()), shellSession: FakeTerminalSession());
+    expect(svc.counts.last, 1);
+    s.dropNow();
+    s.setReconnect(const ReconnectState(ReconnectPhase.gaveUp));
+    expect(svc.counts.last, 0);
   });
 
   group('connectionAlive', () {

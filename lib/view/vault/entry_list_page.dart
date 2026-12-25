@@ -4,8 +4,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_action_sheet.dart';
+import 'package:termiux/ui/widgets/b_back_label.dart';
+import 'package:termiux/ui/widgets/b_chip.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_input.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 
 /// One row of an [EntryListPage].
 class ListEntry {
@@ -20,6 +29,7 @@ class ListEntry {
     this.tags = const [],
     this.updatedAt = 0,
     this.trailing,
+    this.mono = false,
     this.onOpen,
     this.onEdit,
     this.delete,
@@ -44,6 +54,9 @@ class ListEntry {
   final List<String> tags;
   final int updatedAt;
   final Widget? trailing;
+
+  /// Title in mono (hostnames, addresses).
+  final bool mono;
 
   /// Tap (outside selection mode).
   final void Function(BuildContext context)? onOpen;
@@ -101,6 +114,7 @@ class EntryListPage extends StatefulWidget {
     this.deleteNoun = 'item',
     this.deleteMany,
     this.showBack = true,
+    this.backLabel = 'Vault',
   });
 
   final String title;
@@ -109,7 +123,7 @@ class EntryListPage extends StatefulWidget {
   final List<ListEntry> Function() entries;
   final List<Stream<Object?>> changes;
   final Widget Function(BuildContext context) empty;
-  final List<SheetItem> Function(BuildContext context)? fabItems;
+  final List<BSheetItem> Function(BuildContext context)? fabItems;
 
   /// Single create action: the FAB runs it directly instead of opening a sheet.
   final void Function(BuildContext context)? onAdd;
@@ -121,6 +135,9 @@ class EntryListPage extends StatefulWidget {
   /// each row's own [ListEntry.delete] runs in turn.
   final Future<void> Function(List<String> ids)? deleteMany;
   final bool showBack;
+
+  /// Text next to the back arrow: the title of the page that pushed this one.
+  final String backLabel;
 
   @override
   State<EntryListPage> createState() => _EntryListPageState();
@@ -168,11 +185,16 @@ class _EntryListPageState extends State<EntryListPage> {
   List<ListEntry>? _derivedFor;
   List<String> _tagsCache = const [];
   List<(ListEntry, String, String)> _keys = const [];
+  List<String?> _sectionOrder = const [];
 
   void _derive() {
     if (identical(_derivedFor, _entries)) return;
     _derivedFor = _entries;
     _visibleKey = null;
+    _sectionsFor = null;
+    // Section order follows the entry list (Groups before Hosts), whatever
+    // the sort order inside each section is.
+    _sectionOrder = {for (final e in _entries) e.section}.toList();
     _tagsCache = {for (final e in _entries) ...e.tags}.toList()..sort();
     _keys = [
       for (final e in _entries)
@@ -216,6 +238,26 @@ class _EntryListPageState extends State<EntryListPage> {
     return _visibleCache = [for (final k in list) k.$1];
   }
 
+  // Visible rows grouped by section, rebuilt only when the visible list is.
+  List<ListEntry>? _sectionsFor;
+  List<(String?, List<ListEntry>)> _sectionsCache = const [];
+
+  List<(String?, List<ListEntry>)> get _sections {
+    final visible = _visible;
+    if (identical(_sectionsFor, visible)) return _sectionsCache;
+    _sectionsFor = visible;
+    final by = <String?, List<ListEntry>>{
+      for (final name in _sectionOrder) name: <ListEntry>[],
+    };
+    for (final e in visible) {
+      by.putIfAbsent(e.section, () => []).add(e);
+    }
+    return _sectionsCache = [
+      for (final s in by.entries)
+        if (s.value.isNotEmpty) (s.key, s.value),
+    ];
+  }
+
   void _toggle(ListEntry e) => setState(() {
     if (!_selected.add(e.id)) {
       _selected.remove(e.id);
@@ -237,26 +279,26 @@ class _EntryListPageState extends State<EntryListPage> {
         chosen.every((e) => e.skipConfirmWhenAllowed);
     final ok = skip
         ? true
-        : await showTxDialog<bool>(
-      context: context,
-      builder: (context) => TxDialog(
-        title: Text('Remove $n $noun?'),
-        content: const Text(
-          'They go to Recently deleted, where you can restore them for 90 days.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            key: const Key('confirmDelete'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
+        : await showBDialog<bool>(
+            context: context,
+            builder: (context) => BDialog(
+              title: Text('Remove $n $noun?'),
+              content: const Text(
+                'They go to Recently deleted, where you can restore them for 90 days.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  key: const Key('confirmDelete'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Remove'),
+                ),
+              ],
+            ),
+          );
     if (ok != true) {
       return;
     }
@@ -335,7 +377,7 @@ class _EntryListPageState extends State<EntryListPage> {
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: -1,
-                child: TxMenuRow(Icons.select_all_rounded, 'Select all'),
+                child: BMenuRow(Icons.select_all_rounded, 'Select all'),
               ),
               for (var i = 0; i < more.length; i++)
                 PopupMenuItem(value: i, child: Text(more[i].label)),
@@ -345,48 +387,34 @@ class _EntryListPageState extends State<EntryListPage> {
       );
     }
     if (_searching) {
-      final tx = context.tx;
       return AppBar(
         automaticallyImplyLeading: false,
-        titleSpacing: 12,
-        title: TextField(
+        titleSpacing: AppSpace.screen,
+        title: BInput(
           key: const Key('listSearch'),
           controller: _search,
           autofocus: true,
+          hintText: widget.searchHint,
+          prefixIcon: Icons.search_rounded,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: widget.searchHint,
-            filled: true,
-            fillColor: tx.chip,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Tx.radiusPill),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Tx.radiusPill),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(Tx.radiusPill),
-              borderSide: BorderSide.none,
-            ),
-            prefixIcon: IconButton(
-              icon: const Icon(Icons.close_rounded),
-              tooltip: 'Close search',
-              onPressed: () => setState(() {
-                _searching = false;
-                _search.clear();
-              }),
-            ),
+          suffix: IconButton(
+            icon: const Icon(Icons.close_rounded),
+            tooltip: 'Close search',
+            onPressed: () => setState(() {
+              _searching = false;
+              _search.clear();
+            }),
           ),
         ),
       );
     }
-    final tx = context.tx;
+    final b = context.b;
     return AppBar(
       automaticallyImplyLeading: false,
-      leadingWidth: widget.showBack ? 120 : null,
-      leading: widget.showBack ? const TxBackLabel('Vault') : null,
+      leadingWidth: widget.showBack
+          ? BBackLabel.leadingWidth(context, widget.backLabel)
+          : null,
+      leading: widget.showBack ? BBackLabel(widget.backLabel) : null,
       title: Text(widget.title),
       actions: [
         IconButton(
@@ -417,13 +445,14 @@ class _EntryListPageState extends State<EntryListPage> {
                 height: 20.2,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: tx.text,
-                  borderRadius: BorderRadius.circular(5),
+                  color: b.fg,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Text(
                   'Az',
                   style: TextStyle(
-                    color: tx.bg,
+                    color: b.bg,
+                    fontFamily: AppFont.mono,
                     fontWeight: FontWeight.w600,
                     fontSize: 10,
                     height: 1,
@@ -439,36 +468,52 @@ class _EntryListPageState extends State<EntryListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final visible = _visible;
     final fab = widget.fabItems;
-    return Scaffold(
-      appBar: _appBar(context),
-      floatingActionButton: (fab == null && widget.onAdd == null) || _selecting
-          ? null
-          : FloatingActionButton(
-              key: const Key('fab'),
-              tooltip: 'Add',
-              onPressed: () => widget.onAdd != null
-                  ? widget.onAdd!(context)
-                  : showActionSheet(context, fab!(context)),
-              child: const Icon(Icons.add_rounded),
-            ),
-      body: _entries.isEmpty
-          ? widget.empty(context)
-          : Column(
-              children: [
-                _tagChips(),
-                Expanded(
-                  child: visible.isEmpty
-                      ? const EmptyState(
-                          icon: Icons.search_off_rounded,
-                          title: 'No matches',
-                          text: 'Nothing matches your search.',
-                        )
-                      : _list(context, visible),
-                ),
-              ],
-            ),
+    return PopScope(
+      canPop: !_selecting && !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          return;
+        }
+        setState(() {
+          if (_selecting) {
+            _selected.clear();
+          } else {
+            _searching = false;
+            _search.clear();
+          }
+        });
+      },
+      child: Scaffold(
+        appBar: _appBar(context),
+        floatingActionButton:
+            (fab == null && widget.onAdd == null) || _selecting
+            ? null
+            : FloatingActionButton(
+                key: const Key('fab'),
+                tooltip: 'Add',
+                onPressed: () => widget.onAdd != null
+                    ? widget.onAdd!(context)
+                    : showBActionSheet(context, fab!(context)),
+                child: const Icon(Icons.add_rounded),
+              ),
+        body: _entries.isEmpty
+            ? widget.empty(context)
+            : Column(
+                children: [
+                  _tagChips(),
+                  Expanded(
+                    child: _visible.isEmpty
+                        ? const BEmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: 'No matches',
+                            text: 'Nothing matches your search.',
+                          )
+                        : _list(context, _sections),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
@@ -478,65 +523,55 @@ class _EntryListPageState extends State<EntryListPage> {
     final tags = _allTags;
     if (tags.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 44,
-      child: ListView(
+      height: AppSize.hit,
+      child: ListView.builder(
         key: const Key('tagChips'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Tx.gutter, vertical: 4),
-        children: [
-          for (final t in tags)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                key: Key('tagChip_$t'),
-                label: Text(t),
-                selected: _tag == t,
-                onSelected: (on) => setState(() => _tag = on ? t : null),
-              ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.screen),
+        itemCount: tags.length,
+        itemBuilder: (context, i) {
+          final t = tags[i];
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpace.s8),
+            child: BChip(
+              t,
+              key: Key('tagChip_$t'),
+              selected: _tag == t,
+              onTap: () => setState(() => _tag = _tag == t ? null : t),
             ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Widget _list(BuildContext context, List<ListEntry> visible) {
-    // Section order follows the entry list (Groups before Hosts), whatever
-    // the sort order inside each section is.
-    final sections = <String?, List<ListEntry>>{
-      for (final e in _entries) e.section: <ListEntry>[],
-    };
-    for (final e in visible) {
-      sections.putIfAbsent(e.section, () => []).add(e);
-    }
+  Widget _list(
+    BuildContext context,
+    List<(String?, List<ListEntry>)> sections,
+  ) {
+    // Two-line rows: title + subtitle grow with the text scale so nothing clips.
+    final extent = math.max(
+      AppSize.hit + AppSpace.s8,
+      2 * AppSpace.rowV + 1 + MediaQuery.textScalerOf(context).scale(20 + 18.2),
+    );
     return CustomScrollView(
       slivers: [
-        const SliverToBoxAdapter(child: SizedBox(height: 3)),
-        for (final s in sections.entries)
-          if (s.value.isNotEmpty) ...[
-          if (s.key != null)
+        for (final s in sections) ...[
+          if (s.$1 != null)
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
-              sliver: SliverToBoxAdapter(child: TxSectionHeader(s.key!)),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.screen),
+              sliver: SliverToBoxAdapter(child: BSectionHeader(s.$1!)),
             )
           else
-            const SliverToBoxAdapter(child: SizedBox(height: 25.7)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: Tx.gutter),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 460,
-                // Grows with the text scale so two-line rows never clip.
-                mainAxisExtent: math.max(
-                  Tx.rowHeight,
-                  16 + MediaQuery.textScalerOf(context).scale(19.4 + 17) + 5.2,
-                ),
-                mainAxisSpacing: 9.9,
-                crossAxisSpacing: 9.9,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => _row(context, s.value[i]),
-                childCount: s.value.length,
-              ),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s8)),
+          SliverGrid(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 460,
+              mainAxisExtent: extent,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => _row(context, s.$2[i]),
+              childCount: s.$2.length,
             ),
           ),
         ],
@@ -546,15 +581,28 @@ class _EntryListPageState extends State<EntryListPage> {
   }
 
   Widget _row(BuildContext context, ListEntry e) {
-    return TxTile(
+    final selected = _selected.contains(e.id);
+    final b = context.b;
+    return BRow(
       key: Key('entry_${e.id}'),
-      leading: e.leading,
+      leading: selected
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: b.accentFill,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              child: SizedBox.square(
+                dimension: AppSize.rowIcon,
+                child: Icon(Icons.check_rounded, color: b.accentInk, size: 18),
+              ),
+            )
+          : e.leading,
       title: e.title,
+      mono: e.mono,
       subtitle: e.subtitle,
-      subtitleIcon: e.subtitleIcon,
       trailing: e.trailing,
-      selected: _selected.contains(e.id),
-      selecting: _selecting,
+      selected: selected,
+      selectable: _selecting,
       onTap: () {
         if (_selecting) {
           _toggle(e);

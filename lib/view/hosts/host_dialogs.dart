@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/ssh/ssh_connector.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 
 @visibleForTesting
 Future<bool> askHostKeyDialog(
@@ -15,10 +15,11 @@ Future<bool> askHostKeyDialog(
             'before. This can mean someone is intercepting the connection.\n\n'
             'Old: ${previous.fingerprint}\nNew: ${info.fingerprint}'
       : '${info.hostPort}\n${info.keyType}: ${info.fingerprint}';
-  final ok = await showTxDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => TxDialog(
+    builder: (context) => BDialog(
+      scrollable: true,
       title: Text(changed ? 'Host key CHANGED' : 'New host'),
       content: Text(
         changed
@@ -30,10 +31,11 @@ Future<bool> askHostKeyDialog(
               TextButton(
                 key: const Key('replaceKey'),
                 onPressed: () async {
-                  final sure = await showTxDialog<bool>(
+                  final sure = await showBDialog<bool>(
                     context: context,
                     barrierDismissible: false,
-                    builder: (ctx) => TxDialog(
+                    builder: (ctx) => BDialog(
+                      scrollable: true,
                       title: const Text('Replace the trusted key?'),
                       content: const Text(
                         'Only do this if you know why the server key changed.',
@@ -90,10 +92,10 @@ Future<List<String>?> askKeyboardInteractiveDialog(
 ) async {
   final fields = [for (final _ in questions) TextEditingController()];
   try {
-    return await showTxDialog<List<String>>(
+    return await showBDialog<List<String>>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => TxDialog(
+      builder: (context) => BDialog(
         title: Text(name.isEmpty ? 'Authentication' : name),
         content: SingleChildScrollView(
           child: Column(

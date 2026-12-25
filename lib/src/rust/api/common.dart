@@ -6,15 +6,18 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `hex`, `rand_bytes`, `unhex`
+// These functions are ignored because they are not marked as `pub`: `hex`, `lock`, `rand_bytes`, `unhex`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `cancelled`, `shell_quote`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>
 abstract class CancelToken implements RustOpaqueInterface {
+  /// Requests cancellation; idempotent, wakes every waiter.
   void cancel();
 
+  /// True once [`cancel`](Self::cancel) was called.
   bool isCancelled();
 
+  /// Creates a token that is not cancelled.
   factory CancelToken() => RustLib.instance.api.crateApiCommonCancelTokenNew();
 }

@@ -9,6 +9,7 @@ import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/testing/fakes.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
@@ -45,9 +46,9 @@ void main() {
     final screenH = tester.getSize(find.byType(Scaffold).last).height;
     for (final s in [a, b]) {
       final r = tester.getRect(find.byKey(Key('tab_${s.id}')));
-      expect(r.bottom, lessThanOrEqualTo(40), reason: 'tab is in the top 40dp');
+      expect(r.bottom, lessThanOrEqualTo(48), reason: 'tab is in the top 48dp');
     }
-    expect(tester.getRect(find.byKey(const Key('tabBack'))).bottom, 40);
+    expect(tester.getRect(find.byKey(const Key('tabBack'))).bottom, 48);
     expect(find.byKey(const Key('tabAdd')), findsOneWidget);
     expect(find.byKey(const Key('terminalMenu')), findsOneWidget);
     // Extra-keys bar is still there, below the terminal, and nothing sits
@@ -114,8 +115,13 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('hello preview'), findsOneWidget);
-    s.terminal.write('\r\nlive update');
-    await tester.pump(const Duration(milliseconds: 300));
+    // The shell stream lives in the real zone, and so does the tile's
+    // throttle timer that its output starts.
+    (s.shell! as FakeTerminalSession).emit('\r\nlive update');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
     expect(find.textContaining('live update'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));
@@ -184,7 +190,11 @@ void main() {
     await tester.runAsync(() async {
       t = await _open(const Host(id: 'h1', label: 'alpha', address: 'a'));
       final conn = Ui2Connection(
-        ChmodSftp(files: {'/readme.txt': [104, 105]}),
+        ChmodSftp(
+          files: {
+            '/readme.txt': [104, 105],
+          },
+        ),
       );
       f = SessionManager.instance.create(
         const Host(id: 'h2', label: 'beta', address: 'b'),
@@ -233,7 +243,7 @@ void main() {
     expect(find.byType(NavigationBar).hitTestable(), findsNothing);
     expect(
       tester.getRect(find.byKey(Key('tab_${f.id}'))).bottom,
-      lessThanOrEqualTo(40),
+      lessThanOrEqualTo(48),
     );
     Navigator.of(
       tester.element(find.byType(SftpTabsScreen)),

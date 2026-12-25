@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
+import 'package:termiux/ui/theme.dart';
+import 'package:termiux/ui/transitions.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +42,7 @@ void main() {
           data: const MediaQueryData(disableAnimations: true),
           child: Builder(
             builder: (c) {
-              d = txDuration(c, 150);
+              d = motionDuration(c, 150);
               return const SizedBox();
             },
           ),
@@ -58,7 +58,7 @@ void main() {
           data: const MediaQueryData(),
           child: Builder(
             builder: (c) {
-              d = txDuration(c, 150);
+              d = motionDuration(c, 150);
               return const SizedBox();
             },
           ),
@@ -68,7 +68,7 @@ void main() {
     });
 
     test('Android uses the system predictive-back page transition', () {
-      final theme = buildTermiusTheme(brightness: Brightness.dark);
+      final theme = buildAppTheme(brightness: Brightness.dark);
       expect(
         theme.pageTransitionsTheme.builders[TargetPlatform.android],
         isA<PredictiveBackPageTransitionsBuilder>(),

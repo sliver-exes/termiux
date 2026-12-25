@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/group_tree.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -48,7 +47,9 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     final parent = _parentId == null
         ? null
         : _services.groups.get(_parentId!)?.name;
@@ -69,10 +70,11 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('groupName'),
@@ -82,7 +84,7 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? 'Required' : null,
                   ),
-                  TxChooserRow(
+                  ChooserField(
                     icon: Icons.folder_outlined,
                     label: 'Parent group',
                     value: parent,
@@ -99,10 +101,10 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
                               ),
                       );
                       if (c != null) {
-                        setState(() => _parentId = c.clear ? null : c.id);
+                        edited(() => _parentId = c.clear ? null : c.id);
                       }
                     },
-                    onClear: () => setState(() => _parentId = null),
+                    onClear: () => edited(() => _parentId = null),
                   ),
                 ],
               ),

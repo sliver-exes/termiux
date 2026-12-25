@@ -501,7 +501,25 @@ public final class TerminalView extends View {
         mEmulator.clearScrollCounter();
 
         invalidate();
-        if (mAccessibilityEnabled) setContentDescription(getText());
+        // PATCH (termux_terminal_view): at most one content description per A11Y_MIN_GAP_MS, not one per output chunk.
+        if (mAccessibilityEnabled) scheduleAccessibilityDescription();
+    }
+
+    private static final long A11Y_MIN_GAP_MS = 500;
+    private boolean mAccessibilityPending;
+    private long mAccessibilityLastUptime = -A11Y_MIN_GAP_MS;
+    private final Runnable mAccessibilityRunnable = () -> {
+        mAccessibilityPending = false;
+        if (mEmulator == null) return;
+        mAccessibilityLastUptime = android.os.SystemClock.uptimeMillis();
+        setContentDescription(getText());
+    };
+
+    private void scheduleAccessibilityDescription() {
+        if (mAccessibilityPending) return;
+        long wait = Math.max(0, A11Y_MIN_GAP_MS - (android.os.SystemClock.uptimeMillis() - mAccessibilityLastUptime));
+        mAccessibilityPending = true;
+        postDelayed(mAccessibilityRunnable, wait);
     }
 
     /** This must be called by the hosting activity in {@link Activity#onContextMenuClosed(Menu)}
@@ -1283,6 +1301,22 @@ public final class TerminalView extends View {
      *                                 starting the cursor blinker.
      */
     public synchronized void setTerminalCursorBlinkerState(boolean start, boolean startOnlyIfCursorEnabled) {
+        mCursorBlinkerWanted = start;
+        mCursorBlinkerOnlyIfCursorEnabled = startOnlyIfCursorEnabled;
+        updateTerminalCursorBlinker();
+    }
+
+    /** PATCH (termux_terminal_view): what the caller asked for; the blinker only runs while the view is shown. */
+    private boolean mCursorBlinkerWanted;
+    private boolean mCursorBlinkerOnlyIfCursorEnabled;
+
+    private boolean isShownOnScreen() {
+        return isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE;
+    }
+
+    private synchronized void updateTerminalCursorBlinker() {
+        final boolean start = mCursorBlinkerWanted;
+        final boolean startOnlyIfCursorEnabled = mCursorBlinkerOnlyIfCursorEnabled;
         // Stop any existing cursor blinker callbacks
         stopTerminalCursorBlinker();
 
@@ -1290,7 +1324,7 @@ public final class TerminalView extends View {
 
         mEmulator.setCursorBlinkingEnabled(false);
 
-        if (start) {
+        if (start && isShownOnScreen()) {
             // If cursor blinker is not enabled or is not valid
             if (mTerminalCursorBlinkerRate < TERMINAL_CURSOR_BLINK_RATE_MIN || mTerminalCursorBlinkerRate > TERMINAL_CURSOR_BLINK_RATE_MAX)
                 return;
@@ -1450,8 +1484,21 @@ public final class TerminalView extends View {
     }
 
     @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (mCursorBlinkerWanted) updateTerminalCursorBlinker();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (mCursorBlinkerWanted) updateTerminalCursorBlinker();
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (mCursorBlinkerWanted) updateTerminalCursorBlinker();
 
         if (mTextSelectionCursorController != null) {
             getViewTreeObserver().addOnTouchModeChangeListener(mTextSelectionCursorController);
@@ -1461,6 +1508,11 @@ public final class TerminalView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        removeCallbacks(mAccessibilityRunnable);
+        mAccessibilityPending = false;
+        // Not through updateTerminalCursorBlinker(): the view still counts as attached here.
+        stopTerminalCursorBlinker();
+        if (mEmulator != null) mEmulator.setCursorBlinkingEnabled(false);
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception

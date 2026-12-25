@@ -272,6 +272,7 @@ Future<Ui2Env> buildEnv(
     final store = RecordStore(
       file: File('${dir.path}/s'),
       secrets: MemorySecretStore(),
+      writeDelay: Duration.zero,
     );
     await store.open();
     services = Services(

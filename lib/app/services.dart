@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:termiux/crypto/rust_vault_crypto.dart';
+import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/data/records/sync_record.dart';
@@ -33,7 +35,9 @@ class Services {
     this.sync,
     this.backup,
     this.syncScheduler,
-  }) : hosts = RecordRepository<Host>(store, RecordType.host, Host.fromRecord),
+    Future<void>? ready,
+  }) : ready = ready ?? Future<void>.value(),
+       hosts = RecordRepository<Host>(store, RecordType.host, Host.fromRecord),
        groups = RecordRepository<HostGroup>(
          store,
          RecordType.group,
@@ -97,7 +101,15 @@ class Services {
       crypto: crypto,
     );
     try {
-      await store.open();
+      try {
+        await store.open();
+      } on FormatException {
+        // Truncated or garbled file, or a key that is not valid base64.
+        throw StoreKeyMissing(store.file);
+      } on VaultCryptoException {
+        // The file does not open with the stored key.
+        throw StoreKeyMissing(store.file);
+      }
     } on StoreKeyMissing catch (lost) {
       if (onKeyMissing == null) {
         rethrow;
@@ -127,10 +139,16 @@ class Services {
       tempDir: Directory(p.join(dir.path, 'backup-staging')),
       crypto: crypto,
     );
-    await (sync.init(), backup.init()).wait;
+    // Sync and backup state load in the background; the first frame does not
+    // wait for the secure-storage and file reads. Callers that need the
+    // loaded state await [Services.ready].
+    final ready = (sync.init(), backup.init()).wait.then<void>((_) {});
     final scheduler = SyncScheduler(engine: sync, store: store, backup: backup);
-    // The start-up sync waits for the first frame: it must not delay it.
-    WidgetsBinding.instance.addPostFrameCallback((_) => scheduler.start());
+    // The start-up sync waits for the first frame and for the state: it must
+    // not delay the frame.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(ready.then((_) => scheduler.start())),
+    );
     final services = _instance = Services(
       store: store,
       rclone: rclone,
@@ -138,6 +156,7 @@ class Services {
       backup: backup,
       syncScheduler: scheduler,
       ssh: const RustSshConnector(),
+      ready: ready,
     );
     SessionManager.instance
       ..reconnectFactory = ((session) =>
@@ -158,6 +177,9 @@ class Services {
   final VaultSyncEngine? sync;
   final BackupService? backup;
   final SyncScheduler? syncScheduler;
+
+  /// Completes when sync and backup state are loaded.
+  final Future<void> ready;
 
   final RecordRepository<Host> hosts;
   final RecordRepository<HostGroup> groups;

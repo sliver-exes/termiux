@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/view/vault/choosers.dart';
 import 'package:termiux/view/vault/page_frame.dart';
@@ -21,6 +20,7 @@ class _IdentityEditorState extends State<IdentityEditor>
     with SaveGuard<IdentityEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
+  bool _showPassword = false;
   late final _label = TextEditingController(text: widget.identity?.label);
   late final _user = TextEditingController(text: widget.identity?.username);
   late final _pass = TextEditingController(text: widget.identity?.password);
@@ -53,7 +53,9 @@ class _IdentityEditorState extends State<IdentityEditor>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     String? required(String? v) =>
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
@@ -73,10 +75,11 @@ class _IdentityEditorState extends State<IdentityEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('identityLabel'),
@@ -87,21 +90,38 @@ class _IdentityEditorState extends State<IdentityEditor>
                   TextFormField(
                     key: const Key('identityUser'),
                     controller: _user,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     decoration: const InputDecoration(labelText: 'Username'),
                     validator: required,
                   ),
                   TextFormField(
                     controller: _pass,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword
+                            ? 'Hide password'
+                            : 'Show password',
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
+                      ),
+                    ),
                   ),
-                  TxChooserRow(
+                  ChooserField(
                     icon: Icons.key_rounded,
                     label: 'Key',
                     value: _keyId == null
                         ? null
                         : _services.keys.get(_keyId!)?.label,
-                    onClear: () => setState(() => _keyId = null),
+                    onClear: () => edited(() => _keyId = null),
                     onTap: () async {
                       final id = await chooseOne(
                         context,
@@ -114,7 +134,7 @@ class _IdentityEditorState extends State<IdentityEditor>
                         emptyText: 'No keys yet.',
                       );
                       if (id != null) {
-                        setState(() => _keyId = id == chooseNone ? null : id);
+                        edited(() => _keyId = id == chooseNone ? null : id);
                       }
                     },
                   ),

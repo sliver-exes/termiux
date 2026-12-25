@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
-import 'package:termiux/core/ui/glass_tokens.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
+import 'package:termiux/ui/accent_choice.dart';
+import 'package:termiux/ui/theme.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
 
 class _FakeController extends AppLockController {
@@ -121,7 +124,7 @@ void main() {
 
   group('AppLockGate', () {
     Widget host(_FakeController c, DateTime Function() clock) => MaterialApp(
-      theme: buildTermiusTheme(
+      theme: buildAppTheme(
         brightness: Brightness.dark,
         accent: AccentChoice.crimson,
       ),
@@ -191,6 +194,146 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.prompts, 0);
       expect(find.text('secret content'), findsOneWidget);
+    });
+
+    testWidgets('locking drops focus from the covered app', (tester) async {
+      final c = _FakeController();
+      final now = DateTime(2026, 11, 29, 9);
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(
+            brightness: Brightness.dark,
+            accent: AccentChoice.crimson,
+          ),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppLockGate(
+            controller: c,
+            clock: () => now,
+            child: Scaffold(body: TextField(focusNode: node)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isTrue);
+
+      c.authResult = false;
+      final binding = tester.binding;
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Termiux is locked'), findsOneWidget);
+      expect(node.hasFocus, isFalse);
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+    });
+  });
+
+  group('AppLockGate back state', () {
+    late List<bool> sent;
+
+    setUp(() => sent = []);
+
+    Future<void> mockPlatform(WidgetTester t) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+            sent.add(call.arguments as bool);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    Future<GlobalKey<NavigatorState>> app(
+      WidgetTester t,
+      _FakeController c, {
+      Widget home = const Scaffold(body: Text('root')),
+    }) async {
+      final key = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        MaterialApp(
+          navigatorKey: key,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          builder: (context, child) =>
+              AppLockGate(controller: c, child: child!),
+          home: home,
+        ),
+      );
+      await t.pumpAndSettle();
+      return key;
+    }
+
+    testWidgets('unlock at the root hands back to the system', (t) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      await app(t, c);
+      expect(sent.last, isTrue); // Locked: forced on.
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(find.text('root'), findsOneWidget);
+      expect(sent.last, isFalse);
+    });
+
+    testWidgets('unlock with a pushed route keeps framework back', (t) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      final key = await app(t, c);
+      unawaited(
+        key.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('pushed')),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(sent.last, isTrue);
+    });
+
+    testWidgets('unlock under a blocking PopScope (tab handler) stays true', (
+      t,
+    ) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      await app(
+        t,
+        c,
+        home: const PopScope(
+          canPop: false,
+          child: Scaffold(body: Text('root')),
+        ),
+      );
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(sent.last, isTrue);
     });
   });
 }

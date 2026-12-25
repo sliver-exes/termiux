@@ -1,6 +1,6 @@
 # Bundled terminal fonts
 
-Bundled in the APK (Regular and Bold only, about 1.9 MB). Nothing is downloaded
+Bundled in the APK (Regular and Bold; JetBrains Mono also Medium and SemiBold for the UI labels; about 2.4 MB). Nothing is downloaded
 at runtime. Files are unmodified originals.
 
 | Font | Version | Licence | Source | Licence file |
@@ -19,6 +19,8 @@ large, which would exceed the APK size budget.
 5992ab9640e2df491b2f609467b1de60e8bc39b2c28db184342a0592d98f6117  FiraCode-Regular.ttf
 41f6554e845e2f5b70adad3950122334b866aac436793b7742ade600067701be  FiraCode-Bold.ttf
 a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f  JetBrainsMono-Regular.ttf
+31c92d01a8a08528b718a43addf0ad3df0af2ca4b7b3290a452f70f358e14d3d  JetBrainsMono-Medium.ttf
+1b3bfa1ed5665a4ce3f9feb68d2d4e40e70bf8b4b7d9a3edd418f321b4e166a0  JetBrainsMono-SemiBold.ttf
 5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb  JetBrainsMono-Bold.ttf
 74bd80d3e42a08517cd7e1108ba3d86f2da29ac0f3065be95e0357956ab9db37  SourceCodePro-Regular.ttf
 b2095e0d657e6d28dc32444a9dacabab0c9241d0bf39d96371756cc9bdbc3a5f  SourceCodePro-Bold.ttf

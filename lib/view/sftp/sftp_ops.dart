@@ -89,8 +89,24 @@ class SftpOps {
     }
   }
 
-  Future<void> writeText(String path, String text) =>
-      client.write(path, Stream.value(utf8.encode(text)));
+  /// Saves through a part file that is renamed over [path], so a dropped
+  /// link never leaves the original empty or half written.
+  Future<void> writeText(String path, String text) async {
+    final c = client;
+    if (c is RustSftpClient) return c.writeText(path, text);
+    final part = partRemote(path);
+    try {
+      await c.write(part, Stream.value(utf8.encode(text)));
+      await _replace(c, part, path);
+    } on Object {
+      try {
+        await c.remove(part);
+      } on Object {
+        // Nothing was written yet.
+      }
+      rethrow;
+    }
+  }
 
   Stream<SftpProgress> upload(
     String local,

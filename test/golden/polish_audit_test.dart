@@ -14,7 +14,6 @@ import 'package:path/path.dart' as p;
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/models/other_models.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
@@ -23,6 +22,7 @@ import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/testing/fake_rclone.dart';
+import 'package:termiux/ui/theme.dart';
 import 'package:termiux/view/home/home_screen.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
 import 'package:termiux/view/settings/appearance_settings_section.dart';
@@ -126,7 +126,7 @@ Future<void> _show(WidgetTester tester, Widget home) async {
           debugShowCheckedModeBanner: false,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: buildTermiusTheme(brightness: _brightness),
+          theme: buildAppTheme(brightness: _brightness),
           builder: (c, child) => MediaQuery(
             data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(_scale)),
             child: child!,
@@ -231,9 +231,10 @@ Future<void> _empties(WidgetTester tester) async {
 void main() {
   setUpAll(_loadFonts);
   for (final (b, sc) in [
-    (Brightness.light, 1.0),
-    (Brightness.light, 1.3),
     (Brightness.dark, 1.0),
+    (Brightness.dark, 2.0),
+    (Brightness.light, 1.0),
+    (Brightness.light, 2.0),
   ]) {
     testWidgets('audit ${b.name} $sc', skip: !_enabled, (tester) async {
       _brightness = b;

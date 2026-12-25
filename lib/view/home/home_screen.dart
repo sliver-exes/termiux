@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_nav_bar.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/settings/settings_screen.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
@@ -14,10 +16,16 @@ import 'package:termiux/view/vault/logs_page.dart';
 import 'package:termiux/view/vault/snippet_pages.dart';
 import 'package:termiux/view/vault/vault_home.dart';
 
+/// Width from which the shell switches from bottom navigation to a sidebar.
+const _sidebarBreakpoint = 900.0;
+
+/// Width of the left sidebar.
+const _sidebarWidth = 220.0;
+
 /// True when the shell should use the left sidebar: the window is at least
-/// [Tx.sidebarBreakpoint] wide, or the platform is Linux desktop.
+/// [_sidebarBreakpoint] wide, or the platform is Linux desktop.
 bool useSidebarLayout(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= Tx.sidebarBreakpoint ||
+    MediaQuery.sizeOf(context).width >= _sidebarBreakpoint ||
     defaultTargetPlatform == TargetPlatform.linux;
 
 /// The navigation shell. Phones: bottom navigation with Vaults, Connections
@@ -49,12 +57,20 @@ enum _Section {
 class _HomeScreenState extends State<HomeScreen> {
   var _tab = 0; // phone: 0 Vaults, 1 Connections, 2 Settings
   var _section = _Section.hosts; // sidebar
+  // Tabs and sections are built on first visit and then kept alive, so a tap
+  // never discards a page's state and nothing is built before it is shown.
+  final _visitedTabs = <int>{0};
+  final _visitedSections = <_Section>{_Section.hosts};
   final _vaultNav = GlobalKey<NavigatorState>();
+  late final _vaultObserver = _VaultStackObserver(_syncVaultCanPop);
+  var _vaultCanPop = false;
 
   @override
   void initState() {
     super.initState();
-    SessionManager.instance.openConnectionsRequests.addListener(_showConnections);
+    SessionManager.instance.openConnectionsRequests.addListener(
+      _showConnections,
+    );
   }
 
   @override
@@ -65,9 +81,30 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Whether the Vaults navigator has a page to unwind. Read after the
+  /// navigator changed (a frame later, never during build).
+  void _syncVaultCanPop() {
+    final can = _vaultNav.currentState?.canPop() ?? false;
+    if (mounted && can != _vaultCanPop) {
+      setState(() => _vaultCanPop = can);
+    }
+  }
+
   void _showConnections() => setState(() {
     _tab = 1;
+    _visitedTabs.add(1);
     _section = _Section.connections;
+    _visitedSections.add(_Section.connections);
+  });
+
+  void _selectTab(int i) => setState(() {
+    _tab = i;
+    _visitedTabs.add(i);
+  });
+
+  void _selectSection(_Section s) => setState(() {
+    _section = s;
+    _visitedSections.add(s);
   });
 
   Widget _page(_Section s) => switch (s) {
@@ -86,55 +123,63 @@ class _HomeScreenState extends State<HomeScreen> {
     return useSidebarLayout(context) ? _sidebar(context) : _bottomNav(context);
   }
 
-  /// Live session count on the Connections icon; hidden at zero.
-  Widget _sessionBadge(Widget icon) => ListenableBuilder(
-    listenable: SessionManager.instance,
-    builder: (context, _) {
-      final n = SessionManager.instance.sessions
-          .where((s) => s.status != SessionStatus.closed)
-          .length;
-      return Badge(
-        key: const Key('sessionBadge'),
-        isLabelVisible: n > 0,
-        label: Text('$n'),
-        child: icon,
-      );
-    },
-  );
+  /// Live session count on the Connections icon; hidden at zero. Only this
+  /// badge listens to the session manager.
+  static const _sessionBadge = _SessionBadge();
 
   Widget _bottomNav(BuildContext context) {
+    // Back on Connections or Settings selects Vaults first; the Vaults
+    // navigator only handles back while its tab is showing and has a page
+    // to unwind. On Vaults at its root canPop is true, so the system back
+    // gesture previews leaving the app.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _selectTab(0);
+        }
+      },
+      child: _bottomNavScaffold(context),
+    );
+  }
+
+  Widget _bottomNavScaffold(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
           NavigatorPopHandler(
+            enabled: _tab == 0 && _vaultCanPop,
             onPopWithResult: (_) => _vaultNav.currentState?.maybePop(),
             child: Navigator(
               key: _vaultNav,
+              observers: [_vaultObserver],
               onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) =>
-                    VaultHome(onOpenSettings: () => setState(() => _tab = 2)),
+                builder: (_) => VaultHome(onOpenSettings: () => _selectTab(2)),
               ),
             ),
           ),
-          const ConnectionsTab(),
-          const SettingsScreen(),
+          if (_visitedTabs.contains(1))
+            const ConnectionsTab()
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(2))
+            const SettingsScreen()
+          else
+            const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: BNavBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          const NavigationDestination(
+        onSelected: _selectTab,
+        items: const [
+          BNavItem(
             icon: Icon(Icons.shield_outlined),
             selectedIcon: Icon(Icons.shield_rounded),
             label: 'Vaults',
           ),
-          NavigationDestination(
-            icon: _sessionBadge(const Icon(Icons.terminal_rounded)),
-            label: 'Connections',
-          ),
-          const NavigationDestination(
+          BNavItem(icon: _sessionBadge, label: 'Connections'),
+          BNavItem(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
             label: 'Settings',
@@ -145,30 +190,209 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _sidebar(BuildContext context) {
-    final tx = context.tx;
-    Widget item(_Section s) {
-      final selected = s == _section;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-        child: Material(
-          color: selected ? tx.fab : Colors.transparent,
-          borderRadius: BorderRadius.circular(Tx.radiusMedium),
-          child: InkWell(
-            key: Key('sidebar_${s.name}'),
-            borderRadius: BorderRadius.circular(Tx.radiusMedium),
-            onTap: () => setState(() => _section = s),
+    final b = context.b;
+    const sections = _Section.values;
+    return Scaffold(
+      body: Row(
+        children: [
+          Container(
+            key: const Key('sidebar'),
+            width: _sidebarWidth,
+            decoration: BoxDecoration(
+              border: Border(right: BorderSide(color: b.line)),
+            ),
+            child: Material(
+              color: b.bg,
+              child: SafeArea(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.s18,
+                        AppSpace.s24,
+                        AppSpace.s18,
+                        AppSpace.s8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.terminal_rounded, color: b.accentText),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Termiux',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const _SidebarHeading('Vault'),
+                    for (final s in sections.take(6))
+                      _SidebarItem(
+                        section: s,
+                        selected: s == _section,
+                        onTap: _selectSection,
+                      ),
+                    const _SidebarHeading('Sessions'),
+                    _SidebarItem(
+                      section: _Section.connections,
+                      selected: _section == _Section.connections,
+                      onTap: _selectSection,
+                    ),
+                    const _SidebarHeading('App'),
+                    _SidebarItem(
+                      section: _Section.settings,
+                      selected: _section == _Section.settings,
+                      onTap: _selectSection,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: sections.indexOf(_section),
+              children: [
+                for (final s in sections)
+                  if (_visitedSections.contains(s))
+                    KeyedSubtree(key: ValueKey(s), child: _page(s))
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reports every change of the Vaults navigator's stack, after the frame.
+class _VaultStackObserver extends NavigatorObserver {
+  _VaultStackObserver(this._changed);
+
+  final VoidCallback _changed;
+
+  void _notify() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    _changed();
+  });
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notify();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _notify();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notify();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _notify();
+}
+
+class _SessionBadge extends StatelessWidget {
+  const _SessionBadge();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: SessionManager.instance,
+    builder: (context, _) {
+      final n = SessionManager.instance.sessions
+          .where((s) => s.status != SessionStatus.closed)
+          .length;
+      return Badge(
+        key: const Key('sessionBadge'),
+        isLabelVisible: n > 0,
+        label: Text('$n'),
+        child: const Icon(Icons.terminal_rounded),
+      );
+    },
+  );
+}
+
+class _SidebarHeading extends StatelessWidget {
+  const _SidebarHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s18,
+      AppSpace.s18,
+      AppSpace.s18,
+      AppSpace.s4,
+    ),
+    child: Text(
+      text.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        fontFamily: AppFont.mono,
+        color: context.b.fg3Text,
+      ),
+    ),
+  );
+}
+
+/// One sidebar row: flat, hairline-free, the active one in accent with a 2 px
+/// marker on its left edge.
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.section,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _Section section;
+  final bool selected;
+  final ValueChanged<_Section> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    final color = selected ? b.accentText : b.fg2;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: section.label,
+      excludeSemantics: true,
+      onTap: () => onTap(section),
+      child: InkWell(
+        key: Key('sidebar_${section.name}'),
+        onTap: () => onTap(section),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: b.surf2,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.hit),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? b.accentSoft : null,
+              border: Border(
+                left: BorderSide(
+                  color: selected ? b.accent : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s18 - 2,
+                vertical: AppSpace.s8,
+              ),
               child: Row(
                 children: [
-                  Icon(s.icon, size: 20, color: selected ? tx.fabFg : tx.muted),
-                  const SizedBox(width: 12),
+                  Icon(section.icon, size: 20, color: color),
+                  const SizedBox(width: AppSpace.s12),
                   Expanded(
                     child: Text(
-                      s.label,
+                      section.label,
                       style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: selected ? tx.fabFg : tx.text,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected ? b.fg : b.fg2,
                       ),
                     ),
                   ),
@@ -177,64 +401,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      );
-    }
-
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(22, 16, 16, 6),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: tx.muted,
-        ),
-      ),
-    );
-
-    return Scaffold(
-      body: Row(
-        children: [
-          Container(
-            key: const Key('sidebar'),
-            width: Tx.sidebarWidth,
-            color: tx.card,
-            child: SafeArea(
-              child: ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 20, 16, 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.terminal_rounded, color: tx.accent),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Termiux',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                  heading('Vault'),
-                  for (final s in _Section.values.take(6)) item(s),
-                  heading('Sessions'),
-                  item(_Section.connections),
-                  heading('App'),
-                  item(_Section.settings),
-                ],
-              ),
-            ),
-          ),
-          VerticalDivider(width: 1, color: tx.border),
-          Expanded(
-            child: KeyedSubtree(
-              key: ValueKey(_section),
-              child: _page(_section),
-            ),
-          ),
-        ],
       ),
     );
   }

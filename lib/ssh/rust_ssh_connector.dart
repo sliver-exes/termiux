@@ -115,6 +115,10 @@ class RustSshConnector implements SshConnector {
       );
       return RustSshConnection(session);
     } on TxError catch (e) {
+      // A dismissed keyboard-interactive prompt is not a cancelled transfer.
+      if (e is TxError_Cancelled) {
+        throw const SshException('Authentication cancelled');
+      }
       throw mapTxError(e);
     }
   }
@@ -183,7 +187,9 @@ class RustSshConnection implements SshConnection, SshRemoteOps {
     final r = await session.exec(
       command: command,
       stdin: stdin,
-      timeoutSecs: timeout.inSeconds,
+      timeoutSecs: timeout.inMilliseconds <= 0
+          ? 0
+          : (timeout.inMilliseconds + 999) ~/ 1000,
     );
     return ExecOutput(
       utf8.decode(r.stdout, allowMalformed: true),

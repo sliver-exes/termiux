@@ -57,7 +57,20 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   TerminalThemeChoice _themeChoice = TerminalThemeChoice.terminalBlack;
   TerminalFont _font = TerminalFont.defaultFont;
-  double _fontSize = terminalFontSizeDefault;
+
+  // Font size, Ctrl and Alt change on every pinch step or key tap. They live
+  // in notifiers so only the leaf that shows them rebuilds, never the pane.
+  final _fontSizeN = ValueNotifier<double>(terminalFontSizeDefault);
+  final _ctrlN = ValueNotifier<StickyState>(StickyState.off);
+  final _altN = ValueNotifier<StickyState>(StickyState.off);
+  double get _fontSize => _fontSizeN.value;
+  set _fontSize(double v) => _fontSizeN.value = v;
+
+  // The terminal theme, rebuilt only when the choice or the colour scheme
+  // changes (not on every build).
+  late TerminalTheme _theme;
+  ColorScheme? _scheme;
+  TerminalThemeChoice? _themeFor;
   double _zoomStartSize = terminalFontSizeDefault;
   bool _brightBold = true;
   bool _remoteClipboard = true;
@@ -82,10 +95,40 @@ class _TerminalPaneState extends State<TerminalPane> {
       ]);
       _sizedShell = s.shell;
       s.addListener(_syncShellSize);
+      _fontSizeN.addListener(_pushConfig);
       unawaited(_termuxController.sessionReused.then(_feedNativeSession));
     }
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_loadPrefs());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _applyTheme();
+  }
+
+  // Rebuilds the cached theme when its key (choice, scheme) changed and
+  // sends the config to the native view only then.
+  void _applyTheme({bool push = true}) {
+    final scheme = Theme.of(context).colorScheme;
+    if (_scheme == scheme && _themeFor == _themeChoice) return;
+    _scheme = scheme;
+    _themeFor = _themeChoice;
+    _theme = buildTerminalThemeFor(_themeChoice, scheme);
+    if (push) _pushConfig();
+  }
+
+  // Idempotent: only changed settings reach the native view.
+  void _pushConfig() {
+    if (_termux && _prefsLoaded) {
+      unawaited(_termuxController.updateConfig(_termuxConfig(_theme)));
+    }
+  }
+
+  void _syncModifierState() {
+    _ctrlN.value = _ctrl.state;
+    _altN.value = _alt.state;
   }
 
   // A re-attached native session already holds the screen; the session keeps
@@ -94,9 +137,9 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _feedNativeSession(bool reused) {
     if (!mounted) return;
     if (!reused) {
-      for (final chunk in s.rawHistory) {
-        _termuxController.write(chunk);
-      }
+      // One message, not one per chunk, and from a clean start.
+      final replay = s.replayBytes();
+      if (replay.isNotEmpty) _termuxController.write(replay);
     }
     s.nativeSession = true;
   }
@@ -186,7 +229,7 @@ class _TerminalPaneState extends State<TerminalPane> {
   }
 
   void _onNativeFontSize(double size) {
-    if (mounted) setState(() => _fontSize = size);
+    if (mounted) _fontSize = size;
     unawaited(_repo.setTerminalFontSize(size).catchError((Object _) {}));
   }
 
@@ -196,7 +239,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     } else {
       _alt.consume();
     }
-    if (mounted) setState(() {});
+    if (mounted) _syncModifierState();
   }
 
   void _syncModifiers() {
@@ -229,8 +272,12 @@ class _TerminalPaneState extends State<TerminalPane> {
       for (final sub in _termuxSubs) {
         unawaited(sub.cancel());
       }
+      _fontSizeN.removeListener(_pushConfig);
       _termuxController.dispose();
     }
+    _fontSizeN.dispose();
+    _ctrlN.dispose();
+    _altN.dispose();
     _focusNode.dispose();
     _controller.dispose();
     super.dispose();
@@ -244,10 +291,10 @@ class _TerminalPaneState extends State<TerminalPane> {
       final bold = await _repo.getBrightBold();
       final remoteClipboard = await _repo.getRemoteClipboard();
       if (mounted) {
+        _fontSize = size;
         setState(() {
           _themeChoice = choice;
           _font = font;
-          _fontSize = size;
           _brightBold = bold;
           _remoteClipboard = remoteClipboard;
         });
@@ -255,7 +302,11 @@ class _TerminalPaneState extends State<TerminalPane> {
     } on Object {
       // Keep the defaults.
     }
-    if (mounted) setState(() => _prefsLoaded = true);
+    if (mounted) {
+      setState(() => _prefsLoaded = true);
+      _applyTheme(push: false);
+      _pushConfig();
+    }
   }
 
   // Soft-keyboard text and hardware keys: a single typed character picks up
@@ -268,7 +319,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     if (data.runes.length == 1 && (_ctrl.active || _alt.active)) {
       final ctrl = _ctrl.consume();
       final alt = _alt.consume();
-      if (mounted) setState(() {});
+      if (mounted) _syncModifierState();
       return applyModifiersToText(data, ctrl: ctrl, alt: alt);
     }
     return data;
@@ -288,7 +339,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
-    setState(() {});
+    _syncModifierState();
     _syncModifiers();
     if (_termux) {
       unawaited(
@@ -312,7 +363,7 @@ class _TerminalPaneState extends State<TerminalPane> {
     _tick();
     final ctrl = _ctrl.consume();
     final alt = _alt.consume();
-    setState(() {});
+    _syncModifierState();
     _syncModifiers();
     _sendInput(applyModifiersToText(text, ctrl: ctrl, alt: alt));
     _focusKeyboard(clearSelection: false);
@@ -321,7 +372,8 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _tapCtrl() {
     if (_inputEnabled) {
       _tick();
-      setState(_ctrl.tap);
+      _ctrl.tap();
+      _syncModifierState();
       _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
@@ -330,7 +382,8 @@ class _TerminalPaneState extends State<TerminalPane> {
   void _tapAlt() {
     if (_inputEnabled) {
       _tick();
-      setState(_alt.tap);
+      _alt.tap();
+      _syncModifierState();
       _syncModifiers();
       _focusKeyboard(clearSelection: false);
     }
@@ -368,7 +421,7 @@ class _TerminalPaneState extends State<TerminalPane> {
 
   void _zoomUpdate(double scale) {
     final next = zoomedTerminalFontSize(_zoomStartSize, scale);
-    if (next != _fontSize) setState(() => _fontSize = next);
+    if (next != _fontSize) _fontSize = next;
   }
 
   void _zoomEnd() {
@@ -378,11 +431,7 @@ class _TerminalPaneState extends State<TerminalPane> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final theme = buildTerminalThemeFor(_themeChoice, colorScheme);
-    if (_termux && _prefsLoaded) {
-      // Idempotent: only changed settings reach the native view.
-      unawaited(_termuxController.updateConfig(_termuxConfig(theme)));
-    }
+    final theme = _theme;
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
@@ -390,54 +439,61 @@ class _TerminalPaneState extends State<TerminalPane> {
         final dropped = s.status == SessionStatus.dropped;
         // Built once per session change and reused by every keyboard-inset
         // frame, so the terminal view is not reconfigured while it animates.
-        final body = RepaintBoundary(child: Stack(
-                  children: [
-                    IgnorePointer(
-                      ignoring: connecting,
-                      child: _termux
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: _prefsLoaded
-                                  ? TermuxTerminalView(
-                                      controller: _termuxController,
-                                    )
-                                  : const SizedBox.shrink(),
-                            )
-                          : RepaintBoundary(
+        final body = RepaintBoundary(
+          child: Stack(
+            children: [
+              IgnorePointer(
+                ignoring: connecting,
+                child: _termux
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _prefsLoaded
+                            ? TermuxTerminalView(controller: _termuxController)
+                            : const SizedBox.shrink(),
+                      )
+                    : RepaintBoundary(
                         child: PinchZoomDetector(
                           onStart: _zoomStart,
                           onScale: _zoomUpdate,
                           onEnd: _zoomEnd,
-                          child: TerminalView(
-                            s.terminal,
-                            key: _viewKey,
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            autofocus: _inputEnabled,
-                            theme: theme,
-                            boldAsBright: _brightBold,
-                            textScaler: TextScaler.noScaling,
-                            textStyle: TerminalStyle(
-                              fontSize: _fontSize,
-                              height: 1.18,
-                              fontFamily: _font.family,
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: _fontSizeN,
+                            builder: (context, fontSize, _) => TerminalView(
+                              s.terminal,
+                              key: _viewKey,
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              autofocus: _inputEnabled,
+                              theme: theme,
+                              boldAsBright: _brightBold,
+                              textScaler: TextScaler.noScaling,
+                              textStyle: TerminalStyle(
+                                fontSize: fontSize,
+                                height: 1.18,
+                                fontFamily: _font.family,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              keyboardType: TextInputType.visiblePassword,
+                              cursorType: TerminalCursorType.block,
+                              alwaysShowCursor: true,
+                              deleteDetection: true,
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            keyboardType: TextInputType.visiblePassword,
-                            cursorType: TerminalCursorType.block,
-                            alwaysShowCursor: true,
-                            deleteDetection: true,
                           ),
                         ),
                       ),
-                    ),
-                    if (connecting)
-                      const Center(child: CircularProgressIndicator()),
-                  ],
-                ));
+              ),
+              if (connecting)
+                const Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Connecting',
+                  ),
+                ),
+            ],
+          ),
+        );
         return ColoredBox(
           color: theme.background,
           child: SettledKeyboardInset(
@@ -447,128 +503,149 @@ class _TerminalPaneState extends State<TerminalPane> {
               final rawInset = raw > floor ? raw : floor;
               final settledInset = settled > floor ? settled : floor;
               return Padding(
-              // The Scaffold does not resize: the bar rides the live inset,
-              // the terminal is laid out once per keyboard open/close.
-              padding: EdgeInsets.only(bottom: rawInset),
-              child: Column(
-            children: [
-              if (dropped && s.reconnect.active)
-                Material(
-                  key: const Key('reconnectingBanner'),
-                  color: terminalStatusBannerBackgroundColor(colorScheme),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: terminalStatusBannerForegroundColor(
-                              colorScheme,
-                            ),
+                // The Scaffold does not resize: the bar rides the live inset,
+                // the terminal is laid out once per keyboard open/close.
+                padding: EdgeInsets.only(bottom: rawInset),
+                child: Column(
+                  children: [
+                    if (dropped && s.reconnect.active)
+                      Semantics(
+                        liveRegion: true,
+                        container: true,
+                        child: Material(
+                          key: const Key('reconnectingBanner'),
+                          color: terminalStatusBannerBackgroundColor(
+                            colorScheme,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Reconnecting… (attempt ${s.reconnect.attempt})',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: terminalStatusBannerForegroundColor(
-                              colorScheme,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else if (dropped)
-                Material(
-                  key: const Key('reconnectBanner'),
-                  color: terminalStatusBannerBackgroundColor(colorScheme),
-                  child: InkWell(
-                    onTap: widget.onReconnect,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.reconnect.phase == ReconnectPhase.gaveUp
-                                  ? 'Disconnected — Tap to reconnect'
-                                  : s.lastError ?? 'Connection lost',
-                              style: TextStyle(
-                                color: terminalStatusBannerForegroundColor(
-                                  colorScheme,
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: terminalStatusBannerForegroundColor(
+                                      colorScheme,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Reconnecting… (attempt ${s.reconnect.attempt})',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          terminalStatusBannerForegroundColor(
+                                            colorScheme,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          TextButton(
-                            key: const Key('reconnectButton'),
-                            onPressed: widget.onReconnect,
-                            child: const Text('Reconnect'),
+                        ),
+                      )
+                    else if (dropped)
+                      Semantics(
+                        liveRegion: true,
+                        container: true,
+                        child: Material(
+                          key: const Key('reconnectBanner'),
+                          color: terminalStatusBannerBackgroundColor(
+                            colorScheme,
                           ),
-                        ],
+                          // One tap target: the Reconnect button (no InkWell around
+                          // the whole row).
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    s.reconnect.phase == ReconnectPhase.gaveUp
+                                        ? 'Disconnected'
+                                        : s.lastError ?? 'Connection lost',
+                                    style: TextStyle(
+                                      color:
+                                          terminalStatusBannerForegroundColor(
+                                            colorScheme,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  key: const Key('reconnectButton'),
+                                  onPressed: widget.onReconnect,
+                                  child: const Text('Reconnect'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, cons) {
+                          final h = (cons.maxHeight + rawInset - settledInset)
+                              .clamp(0.0, double.infinity);
+                          return ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.topCenter,
+                              minHeight: h,
+                              maxHeight: h,
+                              child: body,
+                            ),
+                          );
+                        },
                       ),
                     ),
-                  ),
-                ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, cons) {
-                    final h = (cons.maxHeight + rawInset - settledInset)
-                        .clamp(0.0, double.infinity);
-                    return ClipRect(
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: h,
-                        maxHeight: h,
-                        child: body,
+                    if (!connecting)
+                      ListenableBuilder(
+                        listenable: AppPreferences.instance,
+                        builder: (context, _) => KeyboardUp(
+                          builder: (context, keyboardUp) {
+                            final mode = AppPreferences.instance.extraKeysBar;
+                            final show = switch (mode) {
+                              'always' => true,
+                              'never' => false,
+                              _ => keyboardUp,
+                            };
+                            // No animation of its own: the bar follows the keyboard
+                            // inset in the same frame, so nothing lags behind it.
+                            if (!show) return const SizedBox.shrink();
+                            // Only the bar follows Ctrl/Alt, not the terminal view.
+                            return ListenableBuilder(
+                              listenable: Listenable.merge([_ctrlN, _altN]),
+                              builder: (context, _) => TerminalExtraKeysBar(
+                                ctrl: _ctrlN.value,
+                                alt: _altN.value,
+                                onKey: _sendSpecialKey,
+                                onText: _sendShortcutText,
+                                onToggleCtrl: _tapCtrl,
+                                onToggleAlt: _tapAlt,
+                                onFocusKeyboard: _focusKeyboard,
+                                onToggleKeyboard: _toggleKeyboard,
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    );
-                  },
+                  ],
                 ),
-              ),
-              if (!connecting)
-                ListenableBuilder(
-                  listenable: AppPreferences.instance,
-                  builder: (context, _) => KeyboardUp(
-                   builder: (context, keyboardUp) {
-                    final mode = AppPreferences.instance.extraKeysBar;
-                    final show = switch (mode) {
-                      'always' => true,
-                      'never' => false,
-                      _ => keyboardUp,
-                    };
-                    // No animation of its own: the bar follows the keyboard
-                    // inset in the same frame, so nothing lags behind it.
-                    if (!show) return const SizedBox.shrink();
-                    return TerminalExtraKeysBar(
-                  ctrl: _ctrl.state,
-                  alt: _alt.state,
-                  onKey: _sendSpecialKey,
-                  onText: _sendShortcutText,
-                  onToggleCtrl: _tapCtrl,
-                  onToggleAlt: _tapAlt,
-                  onFocusKeyboard: _focusKeyboard,
-                  onToggleKeyboard: _toggleKeyboard,
-                    );
-                   },
-                  ),
-                ),
-            ],
-          ),
-          );
-          },
+              );
+            },
           ),
         );
       },

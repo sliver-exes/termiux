@@ -88,7 +88,7 @@ class BackupCodec {
       if (r.deleted) {
         deleted++;
       } else {
-        counts[r.type.name] = (counts[r.type.name] ?? 0) + 1;
+        counts[r.wireType] = (counts[r.wireType] ?? 0) + 1;
       }
     }
     final plain = await offload(_encodeBackupRecords, list, size: list.length * 400);
@@ -164,11 +164,8 @@ class BackupCodec {
   Future<List<SyncRecord>> decrypt(Uint8List key, Uint8List sealed) async {
     try {
       final plain = await crypto.open(key, sealed, aad: _aad);
-      final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
-      return [
-        for (final r in json['records']! as List)
-          SyncRecord.fromJson(Map<String, Object?>.from(r as Map)),
-      ];
+      // Decoding a big vault runs off the UI isolate.
+      return await offload(_decodeBackupRecords, plain, size: plain.length);
     } on VaultCryptoException {
       throw const WrongPassphraseException();
     }
@@ -182,3 +179,9 @@ Uint8List _encodeBackupRecords(List<SyncRecord> list) => Uint8List.fromList(
     }),
   ),
 );
+
+List<SyncRecord> _decodeBackupRecords(Uint8List plain) {
+  final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
+  // A record that cannot be decoded is skipped; it never fails the restore.
+  return decodeRecordList(json['records']! as List).records;
+}

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:termiux/core/settings/terminal_font.dart';
-import 'package:termiux/core/ui/glass_tokens.dart' show AccentChoice;
 import 'package:termiux/data/repositories/app_settings_repository.dart';
+import 'package:termiux/ui/accent_choice.dart' show AccentChoice;
 
 /// App-wide look settings that must apply live at the app root. Screens write
 /// through the setters (persisted), the root listens.
@@ -17,8 +17,14 @@ class AppPreferences extends ChangeNotifier {
   final AppSettingsRepository _repo;
 
   double _displayScale = 1;
+
+  /// Live value of the display-size slider while it is being dragged (never
+  /// written to disk). The app root scales by this when set, so the whole UI
+  /// previews the size; null when no drag is in progress.
+  final ValueNotifier<double?> previewDisplayScale = ValueNotifier<double?>(
+    null,
+  );
   AccentChoice _accent = AccentChoice.defaultChoice;
-  bool _reduceTransparency = true;
 
   bool _confirmDelete = false;
   bool _keepScreenOn = false;
@@ -46,9 +52,6 @@ class AppPreferences extends ChangeNotifier {
 
   AccentChoice get accent => _accent;
 
-  /// Swaps blur and translucency for solid tinted surfaces.
-  bool get reduceTransparency => _reduceTransparency;
-
   /// UI scale, 0.85 to 1.30. Does not affect the terminal font size.
   double get displayScale => _displayScale;
 
@@ -56,7 +59,6 @@ class AppPreferences extends ChangeNotifier {
     try {
       _displayScale = await _repo.getDisplayScale();
       _accent = await _repo.getAccent();
-      _reduceTransparency = await _repo.getReduceTransparency();
       _confirmDelete = await _repo.getConfirmDelete();
       _keepScreenOn = await _repo.getKeepScreenOn();
       _fullscreenTerminal = await _repo.getFullscreenTerminal();
@@ -85,15 +87,6 @@ class AppPreferences extends ChangeNotifier {
     _accent = value;
     notifyListeners();
     unawaited(_repo.setAccent(value).catchError((Object _) {}));
-  }
-
-  void setReduceTransparency(bool value) {
-    if (value == _reduceTransparency) {
-      return;
-    }
-    _reduceTransparency = value;
-    notifyListeners();
-    unawaited(_repo.setReduceTransparency(value).catchError((Object _) {}));
   }
 
   void setConfirmDelete(bool value) {

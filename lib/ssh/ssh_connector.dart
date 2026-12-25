@@ -172,7 +172,28 @@ class TofuHostKeyVerifier {
   final RecordRepository<KnownHost> _known;
   final FutureOr<bool> Function(HostKeyInfo info, KnownHost? previous) _ask;
 
-  Future<bool> call(HostKeyInfo info) async {
+  /// Prompts in flight, by host:port, shared by every verifier instance (each
+  /// connect builds its own). Parallel connects to one host (connect,
+  /// reconnect, transfer destinations) queue behind the first prompt.
+  static final Map<String, Future<void>> _tails = {};
+
+  Future<bool> call(HostKeyInfo info) {
+    final key = info.hostPort;
+    final prior = _tails[key] ?? Future<void>.value();
+    final result = prior.then((_) => _verify(info));
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _tails[key] = tail;
+    // Re-read the records inside _verify: the earlier caller may have saved
+    // the key, in which case this one is answered without a second prompt.
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_tails[key], tail)) _tails.remove(key);
+      }),
+    );
+    return result;
+  }
+
+  Future<bool> _verify(HostKeyInfo info) async {
     final records = [
       for (final k in _known.list())
         if (k.hostPort == info.hostPort) k,

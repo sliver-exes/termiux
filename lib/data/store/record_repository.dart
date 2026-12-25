@@ -43,32 +43,49 @@ class RecordRepository<T extends RecordModel> {
 
   Future<void> deleteAll(Iterable<String> ids) => _store.deleteAll(ids);
 
+  // Shared by every subscriber of [watch]: the typed list is built once per
+  // burst of changes, not once per listener.
+  final Set<MultiStreamController<List<T>>> _listeners = {};
+  StreamSubscription<RecordChange>? _sub;
+  List<T>? _latest;
+  bool _queued = false;
+
   /// Emits the current list now and again after every change of this type.
-  Stream<List<T>> watch() {
-    // Closed in onCancel below.
-    // ignore: close_sinks
-    late final StreamController<List<T>> controller;
-    StreamSubscription<RecordChange>? sub;
-    var queued = false;
-    controller = StreamController<List<T>>(
-      onListen: () {
-        controller.add(list());
-        // A merge emits one change per record; list once per burst.
-        sub = _store.changes(type: _type).listen((_) {
-          if (queued) {
-            return;
-          }
-          queued = true;
-          scheduleMicrotask(() {
-            queued = false;
-            if (!controller.isClosed) {
-              controller.add(list());
-            }
-          });
-        });
-      },
-      onCancel: () => sub?.cancel(),
-    );
-    return controller.stream;
+  /// Each listener gets its own copy of the shared list.
+  Stream<List<T>> watch() => Stream<List<T>>.multi((c) {
+    if (_listeners.isEmpty) {
+      _latest = list();
+      // A merge emits one change per record; list once per burst.
+      _sub = _store.changes(type: _type).listen((_) {
+        if (_queued) {
+          return;
+        }
+        _queued = true;
+        scheduleMicrotask(_publish);
+      });
+    }
+    _listeners.add(c);
+    c.add(List<T>.of(_latest!));
+    c.onCancel = () {
+      _listeners.remove(c);
+      if (_listeners.isEmpty) {
+        _sub?.cancel();
+        _sub = null;
+        _latest = null;
+        _queued = false;
+      }
+    };
+  });
+
+  void _publish() {
+    _queued = false;
+    if (_listeners.isEmpty) {
+      return;
+    }
+    final next = list();
+    _latest = next;
+    for (final c in List.of(_listeners)) {
+      c.add(List<T>.of(next));
+    }
   }
 }

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:termiux/ui/theme.dart';
+import 'package:termiux/ui/transitions.dart';
 
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 
 void main() {
   testWidgets('one label size, 40 dp buttons, no overflow at 360 dp x1.3', (
@@ -13,7 +13,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildTermiusTheme(brightness: Brightness.dark),
+        theme: buildAppTheme(brightness: Brightness.dark),
         builder: (c, w) => MediaQuery(
           data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)),
           child: w!,
@@ -55,19 +55,19 @@ void main() {
     expect(h.first, greaterThanOrEqualTo(40));
   });
 
-  testWidgets('txDuration is zero with Remove animations', (tester) async {
+  testWidgets('motionDuration is zero with Remove animations', (tester) async {
     late Duration on;
     late Duration off;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (c) {
-            on = txDuration(c);
+            on = motionDuration(c, 200);
             return MediaQuery(
               data: MediaQuery.of(c).copyWith(disableAnimations: true),
               child: Builder(
                 builder: (c2) {
-                  off = txDuration(c2);
+                  off = motionDuration(c2, 200);
                   return const SizedBox();
                 },
               ),

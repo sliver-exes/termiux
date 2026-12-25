@@ -11,6 +11,7 @@ IconData recordTypeIcon(RecordType t) => switch (t) {
   RecordType.forward => Icons.swap_horiz_rounded,
   RecordType.knownhost => Icons.verified_user_rounded,
   RecordType.setting => Icons.settings_rounded,
+  RecordType.unknown => Icons.help_outline_rounded,
 };
 
 String recordTypeLabel(RecordType t) => switch (t) {
@@ -22,6 +23,7 @@ String recordTypeLabel(RecordType t) => switch (t) {
   RecordType.forward => 'Port forward',
   RecordType.knownhost => 'Known host',
   RecordType.setting => 'Setting',
+  RecordType.unknown => 'Unknown',
 };
 
 /// Human name of a record from its data (never shows secrets).

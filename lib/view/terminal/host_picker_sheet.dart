@@ -2,9 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:termiux/core/duplicate_host.dart';
 import 'package:termiux/core/quick_connect.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_input.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 
 /// Bottom sheet for the "+" button: quick-connect field plus saved hosts.
@@ -63,14 +66,13 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
     if (mounted) Navigator.pop(context, host);
   }
 
-  Widget _tile(Host h) => ListTile(
+  Widget _tile(Host h) => BRow(
     key: Key('tabHost_${h.id}'),
-    leading: TxLeading(sessionKindIcon(widget.kind)),
-    title: Text(h.label),
-    subtitle: Text(
-      '${h.username.isEmpty ? '' : '${h.username}@'}'
-      '${h.address}',
-    ),
+    leading: Icon(sessionKindIcon(widget.kind)),
+    title: h.label,
+    subtitle:
+        '${h.username.isEmpty ? '' : '${h.username}@'}'
+        '${h.address}',
     // Saved credentials are used by the connect flow: one tap connects.
     onTap: () => Navigator.pop(context, h),
   );
@@ -86,47 +88,57 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
       for (final h in widget.hosts)
         if (!widget.recentIds.contains(h.id)) h,
     ];
+    // Header (if any) first, then the hosts: one lazy list.
+    final offset = recent.isEmpty ? 0 : 1;
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.screen,
+                0,
+                AppSpace.screen,
+                AppSpace.s8,
+              ),
+              child: BInput(
                 key: const Key('tabQuickField'),
                 controller: _controller,
                 textInputAction: TextInputAction.go,
                 onSubmitted: (_) => _quick(),
-                decoration: InputDecoration(
-                  labelText: 'Type IP address or hostname',
-                  suffixIcon: IconButton(
-                    key: const Key('tabQuickGo'),
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                    onPressed: _quick,
-                  ),
+                labelText: 'Type IP address or hostname',
+                suffix: IconButton(
+                  key: const Key('tabQuickGo'),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  onPressed: _quick,
                 ),
               ),
             ),
             Flexible(
-              child: ListView(
+              child: ListView.builder(
                 shrinkWrap: true,
-                children: [
-                  if (recent.isNotEmpty)
-                    const Padding(
+                itemCount: offset + recent.length + rest.length,
+                itemBuilder: (context, i) {
+                  if (offset == 1 && i == 0) {
+                    return const Padding(
                       key: Key('tabRecentHeader'),
-                      padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: Text('Recent'),
-                    ),
-                  for (final h in recent) _tile(h),
-                  for (final h in rest) _tile(h),
-                ],
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpace.screen,
+                        0,
+                        AppSpace.screen,
+                        0,
+                      ),
+                      child: BSectionHeader('Recent'),
+                    );
+                  }
+                  final k = i - offset;
+                  return _tile(k < recent.length ? recent[k] : rest[k - recent.length]);
+                },
               ),
             ),
           ],

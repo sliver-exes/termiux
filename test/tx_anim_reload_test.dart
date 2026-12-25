@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:termiux/core/ui/glass_page_transitions.dart';
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/ui/transitions.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 
 import 'support/ui2_support.dart';
@@ -31,12 +31,12 @@ void main() {
       MaterialApp(
         home: Builder(
           builder: (c) {
-            on = txDuration(c, 200);
+            on = motionDuration(c, 200);
             return MediaQuery(
               data: MediaQuery.of(c).copyWith(disableAnimations: true),
               child: Builder(
                 builder: (c2) {
-                  off = txDuration(c2, 200);
+                  off = motionDuration(c2, 200);
                   return const SizedBox();
                 },
               ),

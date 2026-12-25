@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:termiux/ui/tokens.dart';
 
 class SftpTextEditor extends StatefulWidget {
-  const SftpTextEditor({super.key, 
+  const SftpTextEditor({
+    super.key,
     required this.name,
     required this.initial,
     required this.onSave,
@@ -19,9 +21,27 @@ class SftpTextEditorState extends State<SftpTextEditor> {
   late final _text = TextEditingController(text: widget.initial);
   bool _saving = false;
 
+  /// Flips only when the text starts or stops differing from the original,
+  /// so typing does not rebuild the screen.
+  late final ValueNotifier<bool> _dirtyNotifier = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_syncDirty);
+  }
+
+  void _syncDirty() {
+    final d = _dirty;
+    if (d != _dirtyNotifier.value) _dirtyNotifier.value = d;
+  }
+
   @override
   void dispose() {
-    _text.dispose();
+    _text
+      ..removeListener(_syncDirty)
+      ..dispose();
+    _dirtyNotifier.dispose();
     super.dispose();
   }
 
@@ -66,15 +86,16 @@ class SftpTextEditorState extends State<SftpTextEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _text,
-    builder: (context, _) => PopScope(
-      canPop: !_dirty,
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: _dirtyNotifier,
+    builder: (context, dirty, child) => PopScope(
+      canPop: !dirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_confirmDiscard());
       },
-      child: _scaffold(context),
+      child: child!,
     ),
+    child: _scaffold(context),
   );
 
   Widget _scaffold(BuildContext context) => Scaffold(
@@ -88,16 +109,23 @@ class SftpTextEditorState extends State<SftpTextEditor> {
         ),
       ],
     ),
-    body: Padding(
-      padding: const EdgeInsets.all(8),
-      child: TextField(
-        controller: _text,
-        expands: true,
-        maxLines: null,
-        minLines: null,
-        textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-        decoration: const InputDecoration(border: InputBorder.none),
+    body: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.s12),
+        child: TextField(
+          controller: _text,
+          expands: true,
+          maxLines: null,
+          minLines: null,
+          textAlignVertical: TextAlignVertical.top,
+          style: const TextStyle(
+            fontFamily: AppFont.mono,
+            fontSize: 12,
+            height: 18 / 12,
+          ),
+          decoration: const InputDecoration(border: InputBorder.none),
+        ),
       ),
     ),
   );

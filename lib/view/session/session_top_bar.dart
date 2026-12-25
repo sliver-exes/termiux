@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/glass_page_transitions.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:flutter/semantics.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 
-/// One slim (40 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
+/// One slim (48 dp) top bar shared by the terminal and SFTP screens: back, scrollable tab
 /// chips (active highlighted, x to close, long-press for a close menu), "+"
 /// and the menu. Replaces the old bottom strip so the terminal gets the
 /// whole remaining height.
@@ -28,143 +31,196 @@ class SessionTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final fg = context.tx.text;
-    final muted = context.tx.muted;
-    Widget btn(Widget icon, Key key, String tip, VoidCallback onTap) =>
+    final b = context.b;
+    Widget btn(IconData icon, Key key, String tip, VoidCallback onTap) =>
         IconButton(
           key: key,
           tooltip: tip,
           onPressed: onTap,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-          icon: icon,
+          constraints: const BoxConstraints.tightFor(
+            width: AppSize.hit,
+            height: AppSize.hit,
+          ),
+          icon: Icon(icon, size: 22, color: b.fg),
         );
-    return Material(
-      color: scheme.surfaceContainerHigh,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: b.bg,
+        border: Border(bottom: BorderSide(color: b.line)),
+      ),
       child: SizedBox(
-        height: 40,
+        height: AppSize.hit,
         child: Row(
           children: [
             btn(
-              Icon(Icons.chevron_left_rounded, size: 22, color: fg),
+              Icons.chevron_left_rounded,
               const Key('tabBack'),
               'Back',
               () => Navigator.maybePop(context),
             ),
             Expanded(
-              child: ListView(
+              child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                children: [for (final s in sessions) _chip(context, s, fg, muted)],
+                itemCount: sessions.length,
+                itemBuilder: (context, i) => _SessionTab(
+                  key: ValueKey('chip_${sessions[i].id}'),
+                  session: sessions[i],
+                  on: sessions[i] == selected,
+                  onSelect: onSelect,
+                  onClose: onClose,
+                ),
               ),
             ),
-            btn(
-              Icon(Icons.add_rounded, size: 22, color: fg),
-              const Key('tabAdd'),
-              'New session',
-              onAdd,
-            ),
-            if (menu != null) SizedBox(width: 36, height: 36, child: menu),
+            btn(Icons.add_rounded, const Key('tabAdd'), 'New session', onAdd),
+            if (menu != null)
+              SizedBox(width: AppSize.hit, height: AppSize.hit, child: menu),
             if (menu == null) const SizedBox(width: 4),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _chip(BuildContext context, AppSession s, Color fg, Color muted) {
-    final scheme = Theme.of(context).colorScheme;
-    final on = s == selected;
+/// One tab of the strip, drawn like `BTabBar`: 48 dp tap height, mono 12, a 2 px accent
+/// underline on the selected tab. It adds what the session strip needs on
+/// top of that: kind glyph, status dot, close button and a close menu.
+class _SessionTab extends StatelessWidget {
+  const _SessionTab({
+    super.key,
+    required this.session,
+    required this.on,
+    required this.onSelect,
+    required this.onClose,
+  });
+
+  final AppSession session;
+  final bool on;
+  final void Function(AppSession) onSelect;
+  final void Function(AppSession) onClose;
+
+  Future<void> _closeMenu(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final pos = RelativeRect.fromRect(
+      box.localToGlobal(Offset.zero, ancestor: overlay) & const Size(1, 1),
+      Offset.zero & overlay.size,
+    );
+    final v = await showMenu<String>(
+      context: context,
+      position: pos,
+      items: const [
+        PopupMenuItem(
+          value: 'close',
+          child: BMenuRow(Icons.close_rounded, 'Close tab'),
+        ),
+      ],
+    );
+    if (v == 'close') onClose(session);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    final s = session;
     final sftp = s.kind == SessionKind.sftp;
     final dot = switch (s.status) {
       SessionStatus.connected => null,
-      SessionStatus.connecting => scheme.tertiary,
-      _ => scheme.error,
+      SessionStatus.connecting => b.p.warn,
+      _ => b.p.bad,
     };
-    return AnimatedSize(
-      key: ValueKey('chip_${s.id}'),
-      duration: txDuration(context, 200),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.centerLeft,
-      child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-      child: Material(
-        color: on
-            ? scheme.surfaceContainerHighest
-            : (sftp
-                  ? context.tx.accent.withValues(alpha: 0.08)
-                  : Colors.transparent),
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          key: Key('tab_${s.id}'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => onSelect(s),
-          onLongPress: () async {
-            final box = context.findRenderObject() as RenderBox?;
-            final overlay =
-                Overlay.of(context).context.findRenderObject() as RenderBox?;
-            if (box == null || overlay == null) return;
-            final pos = RelativeRect.fromRect(
-              box.localToGlobal(Offset.zero, ancestor: overlay) &
-                  const Size(1, 1),
-              Offset.zero & overlay.size,
-            );
-            final v = await showMenu<String>(
-              context: context,
-              position: pos,
-              items: const [
-                PopupMenuItem(
-                  value: 'close',
-                  child: TxMenuRow(Icons.close_rounded, 'Close tab'),
-                ),
-              ],
-            );
-            if (v == 'close') onClose(s);
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(width: 8),
-                sessionKindGlyph(
-                  s.kind,
-                  sftp ? context.tx.accentText : (on ? fg : muted),
-                ),
-                const SizedBox(width: 4),
-                if (dot != null) ...[
-                  Icon(Icons.circle_rounded, size: 7, color: dot),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    s.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: on ? fg : muted,
-                      fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  key: Key('tabClose_${s.id}'),
-                  onTap: () => onClose(s),
-                  child: SizedBox(
-                    width: 26,
-                    height: 30,
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 14,
-                      color: on ? fg : muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    final color = on ? b.fg : b.fg2;
+    final status = switch (s.status) {
+      SessionStatus.connected => 'connected',
+      SessionStatus.connecting => 'connecting',
+      SessionStatus.dropped => 'disconnected',
+      SessionStatus.closed => 'closed',
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: on ? b.accent : Colors.transparent,
+            width: 2,
           ),
         ),
       ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: on,
+                label: '${s.title}, $status',
+                excludeSemantics: true,
+                onTap: () => onSelect(s),
+                onLongPress: () => unawaited(_closeMenu(context)),
+                customSemanticsActions: {
+                  const CustomSemanticsAction(label: 'Close tab'): () =>
+                      onClose(s),
+                },
+                child: InkWell(
+                  key: Key('tab_${s.id}'),
+                  onTap: () => onSelect(s),
+                  onLongPress: () => unawaited(_closeMenu(context)),
+                  splashFactory: NoSplash.splashFactory,
+                  highlightColor: b.surf2,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: AppSpace.s8),
+                      sessionKindGlyph(s.kind, sftp ? b.accentText : color),
+                      const SizedBox(width: AppSpace.s4),
+                      if (dot != null) ...[
+                        Icon(Icons.circle_rounded, size: 7, color: dot),
+                        const SizedBox(width: AppSpace.s4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          s.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFont.mono,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Semantics(
+              container: true,
+              button: true,
+              label: 'Close ${s.title}',
+              excludeSemantics: true,
+              onTap: () => onClose(s),
+              child: InkWell(
+                key: Key('tabClose_${s.id}'),
+                onTap: () => onClose(s),
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: b.surf2,
+                child: SizedBox(
+                  width: AppSize.hit,
+                  height: AppSize.hit,
+                  child: Icon(Icons.close_rounded, size: 14, color: color),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/sync/sync_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_back_label.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
 import 'package:termiux/view/records/record_display.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
+import 'package:termiux/view/vault/page_frame.dart';
 
 /// Deleted items that still hold their data. Deleted items stay here for 90
 /// days; Restore writes a new version that wins on every device, Delete
@@ -51,64 +56,81 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
     if (ok) await _store.purgeForever(r.id);
   }
 
+  Future<void> _restore(SyncRecord r) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _store.restore(r.id);
+    } on Object {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not restore the item')),
+      );
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text('Restored "${recordTitle(r)}"')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _store.trash();
     final retention = tombstoneRetention.inDays;
     return Scaffold(
-      appBar: AppBar(title: const Text('Recently deleted')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: BBackLabel.leadingWidth(context, 'Backup & sync'),
+        leading: const BBackLabel('Backup & sync'),
+        title: const Text('Recently deleted'),
+      ),
       body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: items.isEmpty
-                ? EmptyState(
-                    key: const Key('trashEmpty'),
-                    icon: Icons.delete_outline_rounded,
-                    title: 'Nothing here',
-                    text: 'Deleted items stay $retention days.',
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      for (final r in items)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: TxCard(
-                            child: ListTile(
-                              key: Key('trash_${r.id}'),
-                              leading: TxLeading(recordTypeIcon(r.type)),
-                              title: Text(recordTitle(r)),
-                              subtitle: Text(
-                                'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'
-                                ' by ${r.deviceId == _store.deviceId ? 'this device' : 'device ${shortDevice(r.deviceId)}'}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    key: Key('restore_${r.id}'),
-                                    tooltip: 'Restore',
-                                    icon: const Icon(Icons.restore_rounded),
-                                    onPressed: () => _store.restore(r.id),
-                                  ),
-                                  IconButton(
-                                    key: Key('forever_${r.id}'),
-                                    tooltip: 'Delete forever',
-                                    icon: const Icon(
-                                      Icons.delete_forever_rounded,
-                                    ),
-                                    onPressed: () => _forever(r),
-                                  ),
-                                ],
-                              ),
-                            ),
+        child: PageFrame(
+          maxWidth: 640,
+          child: items.isEmpty
+              ? BEmptyState(
+                  key: const Key('trashEmpty'),
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Nothing here',
+                  text: 'Deleted items stay $retention days.',
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(AppSpace.screen),
+                  children: [
+                    for (final r in items)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: context.b.line),
                           ),
                         ),
-                    ],
-                  ),
-          ),
+                        child: ListTile(
+                          key: Key('trash_${r.id}'),
+                          leading: BLeadingIcon(recordTypeIcon(r.type)),
+                          title: Text(recordTitle(r)),
+                          subtitle: Text(
+                            'Deleted ${formatDateTime(DateTime.fromMillisecondsSinceEpoch(r.updatedAt))}'
+                            ' by ${r.deviceId == _store.deviceId ? 'this device' : 'device ${shortDevice(r.deviceId)}'}',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                key: Key('restore_${r.id}'),
+                                tooltip: 'Restore',
+                                icon: const Icon(Icons.restore_rounded),
+                                onPressed: () => _restore(r),
+                              ),
+                              IconButton(
+                                key: Key('forever_${r.id}'),
+                                tooltip: 'Delete forever',
+                                icon: const Icon(Icons.delete_forever_rounded),
+                                onPressed: () => _forever(r),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
         ),
       ),
     );

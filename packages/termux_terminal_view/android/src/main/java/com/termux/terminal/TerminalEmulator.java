@@ -2147,14 +2147,18 @@ public final class TerminalEmulator {
                         if (endOfInput || textParameter.charAt(charIndex) == ';') {
                             try {
                                 int colorToReset = Integer.parseInt(textParameter.substring(lastIndex, charIndex));
-                                mColors.reset(colorToReset);
-                                mSession.onColorsChanged();
-                                if (endOfInput) break;
-                                charIndex++;
-                                lastIndex = charIndex;
+                                // PATCH (termux_terminal_view): range-check, TerminalColors.reset(int) does not.
+                                if (colorToReset >= 0 && colorToReset < TextStyle.NUM_INDEXED_COLORS) {
+                                    mColors.reset(colorToReset);
+                                    mSession.onColorsChanged();
+                                }
                             } catch (NumberFormatException e) {
                                 // Ignore.
                             }
+                            // PATCH (termux_terminal_view): always stop at the end of input and move on
+                            // past a bad parameter, or charAt runs off the end of the string.
+                            if (endOfInput) break;
+                            lastIndex = charIndex + 1;
                         }
                     }
                 }

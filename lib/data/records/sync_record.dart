@@ -7,10 +7,25 @@ enum RecordType {
   snippet,
   forward,
   knownhost,
-  setting;
+  setting,
+
+  /// A record whose type this build does not know (written by a newer app).
+  /// It is kept opaque: [SyncRecord.rawType] holds the wire name, so it is
+  /// written back and synced unchanged.
+  unknown;
+
+  /// The type for the wire [name], or null when this build does not know it.
+  static RecordType? tryFromName(String name) {
+    for (final t in values) {
+      if (t != unknown && t.name == name) {
+        return t;
+      }
+    }
+    return null;
+  }
 
   static RecordType fromName(String name) =>
-      RecordType.values.firstWhere((t) => t.name == name);
+      tryFromName(name) ?? (throw StateError('Unknown record type "$name"'));
 }
 
 /// The unit of storage and of sync: one JSON-able envelope around a typed
@@ -24,6 +39,7 @@ class SyncRecord {
     required this.deviceId,
     this.deleted = false,
     this.data = const <String, Object?>{},
+    this.rawType,
   });
 
   /// UUID v4.
@@ -40,6 +56,12 @@ class SyncRecord {
   /// Type-specific payload; see the models in `lib/data/models`.
   final Map<String, Object?> data;
 
+  /// Wire name of an unknown [type] (null for known types).
+  final String? rawType;
+
+  /// The type name as written to disk and to the remote.
+  String get wireType => type == RecordType.unknown ? (rawType ?? 'unknown') : type.name;
+
   SyncRecord copyWith({
     int? updatedAt,
     String? deviceId,
@@ -52,6 +74,7 @@ class SyncRecord {
     deviceId: deviceId ?? this.deviceId,
     deleted: deleted ?? this.deleted,
     data: data ?? this.data,
+    rawType: rawType,
   );
 
   /// True when this record should replace [other] (same id) in a merge.
@@ -69,34 +92,71 @@ class SyncRecord {
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'type': type.name,
+    'type': wireType,
     'updatedAt': updatedAt,
     'deviceId': deviceId,
     'deleted': deleted,
     'data': data,
   };
 
-  factory SyncRecord.fromJson(Map<String, Object?> json) => SyncRecord(
-    id: json['id']! as String,
-    type: RecordType.fromName(json['type']! as String),
-    updatedAt: (json['updatedAt']! as num).toInt(),
-    deviceId: json['deviceId']! as String,
-    deleted: json['deleted'] as bool? ?? false,
-    data: Map<String, Object?>.from(json['data'] as Map? ?? const {}),
-  );
+  /// Throws [TypeError] or [FormatException] on a malformed envelope. A type
+  /// name this build does not know decodes as [RecordType.unknown] with the
+  /// name kept in [rawType].
+  factory SyncRecord.fromJson(Map<String, Object?> json) {
+    final name = json['type']! as String;
+    final type = RecordType.tryFromName(name);
+    return SyncRecord(
+      id: json['id']! as String,
+      type: type ?? RecordType.unknown,
+      rawType: type == null ? name : null,
+      updatedAt: (json['updatedAt']! as num).toInt(),
+      deviceId: json['deviceId']! as String,
+      deleted: json['deleted'] as bool? ?? false,
+      data: Map<String, Object?>.from(json['data'] as Map? ?? const {}),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
       other is SyncRecord &&
       other.id == id &&
       other.type == type &&
+      other.rawType == rawType &&
       other.updatedAt == updatedAt &&
       other.deviceId == deviceId &&
       other.deleted == deleted;
 
   @override
-  int get hashCode => Object.hash(id, type, updatedAt, deviceId, deleted);
+  int get hashCode => Object.hash(id, type, rawType, updatedAt, deviceId, deleted);
 
   @override
   String toString() => 'SyncRecord($type $id @$updatedAt del=$deleted)';
+}
+
+/// Result of decoding a list of stored records one by one.
+class DecodedRecords {
+  const DecodedRecords(this.records, this.rejected);
+
+  /// Records that decoded, including opaque unknown-type ones.
+  final List<SyncRecord> records;
+
+  /// Raw entries that could not be decoded at all (malformed envelope). They
+  /// are kept so the next write does not erase a newer version's data.
+  final List<Map<String, Object?>> rejected;
+}
+
+/// Decodes [raw] record by record: one bad entry never fails the rest.
+DecodedRecords decodeRecordList(Iterable<Object?> raw) {
+  final records = <SyncRecord>[];
+  final rejected = <Map<String, Object?>>[];
+  for (final entry in raw) {
+    try {
+      records.add(SyncRecord.fromJson(Map<String, Object?>.from(entry! as Map)));
+    } on Object {
+      if (entry is Map) {
+        rejected.add(Map<String, Object?>.from(entry));
+      }
+    }
+  }
+  return DecodedRecords(records, rejected);
 }

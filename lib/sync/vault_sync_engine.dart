@@ -28,6 +28,13 @@ bool isMassDelete(int deleting, int live) =>
     deleting > massDeleteCount ||
     (deleting >= massDeleteMinForRatio && deleting > live * massDeleteRatio);
 
+/// A record file bigger than this is not a record (they are a few KiB): it is
+/// never downloaded and counts as unreadable.
+const maxRecordBytes = 1024 * 1024;
+
+/// `vault.json` is read with this cap; a longer file is refused.
+const maxHeaderBytes = 64 * 1024;
+
 class HeldDeletes {
   const HeldDeletes({required this.records, required this.sigs});
   final List<SyncRecord> records;
@@ -82,6 +89,38 @@ class VaultSyncEngine implements SyncEngine {
   bool _syncing = false;
   bool _emitQueued = false;
   bool _editedDuringSync = false;
+
+  /// Seals [records] into [dir] for rclone to copy. The files are throwaway,
+  /// so no fsync; written in small parallel batches.
+  Future<void> _stageRecords(
+    Directory dir,
+    Uint8List key,
+    List<SyncRecord> records,
+  ) async {
+    const batch = 8;
+    for (var i = 0; i < records.length; i += batch) {
+      if (i > 0 && i % yieldEvery == 0) {
+        await _yieldToUi();
+      }
+      final end = i + batch < records.length ? i + batch : records.length;
+      await Future.wait([
+        for (final r in records.sublist(i, end))
+          () async {
+            await File(
+              p.join(dir.path, '${r.id}.bin'),
+            ).writeAsBytes(await _sealer.seal(key, r));
+          }(),
+      ]);
+    }
+  }
+
+  /// Records sealed, opened or staged between two yields to the event loop.
+  static const yieldEvery = 16;
+
+  /// Lets a frame run: awaiting a completed future only drains microtasks,
+  /// so a long record loop would otherwise block the UI isolate.
+  static Future<void> _yieldToUi() => Future<void>.delayed(Duration.zero);
+
   Future<SyncResult>? _inFlight;
   Future<void> _lock = Future<void>.value();
   StreamSubscription<RecordChange>? _sub;
@@ -130,7 +169,8 @@ class VaultSyncEngine implements SyncEngine {
 
   SyncState _currentState() => SyncState(
     !isConfigured
-        ? SyncPhase.disabled
+        // A reset after a damaged state file carries an error to show.
+        ? (_local.lastError != null ? SyncPhase.error : SyncPhase.disabled)
         : _syncing
         ? SyncPhase.syncing
         : _local.lastError != null
@@ -186,6 +226,7 @@ class VaultSyncEngine implements SyncEngine {
       final fresh = SyncLocalState()..config = config;
       _local = fresh;
       _key = null;
+      _held = null;
       await stateStore.clear();
       await stateStore.save(_local);
       _emit();
@@ -199,19 +240,25 @@ class VaultSyncEngine implements SyncEngine {
     if (await _readHeader(cfg) != null) {
       throw const VaultExistsException();
     }
-    final salt = _crypto.randomBytes(16);
+    final salt = await _crypto.randomBytes(16);
     final key = await _crypto.deriveKey(passphrase, salt);
     final now = _clock();
+    final vaultId = _hex(await _crypto.randomBytes(16));
     final header = VaultHeader(
       kdf: _crypto.kdf,
       salt: salt,
       check: await _sealCheck(key),
-      vaultId: _hex(_crypto.randomBytes(16)),
+      vaultId: vaultId,
       recordsDir: 'records',
       generation: 1,
       createdAt: now,
       updatedAt: now,
     );
+    // Key derivation took a while: make sure nobody else created the vault
+    // in the meantime before writing vault.json.
+    if (await _readHeader(cfg) != null) {
+      throw const VaultExistsException();
+    }
     await _writeHeader(cfg, header);
     await _adopt(cfg, header, key);
     await _syncAfterSetup();
@@ -263,23 +310,34 @@ class VaultSyncEngine implements SyncEngine {
           'passphrase was not changed. Update the app first.',
         );
       }
-      final salt = _crypto.randomBytes(16);
+      final salt = await _crypto.randomBytes(16);
       final newKey = await _crypto.deriveKey(next, salt);
       final generation = header.generation + 1;
       final newDir = 'records-g$generation';
       final snapshot = store.all();
       final up = await _freshDir('rekey');
-      for (final r in snapshot) {
-        await File(
-          p.join(up.path, '${r.id}.bin'),
-        ).writeAsBytes(await _sealer.seal(newKey, r), flush: true);
-      }
+      await _stageRecords(up, newKey, snapshot);
       final newPath = '${cfg.base}/$newDir';
       await remote.purge(newPath); // leftovers of an interrupted attempt
       if (snapshot.isNotEmpty) {
         await remote.copy(up.path, newPath, ignoreTimes: true);
       }
-      final newHeader = header.copyWith(
+      // Compare-and-swap: the sync above and the upload may have taken a
+      // while. Switch only if vault.json is still what this device last saw
+      // (its own retired-list cleanup included), and build the new header
+      // from that fresh copy, not from the one read before the sync.
+      final seen = _local.headerJson == null
+          ? header
+          : VaultHeader.decode(_local.headerJson!);
+      final fresh = await _readHeader(cfg) ?? (throw const NoVaultException());
+      if (!_sameHeader(fresh, seen)) {
+        throw const SyncException(
+          'The vault was changed from another device while the passphrase '
+          'was being changed, so nothing was switched. Sync, then try '
+          'again.',
+        );
+      }
+      final newHeader = fresh.copyWith(
         kdf: _crypto.kdf,
         salt: salt,
         check: await _sealCheck(newKey),
@@ -287,9 +345,9 @@ class VaultSyncEngine implements SyncEngine {
         generation: generation,
         updatedAt: _clock(),
         retired: [
-          ...header.retired,
+          ...fresh.retired,
           RetiredDir(
-            header.recordsDir,
+            fresh.recordsDir,
             _clock() + retiredRetention.inMilliseconds,
           ),
         ],
@@ -316,6 +374,7 @@ class VaultSyncEngine implements SyncEngine {
   /// config and everything on the remote stay as they are.
   Future<void> forget() => _locked(() async {
     _key = null;
+    _held = null;
     _local = SyncLocalState();
     await stateStore.clear();
     _emit();
@@ -334,7 +393,15 @@ class VaultSyncEngine implements SyncEngine {
   Future<SyncResult> syncNow({bool full = false}) {
     final running = _inFlight;
     if (running != null) {
-      return running;
+      if (!full) {
+        return running;
+      }
+      // A full re-fetch asked for during a run must not be dropped: run it
+      // after the current one, whatever its outcome.
+      final chained = running.then<void>((_) {}, onError: (Object _) {}).then(
+        (_) => syncNow(full: true),
+      );
+      return chained;
     }
     final run = _locked(() {
       if (full) {
@@ -371,7 +438,11 @@ class VaultSyncEngine implements SyncEngine {
       return result;
     } on Object catch (e) {
       _local.lastError = e is SyncException ? e.message : 'Sync failed: $e';
-      await stateStore.save(_local);
+      try {
+        await stateStore.save(_local);
+      } on Object {
+        // Keep the original error; a failed save must not replace it.
+      }
       rethrow;
     } finally {
       _syncing = false;
@@ -410,14 +481,33 @@ class VaultSyncEngine implements SyncEngine {
     var unreadable = 0;
     var unknown = 0;
     final opened = <SyncRecord>[];
+    // Oversized files stay on the remote untouched; they are not fetched.
+    final tooBig = {
+      for (final e in listing)
+        if (e.size > maxRecordBytes && _idOf(e.name) != null) _idOf(e.name)!,
+    };
+    if (tooBig.isNotEmpty) {
+      fetch.removeWhere(tooBig.contains);
+      unreadable += tooBig.length;
+    }
     if (fetch.isNotEmpty) {
       final down = await _freshDir('down');
       final list = File(p.join(stagingDir.path, 'down.txt'));
       await list.writeAsString(fetch.map((id) => '$id.bin').join('\n'));
-      await remote.copy(dir, down.path, filesFrom: list.path);
+      await remote.copy(
+        dir,
+        down.path,
+        filesFrom: list.path,
+        maxSize: '${maxRecordBytes ~/ (1024 * 1024)}M',
+      );
+      var n = 0;
       for (final id in fetch) {
+        if (n > 0 && n % yieldEvery == 0) {
+          await _yieldToUi();
+        }
+        n++;
         final file = File(p.join(down.path, '$id.bin'));
-        if (!file.existsSync()) {
+        if (!await file.exists()) {
           unreadable++;
           continue;
         }
@@ -494,11 +584,7 @@ class VaultSyncEngine implements SyncEngine {
     final pending = _pending(snapshot);
     if (pending.isNotEmpty) {
       final up = await _freshDir('up');
-      for (final r in pending) {
-        await File(
-          p.join(up.path, '${r.id}.bin'),
-        ).writeAsBytes(await _sealer.seal(key, r), flush: true);
-      }
+      await _stageRecords(up, key, pending);
       await remote.copy(up.path, dir, ignoreTimes: true);
       for (final r in pending) {
         _local.pushed[r.id] = recordStamp(r);
@@ -679,9 +765,27 @@ class VaultSyncEngine implements SyncEngine {
       _local.config ?? (throw const SyncException('Choose a remote first.'));
 
   Future<VaultHeader?> _readHeader(SyncConfig cfg) async {
-    final text = await remote.cat('${cfg.base}/vault.json');
-    return text == null ? null : VaultHeader.decode(text);
+    // One byte over the cap tells a full-size file from an oversized one.
+    final text = await remote.cat(
+      '${cfg.base}/vault.json',
+      head: maxHeaderBytes + 1,
+    );
+    if (text == null) {
+      return null;
+    }
+    if (utf8.encode(text).length > maxHeaderBytes) {
+      throw const SyncException('vault.json on the remote is too large.');
+    }
+    return VaultHeader.decode(text);
   }
+
+  /// The fields another device changes when it rewrites `vault.json`.
+  static bool _sameHeader(VaultHeader a, VaultHeader b) =>
+      a.vaultId == b.vaultId &&
+      a.generation == b.generation &&
+      a.recordsDir == b.recordsDir &&
+      a.updatedAt == b.updatedAt &&
+      base64Encode(a.salt) == base64Encode(b.salt);
 
   Future<void> _writeHeader(SyncConfig cfg, VaultHeader header) async {
     final file = File(p.join(stagingDir.path, 'vault.json'));
@@ -735,6 +839,7 @@ class VaultSyncEngine implements SyncEngine {
   /// kept; the cursor starts empty, so the first sync merges both sides.
   Future<void> _adopt(SyncConfig cfg, VaultHeader h, Uint8List key) async {
     _key = key;
+    _held = null;
     await stateStore.writeKey(key);
     _local = SyncLocalState()
       ..config = cfg
@@ -756,7 +861,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<Directory> _freshDir(String name) async {
     final d = Directory(p.join(stagingDir.path, name));
-    if (d.existsSync()) {
+    if (await d.exists()) {
       await d.delete(recursive: true);
     }
     await d.create(recursive: true);
@@ -765,7 +870,7 @@ class VaultSyncEngine implements SyncEngine {
 
   Future<void> _wipeStaging() async {
     try {
-      if (stagingDir.existsSync()) {
+      if (await stagingDir.exists()) {
         await stagingDir.delete(recursive: true);
       }
     } on FileSystemException {

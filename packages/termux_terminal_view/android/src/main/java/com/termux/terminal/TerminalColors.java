@@ -14,19 +14,26 @@ public final class TerminalColors {
      */
     public final int[] mCurrentColors = new int[TextStyle.NUM_INDEXED_COLORS];
 
+    /**
+     * PATCH (termux_terminal_view): the defaults of this emulator, copied from the static
+     * {@link #COLOR_SCHEME} when it is created, so one tab can change its theme without touching the others.
+     */
+    public final int[] mDefaultColors = new int[TextStyle.NUM_INDEXED_COLORS];
+
     /** Create a new instance with default colors from the theme. */
     public TerminalColors() {
+        System.arraycopy(COLOR_SCHEME.mDefaultColors, 0, mDefaultColors, 0, TextStyle.NUM_INDEXED_COLORS);
         reset();
     }
 
     /** Reset a particular indexed color with the default color from the color theme. */
     public void reset(int index) {
-        mCurrentColors[index] = COLOR_SCHEME.mDefaultColors[index];
+        mCurrentColors[index] = mDefaultColors[index];
     }
 
     /** Reset all indexed colors with the default color from the color theme. */
     public void reset() {
-        System.arraycopy(COLOR_SCHEME.mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
+        System.arraycopy(mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
     }
 
     /**

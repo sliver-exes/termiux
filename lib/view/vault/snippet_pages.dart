@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/helpers.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_icon_tile.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 import 'package:termiux/view/vault/save_guard.dart';
@@ -30,7 +33,7 @@ class SnippetsPage extends StatelessWidget {
             subtitle: sn.command.split('\n').first,
             subtitleIcon: Icons.code_rounded,
             searchText: '${sn.command} ${sn.tags.join(' ')}',
-            leading: const TxIconTile(icon: Icons.data_object_rounded),
+            leading: const BIconTile(icon: Icons.data_object_rounded),
             updatedAt: s.store.get(sn.id)?.updatedAt ?? 0,
             onOpen: (ctx) => pushPage<void>(ctx, SnippetEditor(snippet: sn)),
             onEdit: (ctx) => pushPage<void>(ctx, SnippetEditor(snippet: sn)),
@@ -41,11 +44,11 @@ class SnippetsPage extends StatelessWidget {
       ],
       changes: [s.snippets.watch()],
       onAdd: (ctx) => pushPage<void>(ctx, const SnippetEditor()),
-      empty: (ctx) => const EmptyState(
+      empty: (ctx) => const BEmptyState(
         icon: Icons.data_object_rounded,
         title: 'Create snippet',
-        text: 'Save your most used commands as snippets to reuse them in one click.',
-        bodyGap: 7.9,
+        text:
+            'Save your most used commands as snippets to reuse them in one click.',
       ),
     );
   }
@@ -98,7 +101,9 @@ class _SnippetEditorState extends State<SnippetEditor>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     String? required(String? v) =>
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
@@ -118,10 +123,11 @@ class _SnippetEditorState extends State<SnippetEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TxFormCard(
+              EditorSection(
                 children: [
                   TextFormField(
                     key: const Key('snippetLabel'),
@@ -132,9 +138,15 @@ class _SnippetEditorState extends State<SnippetEditor>
                   TextFormField(
                     key: const Key('snippetCommand'),
                     controller: _command,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     minLines: 4,
                     maxLines: 12,
-                    style: const TextStyle(fontFamily: 'JetBrainsMono'),
+                    style: const TextStyle(
+                      fontFamily: AppFont.mono,
+                      fontSize: 13,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Command',
                       alignLabelWithHint: true,

@@ -94,6 +94,28 @@ void main() {
     expect(find.text('11/29/26 10:05 PM'), findsWidgets);
   });
 
+  testWidgets('toolbar does not overflow at 320 dp and text scale 2.0', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(320, 640),
+          textScaler: TextScaler.linear(2),
+        ),
+        child: wrap(
+          SftpScreen(title: 'h', client: _client(), initialPath: '/'),
+        ),
+      ),
+    );
+    await settle(tester, 3);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('sftpUpload')), findsOneWidget);
+  });
+
   testWidgets('search filters the folder listing', (tester) async {
     await _show(tester);
     await tester.tap(find.byKey(const Key('sftpSearch')));
@@ -275,7 +297,12 @@ void main() {
   testWidgets('a slow listing does not overwrite a later navigation', (
     tester,
   ) async {
-    final c = _GatedSftp(files: {'/a/x.txt': [1], '/b/y.txt': [2]});
+    final c = _GatedSftp(
+      files: {
+        '/a/x.txt': [1],
+        '/b/y.txt': [2],
+      },
+    );
     await tester.pumpWidget(
       wrap(
         SftpScreen(
@@ -307,6 +334,9 @@ void main() {
       ),
     );
     expect(await ops.readText('/ok.txt'), 'caf\u00e9');
-    await expectLater(ops.readText('/latin1.txt'), throwsA(isA<SftpException>()));
+    await expectLater(
+      ops.readText('/latin1.txt'),
+      throwsA(isA<SftpException>()),
+    );
   });
 }

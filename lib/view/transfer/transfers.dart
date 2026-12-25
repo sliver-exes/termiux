@@ -11,7 +11,7 @@ enum TransferStatus { running, done, failed, cancelled, died }
 
 /// One server-to-server copy. The copy itself runs detached on the source
 /// host; this record is what the app persists to re-attach later.
-class TransferRecord {
+class TransferRecord extends ChangeNotifier {
   TransferRecord({
     required this.id,
     required this.srcHostId,
@@ -79,6 +79,23 @@ class TransferRecord {
 
   bool get isRunning => status == TransferStatus.running;
 
+  /// One line of progress for a running copy; empty parts are left out.
+  String get statusText {
+    if (percent == 0 && rate.isEmpty) return 'Starting';
+    return [
+      '$percent%',
+      if (rate.isNotEmpty) rate,
+      if (eta.isNotEmpty) 'ETA $eta',
+    ].join('  ·  ');
+  }
+
+  /// Everything a row paints; two equal values mean nothing visible changed.
+  String get _signature =>
+      '${status.index}|$percent|$bytes|$rate|$eta|$message|$cleanupOk';
+
+  /// Tells this row's listeners that a field changed.
+  void changed() => notifyListeners();
+
   Map<String, Object?> toJson() => {
     'id': id,
     'srcHostId': srcHostId,
@@ -110,15 +127,29 @@ class _Watch {
 /// connection is open. Killing the app never stops a copy; on the next start
 /// the records come back as running and can be re-attached.
 class TransfersController extends ChangeNotifier {
-  TransfersController({this.pollInterval = const Duration(seconds: 3)});
+  TransfersController({
+    this.pollInterval = const Duration(seconds: 3),
+    this.saveDelay = const Duration(milliseconds: 500),
+  });
 
   static final TransfersController instance = TransfersController();
   static const _key = 'termiux.transfers.v1';
 
   final Duration pollInterval;
+
+  /// Changes made within this window are saved with one write.
+  final Duration saveDelay;
+
+  /// Finished records kept in the saved list (running ones are always kept).
+  static const maxFinished = 200;
   final List<TransferRecord> records = [];
   final Map<String, _Watch> _watching = {};
   final Map<String, int> _failures = {};
+
+  /// Bumped when the set of rows, or a row's running/finished state, changes.
+  /// The list and the app bar listen to this; a poll that only moves a
+  /// progress bar repaints that row alone.
+  final ValueNotifier<int> structure = ValueNotifier<int>(0);
   Timer? _timer;
   bool _loaded = false;
   final Set<String> _inFlight = {};
@@ -127,6 +158,30 @@ class TransfersController extends ChangeNotifier {
   static const _maxFailures = 3;
 
   int get runningCount => records.where((r) => r.isRunning).length;
+
+  void _structureChanged() {
+    structure.value++;
+    notifyListeners();
+  }
+
+  /// Runs [change] on [r] and publishes it: only a row whose painted fields
+  /// differ afterwards notifies, and only a status change touches the list.
+  void _publish(TransferRecord r, void Function() change) {
+    final before = r._signature;
+    final status = r.status;
+    change();
+    _settle(r, before, status);
+  }
+
+  void _settle(TransferRecord r, String before, TransferStatus status) {
+    if (r._signature == before) return;
+    r.changed();
+    if (r.status != status) {
+      _structureChanged();
+    } else {
+      notifyListeners();
+    }
+  }
 
   bool isWatched(TransferRecord r) => _watching.containsKey(r.id);
 
@@ -143,18 +198,42 @@ class TransfersController extends ChangeNotifier {
         );
         if (!records.any((x) => x.id == r.id)) records.add(r);
       }
-      notifyListeners();
+      _structureChanged();
     } on Object {
       // A damaged list is dropped; running copies are unaffected.
     }
   }
 
+  Timer? _saveTimer;
+
+  /// Schedules a save; calls within [saveDelay] share one write.
   Future<void> _save() async {
+    _saveTimer ??= Timer(saveDelay, () {
+      _saveTimer = null;
+      unawaited(_writeNow());
+    });
+  }
+
+  /// Saves now (also what [dispose] does with a pending save).
+  Future<void> flushSave() async {
+    if (_saveTimer == null) return;
+    _saveTimer!.cancel();
+    _saveTimer = null;
+    await _writeNow();
+  }
+
+  Future<void> _writeNow() async {
     try {
+      // Newest first: keep every running copy and the latest finished ones.
+      var finished = 0;
+      final keep = [
+        for (final r in records)
+          if (r.isRunning || ++finished <= maxFinished) r,
+      ];
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _key,
-        jsonEncode([for (final r in records) r.toJson()]),
+        jsonEncode([for (final r in keep) r.toJson()]),
       );
     } on Object {
       // Persistence is best effort.
@@ -169,25 +248,36 @@ class TransfersController extends ChangeNotifier {
   }) async {
     await load();
     records.insert(0, r);
+    _structureChanged();
     await _save();
     watch(r, source, destination: destination);
     return r;
   }
 
   /// Starts polling [r] over [source] (re-attach after a restart or a drop).
-  void watch(TransferRecord r, SshRemoteOps source, {SshConnection? destination}) {
+  void watch(
+    TransferRecord r,
+    SshRemoteOps source, {
+    SshConnection? destination,
+  }) {
     _watching[r.id] = _Watch(source, destination);
     _failures.remove(r.id);
     _timer ??= Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
+    r.changed();
     notifyListeners();
     unawaited(_poll(r));
   }
 
+  /// A poll that takes longer counts as a failed one.
+  static const pollTimeout = Duration(seconds: 10);
+
   /// Polls every watched running transfer once.
   Future<void> pollOnce() async {
-    for (final r in List.of(records)) {
-      if (r.isRunning && _watching.containsKey(r.id)) await _poll(r);
-    }
+    // In parallel: one stalled host must not hold up the other copies.
+    await Future.wait([
+      for (final r in List.of(records))
+        if (r.isRunning && _watching.containsKey(r.id)) _poll(r),
+    ]);
     if (_watching.isEmpty) {
       _timer?.cancel();
       _timer = null;
@@ -209,23 +299,30 @@ class TransfersController extends ChangeNotifier {
     if (w == null || !r.isRunning) return;
     final DetachedProgress p;
     try {
-      p = await w.source.pollDetachedTransfer(r.job);
+      p = await w.source.pollDetachedTransfer(r.job).timeout(pollTimeout);
     } on Object catch (e) {
       // One failed poll is a blip; after a few the connection is gone and the
       // copy keeps running until it is re-attached.
       final n = (_failures[r.id] ?? 0) + 1;
       if (n < _maxFailures) {
         _failures[r.id] = n;
-        r.message = 'Connection unstable.';
+        _publish(r, () => r.message = 'Connection unstable.');
       } else {
         _failures.remove(r.id);
         _watching.remove(r.id);
-        r.message = 'Connection lost ($e). The copy keeps running; re-attach.';
+        _publish(
+          r,
+          () => r.message =
+              'Connection lost ($e). The copy keeps running; re-attach.',
+        );
+        // Watched state flipped even when the text did not.
+        r.changed();
       }
-      notifyListeners();
       return;
     }
     _failures.remove(r.id);
+    final before = r._signature;
+    final status = r.status;
     switch (p.status) {
       case DetachedStatus.running:
         r
@@ -250,8 +347,9 @@ class TransfersController extends ChangeNotifier {
       case DetachedStatus.died:
         r
           ..status = TransferStatus.died
-          ..message = 'The copy stopped without finishing (host restarted?). '
-              'Retry resumes it.';
+          ..message =
+              'The copy stopped without finishing (host restarted?). '
+              'Retry resumes it.${p.tail.isEmpty ? '' : '\n${p.tail}'}';
         await _finish(r, w);
       case DetachedStatus.gone:
         r
@@ -259,8 +357,8 @@ class TransfersController extends ChangeNotifier {
           ..message = 'The transfer folder is gone from the source host.';
         _watching.remove(r.id);
     }
-    await _save();
-    notifyListeners();
+    if (!r.isRunning) await _save();
+    _settle(r, before, status);
   }
 
   Future<void> _finish(TransferRecord r, _Watch w) async {
@@ -282,8 +380,7 @@ class TransfersController extends ChangeNotifier {
   Future<void> cancel(TransferRecord r) async {
     final w = _watching[r.id];
     if (w == null) {
-      r.message = 'Not connected; re-attach first.';
-      notifyListeners();
+      _publish(r, () => r.message = 'Not connected; re-attach first.');
       return;
     }
     await w.source.cancelDetachedTransfer(r.job);
@@ -295,19 +392,21 @@ class TransfersController extends ChangeNotifier {
   Future<void> remove(TransferRecord r) async {
     _watching.remove(r.id);
     records.remove(r);
+    _structureChanged();
     await _save();
-    notifyListeners();
   }
 
   Future<void> clearFinished() async {
     records.removeWhere((r) => !r.isRunning);
+    _structureChanged();
     await _save();
-    notifyListeners();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    if (_saveTimer != null) unawaited(flushSave());
+    structure.dispose();
     super.dispose();
   }
 }

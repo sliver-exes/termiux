@@ -95,7 +95,20 @@ v0.118.3):
     Listener.onRemoteCopy() so the app can refuse it or tell the user, while
     the selection Copy action keeps using onCopyTextToClipboard(). Marked
     "PATCH".
-18. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+18. terminal/TerminalBuffer.java: blockSet() clears the line-wrap flag of a row
+    it blanks to the right edge, so an erased row is not glued to the next one
+    on reflow or copy (termux-app commit 47c473f). Marked "PATCH".
+19. terminal/TerminalRow.java: mSpaceUsed is an int, not a short, so very wide
+    rows cannot overflow it (termux-app commit 5532cc4). Marked "PATCH".
+20. terminal/TerminalColors.java: each instance keeps its own mDefaultColors,
+    copied from the static COLOR_SCHEME when it is created, and reset() uses
+    them, so one tab can change its palette without touching the others
+    (RemoteTerminalSession.setDefaultColors). Marked "PATCH".
+21. view/TerminalView.java: the cursor blinker runs only while the view is
+    attached and shown (it is restarted when it is shown again), and the
+    accessibility content description is set at most once per 500 ms.
+    Marked "PATCH".
+22. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

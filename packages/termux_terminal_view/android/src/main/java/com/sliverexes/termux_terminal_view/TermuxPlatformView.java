@@ -26,7 +26,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
-import com.termux.terminal.TerminalColors;
 import com.termux.view.TerminalRenderer;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
@@ -53,8 +52,11 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     private static final String TAG = "TermuxPlatformView";
     private static final int BELL_NONE = 0, BELL_VIBRATE = 1, BELL_VISUAL = 2;
+    private static final long BELL_MIN_GAP_MS = 250;
+    /** At most one remote (OSC 52) clipboard write per this time; the rest are dropped. */
+    private static final long OSC52_MIN_GAP_MS = 1000;
     private static final int MOD_OFF = 0, MOD_LOCKED = 2;
-    private static final Pattern URL_PATTERN = Pattern.compile("(?:https?|ftp|ssh|git|file)://[^\\s\"'<>`]+");
+    private static final Pattern URL_PATTERN = Pattern.compile("(?:https?|ftp|ssh|git|file)://[^\\s\"'<>`]{1,2048}");
 
     private final Context context;
     private final MethodChannel channel;
@@ -70,8 +72,10 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private int cursorStyle = TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK;
     private int cursorBlinkRate = 0;
     private int bellMode = BELL_VIBRATE;
+    private long lastBellUptime = -BELL_MIN_GAP_MS;
     private boolean charBasedInput = true;
     private boolean allowOsc52 = true;
+    private long lastOsc52Uptime = -OSC52_MIN_GAP_MS;
     private int ctrlState = MOD_OFF, altState = MOD_OFF;
     private boolean disposed = false;
 
@@ -106,7 +110,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         view.setOnCreateContextMenuListener(this::onCreateContextMenu);
 
         if (params != null) applyConfig(params, true);
-        view.setTextSize(Math.round(fontSizeDp * density));
+        view.removeCallbacks(applyFontSize);
+        appliedTextPx = Math.round(fontSizeDp * density);
+        view.setTextSize(appliedTextPx);
         view.attachSession(session);
         applyCursorBlink();
     }
@@ -130,10 +136,25 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         return (Map<String, Object>) o;
     }
 
+    /** Pinch steps arrive in bursts; each size change reflows the whole scrollback, so apply the last one once. */
+    private static final long FONT_DEBOUNCE_MS = 120;
+    private int appliedTextPx = -1;
+    // A method reference, not a lambda: a lambda body may not name the blank final field `view` in an initializer.
+    private final Runnable applyFontSize = this::applyFontSizeNow;
+
+    private void applyFontSizeNow() {
+        if (disposed) return;
+        int px = Math.round(fontSizeDp * density);
+        if (px == appliedTextPx) return;
+        appliedTextPx = px;
+        view.setTextSize(px);
+        view.invalidate();
+    }
+
     private void setFontSize(double dp) {
         fontSizeDp = (float) dp;
-        view.setTextSize(Math.round(fontSizeDp * density));
-        view.invalidate();
+        view.removeCallbacks(applyFontSize);
+        view.postDelayed(applyFontSize, FONT_DEBOUNCE_MS);
     }
 
     private void setTypeface(String assetKey) {
@@ -149,20 +170,21 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     }
 
     private void setColors(Map<String, Object> c) {
-        int[] scheme = TerminalColors.COLOR_SCHEME.mDefaultColors;
+        int[] scheme = session.getDefaultColors();
         Object palette = c.get("palette");
         if (palette instanceof List) {
             List<?> l = (List<?>) palette;
-            for (int i = 0; i < l.size() && i < 16; i++) scheme[i] = ((Number) l.get(i)).intValue();
+            for (int i = 0; i < l.size() && i < 16; i++) {
+                if (l.get(i) instanceof Number) scheme[i] = ((Number) l.get(i)).intValue();
+            }
         }
         if (c.get("foreground") instanceof Number) scheme[TextStyle.COLOR_INDEX_FOREGROUND] = ((Number) c.get("foreground")).intValue();
         if (c.get("background") instanceof Number) scheme[TextStyle.COLOR_INDEX_BACKGROUND] = ((Number) c.get("background")).intValue();
         if (c.get("cursor") instanceof Number) scheme[TextStyle.COLOR_INDEX_CURSOR] = ((Number) c.get("cursor")).intValue();
-        TerminalEmulator emulator = session.getEmulator();
-        if (emulator != null) {
-            emulator.mColors.reset();
-            view.onScreenUpdated();
-        }
+        session.setDefaultColors(scheme);
+        // Tabs without a view keep their own copy: a theme change reaches them here.
+        SessionRegistry.applyColorsToDetached(scheme);
+        if (session.getEmulator() != null) view.onScreenUpdated();
     }
 
     private void setCursorStyle(int style) {
@@ -340,6 +362,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     @Override
     public void onRemoteCopy(String text) {
         if (!allowOsc52 || text == null || text.isEmpty()) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastOsc52Uptime < OSC52_MIN_GAP_MS) {
+            Log.w(TAG, "Dropped an OSC 52 clipboard write (" + text.length() + " chars): more than one per second");
+            return;
+        }
+        lastOsc52Uptime = now;
         if (copyToClipboard(text)) emit("remoteCopied", text.length());
     }
 
@@ -388,7 +416,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         view.unsetStoredSelectedText();
         LinkedHashSet<String> found = new LinkedHashSet<>();
         Matcher m = URL_PATTERN.matcher(transcriptText());
-        while (m.find()) found.add(m.group().replaceAll("[.,;:!?)\\]]+$", ""));
+        while (m.find()) {
+            String url = m.group();
+            int end = url.length();
+            while (end > 0 && ".,;:!?)]".indexOf(url.charAt(end - 1)) >= 0) end--;
+            found.add(url.substring(0, end));
+        }
         final List<String> urls = new ArrayList<>(found);
         java.util.Collections.reverse(urls); // newest first
         if (urls.isEmpty()) {
@@ -418,6 +451,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     @Override
     public void dispose() {
         disposed = true;
+        view.removeCallbacks(applyFontSize);
         channel.setMethodCallHandler(null);
         view.setTerminalCursorBlinkerState(false, false);
         if (sessionId != null) {
@@ -459,6 +493,10 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     @Override
     public void onBell(@NonNull TerminalSession s) {
+        // Same minimum gap as Termux's BellHandler: a BEL flood must not queue binder calls.
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastBellUptime < BELL_MIN_GAP_MS) return;
+        lastBellUptime = now;
         if (bellMode == BELL_VIBRATE) {
             Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vib != null && vib.hasVibrator()) {

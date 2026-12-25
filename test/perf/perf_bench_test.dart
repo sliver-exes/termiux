@@ -9,11 +9,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:termiux/core/ui/glass_chrome.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/testing/fakes.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/connections/connections_tab.dart';
 import 'package:termiux/view/sftp/sftp_screen.dart';
 import 'package:termiux/view/terminal/terminal_pane.dart';
@@ -187,7 +187,7 @@ void main() {
         shells.add(shell);
       }
     });
-    await tester.pumpWidget(_app(const ConnectionsTab()));
+    await tester.pumpWidget(_app(const Scaffold(body: ConnectionsTab())));
     await tester.pump(const Duration(milliseconds: 400));
     _startCount();
     final us = await _pumps(
@@ -292,10 +292,10 @@ void main() {
     );
   });
 
-  testWidgets('sheet open (glass sheet)', (tester) async {
+  testWidgets('sheet open (B sheet)', (tester) async {
     await tester.pumpWidget(
       launcher(
-        (c) => showGlassSheet<void>(
+        (c) => showBSheet<void>(
           context: c,
           builder: (_) => Column(
             mainAxisSize: MainAxisSize.min,

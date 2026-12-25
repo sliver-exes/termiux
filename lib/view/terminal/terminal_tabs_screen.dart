@@ -6,11 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:termiux/app/services.dart';
 import 'package:termiux/core/settings/terminal_behavior.dart';
 import 'package:termiux/core/terminal/shortcuts.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_screens.dart';
 import 'package:termiux/view/session/session_top_bar.dart';
@@ -132,7 +137,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
       // No recents: plain list.
     }
     if (!mounted) return;
-    final picked = await showTxSheet<Host>(
+    final picked = await showBSheet<Host>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -157,7 +162,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
 
   Future<void> _snippets(AppSession s) async {
     final snippets = Services.instance.snippets.list();
-    final picked = await showTxSheet<String>(
+    final picked = await showBSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => snippets.isEmpty
@@ -167,9 +172,7 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'No snippets yet. Add them in Vaults > Snippets.',
-                  ),
+                  const Text('No snippets yet. Add them in Vaults > Snippets.'),
                   const SizedBox(height: 12),
                   FilledButton(
                     key: const Key('newSnippet'),
@@ -186,22 +189,21 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
                 ],
               ),
             )
-          : ListView(
-              shrinkWrap: true,
-              children: [
-                for (final sn in snippets)
-                  ListTile(
-                    key: Key('snippet_${sn.label}'),
-                    leading: const TxLeading(Icons.code_rounded),
-                    title: Text(sn.label),
-                    subtitle: Text(
-                      sn.command,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => Navigator.pop(ctx, sn.command),
-                  ),
-              ],
+          // A few snippets shrink to their height; a long list is lazy and
+          // fills the sheet.
+          : ListView.builder(
+              shrinkWrap: snippets.length <= 8,
+              itemCount: snippets.length,
+              itemBuilder: (_, i) {
+                final sn = snippets[i];
+                return BRow(
+                  key: Key('snippet_${sn.label}'),
+                  leading: const Icon(Icons.code_rounded),
+                  title: sn.label,
+                  subtitle: sn.command,
+                  onTap: () => Navigator.pop(ctx, sn.command),
+                );
+              },
             ),
     );
     if (picked != null && s.isLive) {
@@ -209,121 +211,161 @@ class _TerminalTabsScreenState extends State<TerminalTabsScreen>
     }
   }
 
+  // The pane is cached per session id and handed back as the same widget
+  // instance, so manager notifications (selection, status) rebuild only the
+  // tab strip and never the terminal subtree.
+  Widget? _pane;
+  String? _paneId;
+
+  void _reconnectCurrent() {
+    final s = _current;
+    if (s != null) unawaited(_reconnect(s));
+  }
+
+  Widget _paneFor(AppSession s) {
+    if (_paneId != s.id || _pane == null) {
+      _paneId = s.id;
+      _pane = TerminalPane(
+        key: ValueKey(s.id),
+        session: s,
+        onReconnect: _reconnectCurrent,
+      );
+    }
+    return _pane!;
+  }
+
+  Widget _topBar(AppSession current) => SessionTopBar(
+    sessions: _manager.sessions,
+    selected: current,
+    onSelect: (s) {
+      if (s.id != current.id) {
+        unawaited(HapticFeedback.selectionClick());
+      }
+      unawaited(showSession(context, s));
+    },
+    onClose: _closeTab,
+    onAdd: () => unawaited(_newTab()),
+    menu: PopupMenuButton<String>(
+      key: const Key('terminalMenu'),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
+      onSelected: (v) {
+        switch (v) {
+          case 'password':
+            _pastePassword(current);
+          case 'snippets':
+            unawaited(_snippets(current));
+          case 'sftp':
+            unawaited(openSftp(context, current.host, forceNew: true));
+          case 'disconnect':
+            unawaited(_closeTab(current));
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'password',
+          child: BMenuRow(Icons.key_rounded, 'Paste saved password'),
+        ),
+        PopupMenuItem(
+          value: 'snippets',
+          child: BMenuRow(Icons.code_rounded, 'Snippets'),
+        ),
+        PopupMenuItem(
+          value: 'sftp',
+          child: BMenuRow(Icons.folder_rounded, 'SFTP for this host'),
+        ),
+        PopupMenuItem(
+          value: 'disconnect',
+          child: BMenuRow(Icons.link_off_rounded, 'Disconnect'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _manager,
-      builder: (context, _) {
-        final current = _current;
-        if (current == null) {
-          return const Scaffold(
-            body: EmptyState(
-              icon: Icons.terminal_rounded,
-              title: 'No open terminals',
-              text: 'Open a host from the Vault to start one.',
+    return Scaffold(
+      // The pane lays the terminal out once per keyboard open/close itself.
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ListenableBuilder(
+              listenable: _manager,
+              builder: (context, _) {
+                final current = _current;
+                return current == null
+                    ? const SizedBox.shrink()
+                    : _topBar(current);
+              },
             ),
-          );
-        }
-        final theme = Theme.of(context);
-        return Scaffold(
-          // The pane lays the terminal out once per keyboard open/close itself.
-          resizeToAvoidBottomInset: false,
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                SessionTopBar(
-                  sessions: _manager.sessions,
-                  selected: current,
-                  onSelect: (s) {
-                    if (s.id != current.id) {
-                      unawaited(HapticFeedback.selectionClick());
-                    }
-                    unawaited(showSession(context, s));
-                  },
-                  onClose: _closeTab,
-                  onAdd: () => unawaited(_newTab()),
-                  menu: PopupMenuButton<String>(
-                    key: const Key('terminalMenu'),
-                    padding: EdgeInsets.zero,
-                    iconSize: 20,
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'password':
-                          _pastePassword(current);
-                        case 'snippets':
-                          unawaited(_snippets(current));
-                        case 'sftp':
-                          unawaited(
-                            openSftp(context, current.host, forceNew: true),
-                          );
-                        case 'disconnect':
-                          unawaited(_closeTab(current));
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'password',
-                        child: TxMenuRow(
-                          Icons.key_rounded,
-                          'Paste saved password',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'snippets',
-                        child: TxMenuRow(Icons.code_rounded, 'Snippets'),
-                      ),
-                      PopupMenuItem(
-                        value: 'sftp',
-                        child: TxMenuRow(
-                          Icons.folder_rounded,
-                          'SFTP for this host',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'disconnect',
-                        child: TxMenuRow(Icons.link_off_rounded, 'Disconnect'),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_showHint)
-                  Material(
-                    key: const Key('terminalHint'),
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Long-press to select text, pinch to zoom.',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          IconButton(
-                            key: const Key('terminalHintDismiss'),
-                            tooltip: 'Dismiss',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () => setState(() => _showHint = false),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: TerminalPane(
-                    key: ValueKey(current.id),
-                    session: current,
-                    onReconnect: () => unawaited(_reconnect(current)),
-                  ),
-                ),
-              ],
+            if (_showHint)
+              _TerminalHint(onDismiss: () => setState(() => _showHint = false)),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _manager,
+                builder: (context, _) {
+                  final current = _current;
+                  if (current == null) {
+                    _pane = null;
+                    _paneId = null;
+                    return const BEmptyState(
+                      icon: Icons.terminal_rounded,
+                      title: 'No open terminals',
+                      text: 'Open a host from the Vault to start one.',
+                    );
+                  }
+                  return _paneFor(current);
+                },
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One-time hint under the tab strip: flat surface, hairline underneath.
+class _TerminalHint extends StatelessWidget {
+  const _TerminalHint({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    return Material(
+      key: const Key('terminalHint'),
+      color: b.surf,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: b.line)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpace.screen),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Long-press to select text, pinch to zoom.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall!.copyWith(color: b.fg2),
+                ),
+              ),
+              IconButton(
+                key: const Key('terminalHintDismiss'),
+                tooltip: 'Dismiss',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 18, color: b.fg2),
+                onPressed: onDismiss,
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

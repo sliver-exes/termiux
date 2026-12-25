@@ -69,6 +69,13 @@ public class RemoteTerminalSessionTest {
         assertEquals("hello\nworld", text);
     }
 
+    @Test
+    public void malformedOsc104DoesNotThrowAndLaterOutputIsShown() {
+        session.updateSize(40, 5, 8, 16);
+        session.appendOutput(b("\033]104;abc\007\033]104;999\007\033]104;1;x;2\007ok"), 0, 34);
+        assertEquals("ok", session.getEmulator().getScreen().getTranscriptText());
+    }
+
     private static String repeat(char c, int n) {
         StringBuilder sb = new StringBuilder(n);
         for (int i = 0; i < n; i++) sb.append(c);
@@ -190,6 +197,17 @@ public class RemoteTerminalSessionTest {
     }
 
     @Test
+    public void pendingOutputBeforeLayoutKeepsOnlyTheNewestMebibyte() {
+        byte[] big = new byte[RemoteTerminalSession.MAX_PENDING_BYTES];
+        java.util.Arrays.fill(big, (byte) 'a');
+        session.appendOutput(big, 0, big.length);
+        session.appendOutput(b("\r\nTAIL"), 0, 6);
+        session.updateSize(20, 5, 8, 16);
+        String text = session.getEmulator().getScreen().getTranscriptText();
+        assertTrue(text.trim().endsWith("TAIL"));
+    }
+
+    @Test
     public void resizeReportsNewSize() {
         session.updateSize(20, 5, 8, 16);
         session.updateSize(30, 8, 8, 16);
@@ -216,5 +234,18 @@ public class RemoteTerminalSessionTest {
         assertTrue(e.isCursorKeysApplicationMode());
         assertEquals("\033OA", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, true, false));
         assertEquals("\033[A", KeyHandler.getCode(android.view.KeyEvent.KEYCODE_DPAD_UP, 0, false, false));
+    }
+
+    @Test
+    public void erasingARowClearsItsLineWrapFlag() {
+        TerminalBuffer buffer = new TerminalBuffer(10, 20, 5);
+        buffer.setLineWrap(1);
+        assertTrue(buffer.getLineWrap(1));
+        buffer.blockSet(0, 1, 10, 1, ' ', 0L);
+        assertFalse(buffer.getLineWrap(1));
+        // A partial erase that stops short of the right edge keeps the flag.
+        buffer.setLineWrap(2);
+        buffer.blockSet(0, 2, 5, 1, ' ', 0L);
+        assertTrue(buffer.getLineWrap(2));
     }
 }

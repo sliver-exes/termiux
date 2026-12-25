@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/sync/rclone_config_import.dart';
 import 'package:termiux/sync/sync_engine.dart';
 import 'package:termiux/sync/sync_file_picker.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/sync/vault_sync_engine.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_menu_row.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/records/record_display.dart';
+import 'package:termiux/view/settings/settings_widgets.dart';
 import 'package:termiux/view/settings/sync_dialogs.dart';
 
 String describeSyncAge(DateTime t, DateTime now) {
@@ -44,10 +46,26 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
   @override
   void initState() {
     super.initState();
-    _sub = _engine?.stateChanges.listen((_) {
-      if (mounted) setState(() {});
+    _shown = _engine?.state;
+    _sub = _engine?.stateChanges.listen((next) {
+      // Progress ticks that change nothing on screen skip the rebuild.
+      if (mounted && _differs(_shown, next)) {
+        setState(() => _shown = next);
+      }
     });
   }
+
+  SyncState? _shown;
+
+  static bool _differs(SyncState? a, SyncState b) =>
+      a == null ||
+      a.phase != b.phase ||
+      a.lastSyncAt != b.lastSyncAt ||
+      a.error != b.error ||
+      a.pending != b.pending ||
+      a.needsPassphrase != b.needsPassphrase ||
+      a.heldDeletes != b.heldDeletes ||
+      a.heldBy.join(',') != b.heldBy.join(',');
 
   @override
   void dispose() {
@@ -216,11 +234,11 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
           child: Text('Sync', style: theme.textTheme.titleMedium),
         ),
-        TxCard(
-          tint: s.phase == SyncPhase.error ? context.tx.danger : null,
+        BPanel(
+          tint: s.phase == SyncPhase.error ? context.b.p.bad : null,
           child: ListTile(
             key: const Key('syncStatus'),
-            leading: TxLeading(switch (s.phase) {
+            leading: BLeadingIcon(switch (s.phase) {
               SyncPhase.error => Icons.sync_problem_rounded,
               SyncPhase.syncing => Icons.sync_rounded,
               SyncPhase.idle => Icons.cloud_done_rounded,
@@ -246,72 +264,72 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           ),
         ),
         const SizedBox(height: 12),
-        TxListGroup(
+        SettingsGroup(
           children: [
+            ListTile(
+              key: const Key('syncImportConfig'),
+              leading: const BLeadingIcon(Icons.upload_file_rounded),
+              title: const Text('Import rclone.conf'),
+              subtitle: const Text('Copied to app-private storage'),
+              enabled: !_busy,
+              onTap: _importConfig,
+            ),
+            ListTile(
+              key: const Key('syncRemote'),
+              leading: const BLeadingIcon(Icons.cloud_rounded),
+              title: const Text('Remote and folder'),
+              subtitle: Text(cfg?.label ?? 'Not chosen'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              enabled: !_busy,
+              onTap: _chooseRemote,
+            ),
+            if (cfg != null && !configured) ...[
               ListTile(
-                key: const Key('syncImportConfig'),
-                leading: const TxLeading(Icons.upload_file_rounded),
-                title: const Text('Import rclone.conf'),
-                subtitle: const Text('Copied to app-private storage'),
+                key: const Key('syncCreate'),
+                leading: const BLeadingIcon(Icons.vpn_key_rounded),
+                title: const Text('Create vault (first device)'),
                 enabled: !_busy,
-                onTap: _importConfig,
+                onTap: _create,
               ),
               ListTile(
-                key: const Key('syncRemote'),
-                leading: const TxLeading(Icons.cloud_rounded),
-                title: const Text('Remote and folder'),
-                subtitle: Text(cfg?.label ?? 'Not chosen'),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                key: const Key('syncJoin'),
+                leading: const BLeadingIcon(Icons.login_rounded),
+                title: const Text('Join existing vault'),
                 enabled: !_busy,
-                onTap: _chooseRemote,
+                onTap: _join,
               ),
-              if (cfg != null && !configured) ...[
+            ],
+            if (configured) ...[
+              if (s.needsPassphrase)
                 ListTile(
-                  key: const Key('syncCreate'),
-                  leading: const TxLeading(Icons.vpn_key_rounded),
-                  title: const Text('Create vault (first device)'),
-                  enabled: !_busy,
-                  onTap: _create,
-                ),
-                ListTile(
-                  key: const Key('syncJoin'),
-                  leading: const TxLeading(Icons.login_rounded),
-                  title: const Text('Join existing vault'),
+                  key: const Key('syncRejoin'),
+                  leading: const BLeadingIcon(Icons.login_rounded),
+                  title: const Text('Enter new passphrase'),
                   enabled: !_busy,
                   onTap: _join,
                 ),
-              ],
-              if (configured) ...[
-                if (s.needsPassphrase)
-                  ListTile(
-                    key: const Key('syncRejoin'),
-                    leading: const TxLeading(Icons.login_rounded),
-                    title: const Text('Enter new passphrase'),
-                    enabled: !_busy,
-                    onTap: _join,
-                  ),
-                ListTile(
-                  key: const Key('syncChange'),
-                  leading: const TxLeading(Icons.password_rounded),
-                  title: const Text('Change passphrase'),
-                  enabled: !_busy,
-                  onTap: _change,
-                ),
-                ListTile(
-                  key: const Key('syncForget'),
-                  leading: const TxLeading(Icons.link_off_rounded),
-                  title: const Text("Forget this device's sync"),
-                  enabled: !_busy,
-                  onTap: _forget,
-                ),
-              ],
+              ListTile(
+                key: const Key('syncChange'),
+                leading: const BLeadingIcon(Icons.password_rounded),
+                title: const Text('Change passphrase'),
+                enabled: !_busy,
+                onTap: _change,
+              ),
+              ListTile(
+                key: const Key('syncForget'),
+                leading: const BLeadingIcon(Icons.link_off_rounded),
+                title: const Text("Forget this device's sync"),
+                enabled: !_busy,
+                onTap: _forget,
+              ),
             ],
+          ],
         ),
         if (s.heldDeletes > 0) ...[
           const SizedBox(height: 12),
-          TxCard(
+          BPanel(
             key: const Key('massDeleteGuard'),
-            tint: context.tx.danger,
+            tint: context.b.p.bad,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

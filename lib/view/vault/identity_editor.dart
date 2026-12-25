@@ -20,6 +20,7 @@ class _IdentityEditorState extends State<IdentityEditor>
     with SaveGuard<IdentityEditor> {
   final _services = Services.instance;
   final _form = GlobalKey<FormState>();
+  bool _showPassword = false;
   late final _label = TextEditingController(text: widget.identity?.label);
   late final _user = TextEditingController(text: widget.identity?.username);
   late final _pass = TextEditingController(text: widget.identity?.password);
@@ -91,8 +92,21 @@ class _IdentityEditorState extends State<IdentityEditor>
                   ),
                   TextFormField(
                     controller: _pass,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      suffixIcon: IconButton(
+                        tooltip:
+                            _showPassword ? 'Hide password' : 'Show password',
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
+                      ),
+                    ),
                   ),
                   ChooserField(
                     icon: Icons.key_rounded,

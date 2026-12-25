@@ -391,6 +391,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       label: 'Password',
                       obscureText: !_showPassword,
                       suffix: IconButton(
+                        tooltip:
+                            _showPassword ? 'Hide password' : 'Show password',
                         icon: Icon(
                           _showPassword
                               ? Icons.visibility_off_outlined

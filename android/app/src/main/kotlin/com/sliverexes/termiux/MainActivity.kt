@@ -182,8 +182,13 @@ class MainActivity : FlutterFragmentActivity() {
                     "start" -> {
                         askNotificationPermission()
                         intent.putExtra("count", call.argument<Int>("count") ?: 1)
-                        androidx.core.content.ContextCompat.startForegroundService(this, intent)
-                        result.success(null)
+                        try {
+                            androidx.core.content.ContextCompat.startForegroundService(this, intent)
+                            result.success(null)
+                        } catch (e: IllegalStateException) {
+                            // Android 12+: not allowed to start from the background.
+                            result.error("fgs_not_allowed", e.message, null)
+                        }
                     }
                     "stop" -> {
                         stopService(intent)

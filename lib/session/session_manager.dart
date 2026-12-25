@@ -151,17 +151,20 @@ class SessionManager extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> close(AppSession s) async {
     _reconnectors.remove(s.id)?.dispose();
-    await s.close();
+    // Leave the list first so the UI and the foreground service do not wait
+    // on a dead link; the network close is bounded.
     s.removeListener(_changed);
     _sessions.remove(s);
     _changed();
-  }
-
-  Future<void> closeAll() async {
-    for (final s in List.of(_sessions)) {
-      await close(s);
+    try {
+      await s.close().timeout(const Duration(seconds: 3));
+    } on Object {
+      // Timed out or already gone.
     }
   }
+
+  Future<void> closeAll() =>
+      Future.wait([for (final s in List.of(_sessions)) close(s)]);
 
   void _changed() {
     final live = _sessions

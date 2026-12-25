@@ -296,10 +296,10 @@ async fn run_transfer(
     let remote = shell_quote(&format!("{}@{}:{}", d.username, hostpart, req.dest_path));
     let src = shell_quote(&req.source_path);
     let cmd = if tool == "rsync" {
-        format!("rsync -a -s --no-inc-recursive --info=progress2 -e \"ssh {ssh_opts} -p {}\" {src} {remote}", d.port)
+        format!("rsync -a -s --no-inc-recursive --info=progress2 -e \"ssh {ssh_opts} -p {}\" -- {src} {remote}", d.port)
     } else {
         // scp -O is not forced: modern scp speaks SFTP and needs no remote quoting.
-        format!("scp -r -p {ssh_opts} -P {} {src} {remote}", d.port)
+        format!("scp -r -p {ssh_opts} -P {} -- {src} {remote}", d.port)
     };
     let script = format!(
         "#!/bin/sh\nTMP={tmp}\necho $$ > \"$TMP/pid\"\ntrap 'rm -rf \"$TMP\"' EXIT\ntrap 'exit 143' HUP INT TERM\n{env}{cmd}\nexit $?\n"
@@ -575,7 +575,7 @@ async fn start_detached_inner(
             d.port
         )
     } else {
-        format!("scp -r -p {ssh_opts} -P {} {srcs} {remote}", d.port)
+        format!("scp -r -p {ssh_opts} -P {} -- {srcs} {remote}", d.port)
     };
     let script = detached_script(tmp, &env, &cmd, &ssh_opts, d, matches!(d.auth, DestAuth::Key), marker);
     put_file(source, &format!("{tmp}/run.sh"), script.as_bytes(), true).await?;

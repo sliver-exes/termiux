@@ -186,6 +186,7 @@ class VaultSyncEngine implements SyncEngine {
       final fresh = SyncLocalState()..config = config;
       _local = fresh;
       _key = null;
+      _held = null;
       await stateStore.clear();
       await stateStore.save(_local);
       _emit();
@@ -316,6 +317,7 @@ class VaultSyncEngine implements SyncEngine {
   /// config and everything on the remote stay as they are.
   Future<void> forget() => _locked(() async {
     _key = null;
+    _held = null;
     _local = SyncLocalState();
     await stateStore.clear();
     _emit();
@@ -371,7 +373,11 @@ class VaultSyncEngine implements SyncEngine {
       return result;
     } on Object catch (e) {
       _local.lastError = e is SyncException ? e.message : 'Sync failed: $e';
-      await stateStore.save(_local);
+      try {
+        await stateStore.save(_local);
+      } on Object {
+        // Keep the original error; a failed save must not replace it.
+      }
       rethrow;
     } finally {
       _syncing = false;
@@ -735,6 +741,7 @@ class VaultSyncEngine implements SyncEngine {
   /// kept; the cursor starts empty, so the first sync merges both sides.
   Future<void> _adopt(SyncConfig cfg, VaultHeader h, Uint8List key) async {
     _key = key;
+    _held = null;
     await stateStore.writeKey(key);
     _local = SyncLocalState()
       ..config = cfg

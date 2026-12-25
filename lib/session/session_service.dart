@@ -12,6 +12,7 @@ class SessionServiceBridge {
   final bool? enabled;
   static const _channel = MethodChannel('termiux/session_service');
   int _last = 0;
+  DateTime? _failedAt;
 
   bool get _on => enabled ?? Platform.isAndroid;
 
@@ -37,6 +38,13 @@ class SessionServiceBridge {
     if (!_on || liveSessions == _last) {
       return;
     }
+    // After a refused start, retry at most every 30 s, not on every change.
+    final failed = _failedAt;
+    if (_last == -1 &&
+        failed != null &&
+        DateTime.now().difference(failed) < const Duration(seconds: 30)) {
+      return;
+    }
     _last = liveSessions;
     _invoke(liveSessions > 0 ? 'start' : 'stop', <String, Object?>{
       'count': liveSessions,
@@ -52,6 +60,7 @@ class SessionServiceBridge {
       // Notification permission refused: keep going without the service, and
       // let the next update try again.
       _last = -1;
+      _failedAt = DateTime.now();
     }
   }
 }

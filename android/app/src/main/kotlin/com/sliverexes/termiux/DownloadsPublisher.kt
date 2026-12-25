@@ -27,7 +27,7 @@ class DownloadsPublisher(private val context: Context) {
     class Published(val name: String, val uri: String, val location: String)
     class Entry(val name: String, val uri: String)
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "termiux-downloads").apply { isDaemon = true } }
 
     fun publish(
         tempPath: String,

@@ -112,12 +112,19 @@ class FolderDownloadSink implements DownloadSink {
 }
 
 class _DirectTarget implements DownloadTarget {
-  _DirectTarget(this.localPath);
+  _DirectTarget(this._finalPath) : localPath = '$_finalPath.termiux-part';
+  final String _finalPath;
+
+  /// The transfer writes here, so a failed or cancelled download never
+  /// touches an existing file of the same name.
   @override
   final String localPath;
 
   @override
-  Future<String> commit() async => localPath;
+  Future<String> commit() async {
+    await File(localPath).rename(_finalPath);
+    return _finalPath;
+  }
 
   @override
   Future<void> abort() async {

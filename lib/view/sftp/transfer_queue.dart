@@ -76,7 +76,11 @@ class TransferQueue extends ChangeNotifier {
             next._update(() => next.state = JobState.cancelled);
           } else {
             next._update(() => next.state = JobState.done);
-            onJobDone?.call(next);
+            try {
+              onJobDone?.call(next);
+            } on Object {
+              // A failing refresh must not turn a finished transfer into a failed one.
+            }
           }
         } on Object catch (e) {
           next._update(() {

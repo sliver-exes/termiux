@@ -78,13 +78,18 @@ class AppSession extends ChangeNotifier {
   Timer? _resizeTimer;
   (int, int)? _sentSize;
 
+  /// The latest size reported by the visible view (xterm or native Termux),
+  /// used to open a reconnected shell at the right size.
+  (int, int)? lastViewSize;
+
   /// Sends the SSH window-change once the view size has settled (about
   /// 120 ms), not on every frame of the keyboard animation. The same size is
   /// never sent twice.
   void resizePty(int cols, int rows) {
+    lastViewSize = (cols, rows);
     _resizeTimer?.cancel();
     _resizeTimer = Timer(const Duration(milliseconds: 120), () {
-      if (_sentSize == (cols, rows)) return;
+      if (status == SessionStatus.closed || _sentSize == (cols, rows)) return;
       _sentSize = (cols, rows);
       shell?.resize(cols, rows);
     });
@@ -221,6 +226,13 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows [text] in the terminal as if the remote side had sent it, and keeps
+  /// it in the raw history so the native Termux view gets it too.
+  void writeLocal(String text) {
+    terminal.write(text);
+    _recordRaw(Uint8List.fromList(utf8.encode(text)));
+  }
+
   /// Updates the auto-reconnect progress; [error] replaces the banner text.
   void setReconnect(ReconnectState state, {String? error}) {
     reconnect = state;
@@ -235,6 +247,7 @@ class AppSession extends ChangeNotifier {
     }
     _generation++;
     status = SessionStatus.closed;
+    _resizeTimer?.cancel();
     await _out?.cancel();
     try {
       await shell?.close();

@@ -23,6 +23,9 @@ public final class RemoteTerminalSession extends TerminalSession {
 
     private final Listener mListener;
     private boolean mAlive = true;
+    /** Writes made inside {@link #batchInput(Runnable)}, delivered as one chunk when the outermost batch ends. */
+    private ByteArrayOutputStream mBatch;
+    private int mBatchDepth;
     /** Output that arrived before the view measured itself (the emulator needs a size first). */
     private ByteArrayOutputStream mPending = new ByteArrayOutputStream();
 
@@ -77,9 +80,28 @@ public final class RemoteTerminalSession extends TerminalSession {
     @Override
     public void write(byte[] data, int offset, int count) {
         if (!mAlive || count <= 0) return;
+        if (mBatch != null) {
+            mBatch.write(data, offset, count);
+            return;
+        }
         byte[] copy = new byte[count];
         System.arraycopy(data, offset, copy, 0, count);
         mListener.onInput(copy);
+    }
+
+    /** Collects everything written by {@code r} and sends it to the listener as one chunk, even if {@code r} throws. */
+    @Override
+    public void batchInput(Runnable r) {
+        if (mBatchDepth++ == 0) mBatch = new ByteArrayOutputStream();
+        try {
+            r.run();
+        } finally {
+            if (--mBatchDepth == 0) {
+                byte[] all = mBatch.toByteArray();
+                mBatch = null;
+                if (all.length > 0) mListener.onInput(all);
+            }
+        }
     }
 
     /** Marks the session ended (remote closed); input is dropped afterwards. */

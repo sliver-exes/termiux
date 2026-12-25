@@ -26,9 +26,11 @@ class SettledKeyboardInset extends StatefulWidget {
   builder;
   final Duration settleDelay;
 
-  /// Last keyboard height seen at rest, to size the terminal at the start of
-  /// the next opening animation.
-  static double? lastOpenInset;
+  /// Last keyboard height seen at rest per orientation, to size the terminal
+  /// at the start of the next opening animation. The keyboard is a different
+  /// height in portrait and landscape, so one value would be wrong after a
+  /// rotation.
+  static final Map<Orientation, double> lastOpenInsets = {};
 
   @override
   State<SettledKeyboardInset> createState() => _SettledKeyboardInsetState();
@@ -39,6 +41,7 @@ class _SettledKeyboardInsetState extends State<SettledKeyboardInset> {
   double _prevRaw = 0;
   bool _primed = false;
   Timer? _timer;
+  Orientation _orientation = Orientation.portrait;
 
   @override
   void dispose() {
@@ -49,7 +52,7 @@ class _SettledKeyboardInsetState extends State<SettledKeyboardInset> {
   void _settle(double value) {
     _settled = value;
     if (value > 0) {
-      SettledKeyboardInset.lastOpenInset = value;
+      SettledKeyboardInset.lastOpenInsets[_orientation] = value;
     }
   }
 
@@ -67,8 +70,9 @@ class _SettledKeyboardInsetState extends State<SettledKeyboardInset> {
     }
     // First frame of an animation that starts at rest: take the target now.
     if (_prevRaw == _settled) {
-      if (raw > _prevRaw && SettledKeyboardInset.lastOpenInset != null) {
-        _settle(SettledKeyboardInset.lastOpenInset!);
+      final known = SettledKeyboardInset.lastOpenInsets[_orientation];
+      if (raw > _prevRaw && known != null) {
+        _settle(known);
       } else if (raw < _prevRaw) {
         _settle(0);
       }
@@ -86,6 +90,7 @@ class _SettledKeyboardInsetState extends State<SettledKeyboardInset> {
 
   @override
   Widget build(BuildContext context) {
+    _orientation = MediaQuery.orientationOf(context);
     _track(MediaQuery.viewInsetsOf(context).bottom);
     return widget.builder(context, _prevRaw, _settled);
   }

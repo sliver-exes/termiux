@@ -49,7 +49,9 @@ class SessionServiceBridge {
     } on MissingPluginException {
       // Native side not present: sessions just live as long as the app does.
     } on PlatformException {
-      // Notification permission refused: keep going without the service.
+      // Notification permission refused: keep going without the service, and
+      // let the next update try again.
+      _last = -1;
     }
   }
 }

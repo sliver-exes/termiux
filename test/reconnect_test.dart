@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -254,6 +255,30 @@ void main() {
         expect(r.conn.done, completes); // old connection closed
       },
     );
+
+    test('the marker reaches the raw output and the view size is reused', () async {
+      final r = _Rig();
+      await r.connect();
+      r.session.resizePty(120, 40); // what the native Termux view reports
+      await r.conn.close();
+      await _pump();
+      r.timers.last.fire();
+      await _pump();
+
+      expect(r.connector.calls.single, (120, 40));
+      final raw = r.session.rawHistory.expand((c) => c).toList();
+      expect(utf8.decode(raw), contains('[reconnected]'));
+    });
+
+    test('closing the session cancels a pending resize', () async {
+      final r = _Rig();
+      await r.connect();
+      r.session.resizePty(50, 20);
+      await r.session.close();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+
+      expect(r.shell.resizes, isNot(contains((50, 20))));
+    });
 
     test('a second drop after success reconnects again', () async {
       final r = _Rig();

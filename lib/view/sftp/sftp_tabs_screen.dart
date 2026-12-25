@@ -7,6 +7,8 @@ import 'package:termiux/data/models/host.dart';
 import 'package:termiux/session/app_session.dart';
 import 'package:termiux/session/session_manager.dart';
 import 'package:termiux/sftp/sftp_client.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
 import 'package:termiux/view/connect/connect_flow.dart';
 import 'package:termiux/view/session/session_kind_icon.dart';
 import 'package:termiux/view/session/session_screens.dart';
@@ -93,18 +95,21 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
                   'destination host.',
                 ),
               )
-            : ListView(
-                shrinkWrap: true,
-                children: [
-                  const ListTile(title: Text('Send to')),
-                  for (final s in others)
-                    ListTile(
-                      key: Key('sendTo_${s.id}'),
-                      leading: TxLeading(sessionKindIcon(s.kind)),
-                      title: Text('${s.title}:${s.sftpPath}'),
-                      onTap: () => Navigator.pop(ctx, s),
-                    ),
-                ],
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ListTile(title: Text('Send to')),
+                    for (final s in others)
+                      BRow(
+                        key: Key('sendTo_${s.id}'),
+                        leading: Icon(sessionKindIcon(s.kind)),
+                        title: '${s.title}:${s.sftpPath}',
+                        mono: true,
+                        onTap: () => Navigator.pop(ctx, s),
+                      ),
+                  ],
+                ),
               ),
       ),
     );
@@ -120,29 +125,31 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _manager,
-      builder: (context, _) {
-        final sessions = _manager.sftps;
-        final current = _current;
-        if (current == null) {
-          return const Scaffold(
-            body: EmptyState(
+    // The Scaffold is built once; only the body follows the session list.
+    return Scaffold(
+      body: ListenableBuilder(
+        listenable: _manager,
+        builder: (context, _) {
+          final sessions = _manager.sftps;
+          final current = _current;
+          if (current == null) {
+            return const EmptyState(
               icon: Icons.folder_rounded,
               title: 'No open SFTP tabs',
               text: 'Open a host from the Vault to browse its files.',
-            ),
-          );
-        }
-        final theme = Theme.of(context);
-        return Scaffold(
-          body: SafeArea(
+            );
+          }
+          final b = context.b;
+          return SafeArea(
             // The SFTP screen places its toolbar under the status bar itself.
             top: false,
             child: Column(
               children: [
-                ColoredBox(
-                  color: theme.colorScheme.surfaceContainerHigh,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: b.surf,
+                    border: Border(bottom: BorderSide(color: b.line)),
+                  ),
                   child: SafeArea(
                     bottom: false,
                     child: SessionTopBar(
@@ -160,18 +167,18 @@ class _SftpTabsScreenState extends State<SftpTabsScreen>
                     context: context,
                     removeTop: true,
                     child: IndexedStack(
-                    index: sessions.indexOf(current),
-                    children: [
-                      for (final s in sessions) _tabBody(s, s == current),
-                    ],
-                  ),
+                      index: sessions.indexOf(current),
+                      children: [
+                        for (final s in sessions) _tabBody(s, s == current),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

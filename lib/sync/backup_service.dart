@@ -681,6 +681,9 @@ class BackupService {
     final writes = <SyncRecord>[];
     final deletes = <String>[];
     for (final r in backup) {
+      // A record type this build does not know cannot be written back as a
+      // typed draft; the store keeps what it has.
+      if (r.type == RecordType.unknown) continue;
       final local = store.get(r.id);
       if (r.deleted) {
         if (local != null && !local.deleted) deletes.add(r.id);
@@ -691,16 +694,20 @@ class BackupService {
       }
     }
     for (final l in store.all()) {
+      if (l.type == RecordType.unknown) continue;
       if (!l.deleted && !byId.containsKey(l.id)) deletes.add(l.id);
     }
     final live = store.all().where((r) => !r.deleted).length;
     if (!confirmed && isMassDelete(deletes.length, live)) {
       throw MassDeleteException(deletes.length);
     }
-    await store.upsertAll([
-      for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
-    ]);
-    await store.deleteAll(deletes);
+    // One write: a failure cannot leave the vault half restored.
+    await store.applyAll(
+      upserts: [
+        for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
+      ],
+      deletes: deletes,
+    );
     return ImportResult(applied: writes.length, deleted: deletes.length);
   }
 

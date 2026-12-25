@@ -58,6 +58,7 @@ class RecordStore {
     VaultCrypto? crypto,
     int Function()? clock,
     Uuid? uuid,
+    this.writeDelay = const Duration(milliseconds: 150),
   }) : _secrets = secrets,
        _crypto = crypto ?? DartVaultCrypto(),
        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -68,6 +69,9 @@ class RecordStore {
   static const _magic = <int>[0x54, 0x4d, 0x58, 0x31]; // "TMX1"
 
   final File file;
+
+  /// Saves made within this window of each other share one file write.
+  final Duration writeDelay;
   final SecretStore _secrets;
   final int Function() _clock;
   final Uuid _uuid;
@@ -85,6 +89,9 @@ class RecordStore {
   late String _deviceId;
   bool _opened = false;
   Future<void> _writeChain = Future<void>.value();
+  // Entries of the file that did not decode (damaged, or from a newer app):
+  // written back unchanged by every save.
+  List<Map<String, Object?>> _rejected = const [];
 
   /// Stable id of this install (random UUID, created once).
   String get deviceId => _deviceId;
@@ -118,8 +125,9 @@ class RecordStore {
     _deviceId = device;
 
     if (fileBytes != null) {
-      final records = await _decrypt(fileBytes);
-      for (final record in records) {
+      final decoded = await _decrypt(fileBytes);
+      _rejected = decoded.rejected;
+      for (final record in decoded.records) {
         _records[record.id] = record;
       }
     }
@@ -177,6 +185,33 @@ class RecordStore {
   /// of them is kept. Returns the stored records in the order of [drafts].
   Future<List<SyncRecord>> upsertAll(Iterable<RecordDraft> drafts) async {
     _checkOpen();
+    final records = _draftRecords(drafts);
+    await _commitAll(records);
+    return records;
+  }
+
+  /// [delete] for many records with a single write of the store file. Ids
+  /// that are unknown or already deleted are skipped.
+  Future<void> deleteAll(Iterable<String> ids) async {
+    _checkOpen();
+    await _commitAll(_tombstones(ids));
+  }
+
+  /// [upsertAll] and [deleteAll] in one write of the store file, so a failure
+  /// can never leave only half of the change. Returns the upserted records.
+  Future<List<SyncRecord>> applyAll({
+    Iterable<RecordDraft> upserts = const [],
+    Iterable<String> deletes = const [],
+  }) async {
+    _checkOpen();
+    final records = _draftRecords(upserts);
+    final written = {for (final r in records) r.id};
+    final tombstones = _tombstones(deletes.where((id) => !written.contains(id)));
+    await _commitAll([...records, ...tombstones]);
+    return records;
+  }
+
+  List<SyncRecord> _draftRecords(Iterable<RecordDraft> drafts) {
     final records = <SyncRecord>[];
     for (final d in drafts) {
       final id = d.id ?? _uuid.v4();
@@ -190,14 +225,10 @@ class RecordStore {
         ),
       );
     }
-    await _commitAll(records);
     return records;
   }
 
-  /// [delete] for many records with a single write of the store file. Ids
-  /// that are unknown or already deleted are skipped.
-  Future<void> deleteAll(Iterable<String> ids) async {
-    _checkOpen();
+  List<SyncRecord> _tombstones(Iterable<String> ids) {
     final tombstones = <SyncRecord>[];
     for (final id in ids.toSet()) {
       final existing = _records[id];
@@ -212,7 +243,7 @@ class RecordStore {
         ),
       );
     }
-    await _commitAll(tombstones);
+    return tombstones;
   }
 
   /// Soft delete: replaces the record with a tombstone. The tombstone keeps
@@ -346,7 +377,10 @@ class RecordStore {
 
   /// Completes when every write started so far has finished (tests use this
   /// before deleting the store directory).
-  Future<void> flush() => _writeChain;
+  Future<void> flush() async {
+    _startWrite();
+    await _writeChain;
+  }
 
   Future<void> close() => _changes.close();
 
@@ -431,17 +465,47 @@ class RecordStore {
     }
   }
 
-  // Serialised so concurrent upserts never interleave file writes.
+  // Saves within [writeDelay] of each other share one file write, which
+  // snapshots the newest state. Every caller gets that write's outcome. Writes
+  // are serialised so they never interleave.
+  Completer<void>? _batch;
+  Timer? _batchTimer;
+
   Future<void> _persist() {
+    var batch = _batch;
+    if (batch == null) {
+      batch = _batch = Completer<void>();
+      _batchTimer = Timer(writeDelay, _startWrite);
+    }
+    return batch.future;
+  }
+
+  void _startWrite() {
+    final batch = _batch;
+    if (batch == null) {
+      return;
+    }
+    _batch = null;
+    _batchTimer?.cancel();
+    _batchTimer = null;
     final next = _writeChain.then((_) => _writeFile());
     _writeChain = next.catchError((Object _) {});
-    return next;
+    next.then(
+      (_) => batch.complete(),
+      onError: (Object e, StackTrace st) => batch.completeError(e, st),
+    );
   }
 
   Future<void> _writeFile() async {
     final records = _records.values.toList(growable: false);
     // JSON encoding of a big vault runs off the UI isolate.
-    final plain = await offload(_encodeRecords, records, size: _estimateSize(records));
+    final rejected = _rejected;
+    final plain = await offload(
+      _encodeRecords,
+      (records, rejected),
+      size: _estimateSize(records) + _estimateRawSize(rejected),
+      threshold: _encodeOffloadThreshold,
+    );
     final sealed = await _crypto.seal(_key, plain);
     final bytes = Uint8List(_magic.length + sealed.length)
       ..setRange(0, _magic.length, _magic)
@@ -458,7 +522,7 @@ class RecordStore {
     await tmp.rename(file.path);
   }
 
-  Future<List<SyncRecord>> _decrypt(Uint8List bytes) async {
+  Future<DecodedRecords> _decrypt(Uint8List bytes) async {
     if (bytes.length < _magic.length + 12 + 16 ||
         !_magic.indexed.every((e) => bytes[e.$1] == e.$2)) {
       throw const FormatException('Not a Termiux store file');
@@ -469,32 +533,60 @@ class RecordStore {
   }
 }
 
-/// Rough JSON size of [records]: a fixed cost per record plus the length of
-/// every top-level string in its data (notes and key material dominate).
+/// Encoding above this size runs off the UI isolate.
+const _encodeOffloadThreshold = 256 * 1024;
+
+/// Approximate JSON size of [records]: a fixed cost per record plus the actual
+/// length of every string in its data (notes and key material dominate),
+/// found by walking nested maps and lists.
 int _estimateSize(List<SyncRecord> records) {
   var n = 0;
   for (final r in records) {
-    n += 200;
-    for (final v in r.data.values) {
-      if (v is String) n += v.length;
-    }
+    n += 200 + _valueSize(r.data);
   }
   return n;
 }
 
-Uint8List _encodeRecords(List<SyncRecord> records) => Uint8List.fromList(
-  utf8.encode(
-    jsonEncode({
-      'v': 1,
-      'records': [for (final r in records) r.toJson()],
-    }),
-  ),
-);
+int _estimateRawSize(List<Map<String, Object?>> raw) {
+  var n = 0;
+  for (final r in raw) {
+    n += 200 + _valueSize(r);
+  }
+  return n;
+}
 
-List<SyncRecord> _decodeRecords(Uint8List plain) {
+int _valueSize(Object? v) {
+  if (v is String) {
+    return v.length + 2;
+  }
+  if (v is Map) {
+    var n = 2;
+    for (final e in v.entries) {
+      n += _valueSize(e.key) + 1 + _valueSize(e.value);
+    }
+    return n;
+  }
+  if (v is List) {
+    var n = 2;
+    for (final e in v) {
+      n += _valueSize(e) + 1;
+    }
+    return n;
+  }
+  return 8;
+}
+
+Uint8List _encodeRecords((List<SyncRecord>, List<Map<String, Object?>>) a) =>
+    Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'v': 1,
+          'records': [for (final r in a.$1) r.toJson(), ...a.$2],
+        }),
+      ),
+    );
+
+DecodedRecords _decodeRecords(Uint8List plain) {
   final json = jsonDecode(utf8.decode(plain)) as Map<String, Object?>;
-  return [
-    for (final r in json['records']! as List)
-      SyncRecord.fromJson(Map<String, Object?>.from(r as Map)),
-  ];
+  return decodeRecordList(json['records']! as List);
 }

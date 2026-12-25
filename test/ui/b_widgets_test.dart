@@ -401,12 +401,17 @@ void main() {
         ],
       ),
     );
-    final one = tester.getSemantics(find.byKey(const Key('r1')));
-    expect(one.hasFlag(SemanticsFlag.isSelected), isTrue);
-    expect(one.hasAction(SemanticsAction.longPress), isTrue);
-    final two = tester.getSemantics(find.byKey(const Key('r2')));
-    expect(two.hasFlag(SemanticsFlag.hasSelectedState), isTrue);
-    expect(two.hasFlag(SemanticsFlag.isSelected), isFalse);
+    final one = tester.getSemantics(find.text('one'));
+    expect(
+      one,
+      isSemantics(
+        hasSelectedState: true,
+        isSelected: true,
+        hasLongPressAction: true,
+      ),
+    );
+    final two = tester.getSemantics(find.text('two'));
+    expect(two, isSemantics(hasSelectedState: true, isSelected: false));
     handle.dispose();
   });
 }

@@ -51,7 +51,11 @@ v0.118.3):
  5. terminal/TerminalRow.java: clear() also resets mLineWrap, so a recycled
     scrollback row is not a wrapped line any more (termux-app commit 72b82e6b,
     PR #5453). Marked "PATCH".
- 6. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 6. terminal/TerminalRow.java: copyInterval() snapshots the cell styles when
+    copying within one row, so insert-character (CSI @) keeps the colours
+    (termux-app PR #5424 by kukirin-ui, issue #5415; not merged upstream).
+    Marked "PATCH".
+ 7. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

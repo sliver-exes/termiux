@@ -32,6 +32,9 @@ class BackupSettings {
 
   /// Automatic backups kept per destination.
   int keep = 30;
+
+  /// Keeps [keep] in 1..365 so rotation never deletes everything or throws.
+  static int clampKeep(int keep) => keep.clamp(1, 365);
   bool localEnabled = true;
 
   /// Chosen folder; null means the default place: Downloads/Termiux/backups
@@ -74,7 +77,7 @@ class BackupSettings {
       (e) => e.name == j['schedule'],
       orElse: () => BackupSchedule.daily,
     );
-    s.keep = (j['keep'] as num?)?.toInt() ?? 30;
+    s.keep = clampKeep((j['keep'] as num?)?.toInt() ?? 30);
     s.localEnabled = j['localEnabled'] as bool? ?? true;
     s.localDir = j['localDir'] as String?;
     s.cloudEnabled = j['cloudEnabled'] as bool? ?? true;
@@ -235,6 +238,7 @@ class BackupService {
 
   Future<void> update(void Function(BackupSettings s) change) async {
     change(settings);
+    settings.keep = BackupSettings.clampKeep(settings.keep);
     await settingsStore.save(settings);
     _changes.add(null);
   }
@@ -365,16 +369,21 @@ class BackupService {
     bool manual = false,
     bool forceLocal = false,
   }) async {
-    final running = _running;
-    if (running != null) {
-      await running;
-    }
-    final run = _runNow(manual: manual, forceLocal: forceLocal);
+    // Serial queue: each run starts after the previous one settles, and the
+    // previous run's failure is not rethrown to this caller.
+    final previous = _running;
+    final run = (previous == null
+        ? _runNow(manual: manual, forceLocal: forceLocal)
+        : previous
+              .then<void>((_) {}, onError: (Object _) {})
+              .then((_) => _runNow(manual: manual, forceLocal: forceLocal)));
     _running = run;
     try {
       return (await run)!;
     } finally {
-      _running = null;
+      if (identical(_running, run)) {
+        _running = null;
+      }
     }
   }
 
@@ -677,7 +686,7 @@ class BackupService {
         if (local != null && !local.deleted) deletes.add(r.id);
       } else if (local == null ||
           local.deleted ||
-          jsonEncode(local.data) != jsonEncode(r.data)) {
+          !_deepEqual(local.data, r.data)) {
         writes.add(r);
       }
     }
@@ -720,4 +729,24 @@ Future<String> defaultLocalBackupDir() async {
   if (Platform.isAndroid) return privateLocalBackupDir();
   final home = Platform.environment['HOME'] ?? '.';
   return p.join(home, 'Documents', 'Termiux', 'backups');
+}
+
+/// Structural equality for decoded JSON values, without re-encoding them.
+bool _deepEqual(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !_deepEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }

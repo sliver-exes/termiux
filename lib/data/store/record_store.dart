@@ -80,8 +80,9 @@ class RecordStore {
   // hands out one event per microtask, which defeats that.
   final StreamController<RecordChange> _changes =
       StreamController<RecordChange>.broadcast(sync: true);
-  late final Uint8List _key;
-  late final String _deviceId;
+  // Not final: open() runs again after an unreadable file is set aside.
+  late Uint8List _key;
+  late String _deviceId;
   bool _opened = false;
   Future<void> _writeChain = Future<void>.value();
 
@@ -312,7 +313,7 @@ class RecordStore {
         rethrow;
       }
       for (final record in applied) {
-        _changes.add(RecordChange(record, fromSync: true));
+        _emit(RecordChange(record, fromSync: true));
       }
     }
     return applied;
@@ -349,6 +350,14 @@ class RecordStore {
 
   Future<void> close() => _changes.close();
 
+  /// Emits unless [close] ran while the write was in flight; the record is
+  /// already on disk then, so a late event must not throw.
+  void _emit(RecordChange change) {
+    if (!_changes.isClosed) {
+      _changes.add(change);
+    }
+  }
+
   // The newest version of [id]: one made earlier in the same batch, else the
   // stored one.
   SyncRecord? _latest(List<SyncRecord> batch, String id) {
@@ -377,7 +386,7 @@ class RecordStore {
       _rollback(record.id, record, previous);
       rethrow;
     }
-    _changes.add(RecordChange(record));
+    _emit(RecordChange(record));
   }
 
   // [_commit] for a batch: memory changes first, one write, then the events.
@@ -399,7 +408,7 @@ class RecordStore {
       rethrow;
     }
     for (final record in records) {
-      _changes.add(RecordChange(record));
+      _emit(RecordChange(record));
     }
   }
 

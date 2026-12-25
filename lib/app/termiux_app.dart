@@ -32,8 +32,8 @@ class _TermiuxAppState extends State<TermiuxApp> {
 
   // Building a theme runs ColorScheme.fromSeed and makes a new ThemeData, so
   // it is only rebuilt when the accent, the dynamic colours or the transparency
-  // setting change; other
-  // preference changes then leave every Theme dependent alone.
+  // setting change; other preference changes then leave every Theme dependent
+  // alone.
   (Object?, ColorScheme?, bool)? _lightKey;
   (Object?, ColorScheme?, bool)? _darkKey;
   ThemeData? _lightTheme;

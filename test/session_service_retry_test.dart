@@ -1,0 +1,37 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:termiux/session/session_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('termiux/session_service');
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('a failed start is retried by the next update with the same count', () async {
+    final calls = <String>[];
+    var fail = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (fail) {
+        fail = false;
+        throw PlatformException(code: 'denied');
+      }
+      return null;
+    });
+    final bridge = SessionServiceBridge(enabled: true);
+
+    bridge.update(1);
+    await Future<void>.delayed(Duration.zero);
+    bridge.update(1);
+    await Future<void>.delayed(Duration.zero);
+    bridge.update(1); // started now, so nothing more to send
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls, ['start', 'start']);
+  });
+}

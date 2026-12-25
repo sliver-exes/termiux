@@ -375,8 +375,22 @@ public final class TerminalView extends View {
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
                 if (text.length() == 0) return;
+                // PATCH (termux-app PR #5510): a multi-line commit (CJK or Gboard clipboard strip) goes out as a
+                // bracketed paste when the application enabled it, so the shell does not run every line at once.
+                if (mEmulator != null && text.length() > 1 && mEmulator.isBracketedPasteMode() && containsLineBreak(text)) {
+                    mEmulator.paste(text.toString());
+                    return;
+                }
                 // PATCH (termux_terminal_view): one IME commit goes out as one chunk, so a multi-line commit is seen (and confirmed) as a whole.
                 mTermSession.batchInput(() -> sendTextToTerminalUnbatched(text));
+            }
+
+            private boolean containsLineBreak(CharSequence text) {
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    if (c == '\n' || c == '\r') return true;
+                }
+                return false;
             }
 
             private void sendTextToTerminalUnbatched(CharSequence text) {

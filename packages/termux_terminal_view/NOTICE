@@ -80,7 +80,12 @@ v0.118.3):
     closing the soft keyboard, or showing a session again, no longer jumps to the
     bottom (termux-app commit 74ab5126, agnostic-apollo, adapted to v0.118.3).
     Marked "PATCH".
-15. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+15. terminal/TerminalEmulator.java: new isBracketedPasteMode(). view/TerminalView.java:
+    an IME commit of more than one character that contains a line break is sent
+    through paste() when the application enabled bracketed paste, so it arrives
+    wrapped in the paste markers (idea from termux-app PR #5510, not merged
+    upstream; here limited to bracketed-paste mode). Marked "PATCH".
+16. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

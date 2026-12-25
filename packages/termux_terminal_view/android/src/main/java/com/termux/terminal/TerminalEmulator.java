@@ -2598,6 +2598,11 @@ public final class TerminalEmulator {
         mSession.write(bracketed ? "\033[200~" + text + "\033[201~" : text);
     }
 
+    /** PATCH (termux_terminal_view): whether the application asked for bracketed paste (DECSET 2004). */
+    public boolean isBracketedPasteMode() {
+        return isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE);
+    }
+
     /** http://www.vt100.net/docs/vt510-rm/DECSC */
     static final class SavedScreenState {
         /** Saved state of the cursor position, Used to implement the save/restore cursor position escape sequences. */

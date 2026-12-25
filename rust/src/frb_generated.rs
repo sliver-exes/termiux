@@ -2627,15 +2627,16 @@ fn wire__crate__api__keys__public_key_of_impl(
     )
 }
 fn wire__crate__api__vault__random_bytes_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "random_bytes",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -2649,10 +2650,12 @@ fn wire__crate__api__vault__random_bytes_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_len = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::vault::random_bytes(api_len))?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, crate::api::error::TxError>((move || {
+                    let output_ok = crate::api::vault::random_bytes(api_len)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -3262,15 +3265,16 @@ fn wire__crate__api__vault__vault_make_key_check_impl(
     )
 }
 fn wire__crate__api__vault__vault_open_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "vault_open",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -3286,23 +3290,26 @@ fn wire__crate__api__vault__vault_open_impl(
             let api_sealed = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, crate::api::error::TxError>((move || {
-                let output_ok = crate::api::vault::vault_open(api_key, api_sealed, api_aad)?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, crate::api::error::TxError>((move || {
+                    let output_ok = crate::api::vault::vault_open(api_key, api_sealed, api_aad)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
 fn wire__crate__api__vault__vault_seal_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "vault_seal",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -3318,10 +3325,12 @@ fn wire__crate__api__vault__vault_seal_impl(
             let api_plain = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, crate::api::error::TxError>((move || {
-                let output_ok = crate::api::vault::vault_seal(api_key, api_plain, api_aad)?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, crate::api::error::TxError>((move || {
+                    let output_ok = crate::api::vault::vault_seal(api_key, api_plain, api_aad)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -4439,6 +4448,7 @@ fn pde_ffi_dispatcher_primary_impl(
         46 => wire__crate__api__common__init_app_impl(port, ptr, rust_vec_len, data_len),
         47 => wire__crate__api__os_detect__parse_os_probe_impl(port, ptr, rust_vec_len, data_len),
         48 => wire__crate__api__keys__public_key_of_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__vault__random_bytes_impl(port, ptr, rust_vec_len, data_len),
         50 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
         51 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
         52 => wire__crate__api__transfer__transfer_cancel_detached_impl(
@@ -4473,6 +4483,8 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         58 => wire__crate__api__vault__vault_create_impl(port, ptr, rust_vec_len, data_len),
         60 => wire__crate__api__vault__vault_derive_key_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__vault__vault_open_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__vault__vault_seal_impl(port, ptr, rust_vec_len, data_len),
         65 => wire__crate__api__vault__vault_unlock_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
@@ -4497,13 +4509,10 @@ fn pde_ffi_dispatcher_sync_impl(
         38 => wire__crate__api__ssh__SshSession_host_key_impl(ptr, rust_vec_len, data_len),
         39 => wire__crate__api__ssh__SshSession_is_closed_impl(ptr, rust_vec_len, data_len),
         42 => wire__crate__api__ssh__evaluate_known_host_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__vault__random_bytes_impl(ptr, rust_vec_len, data_len),
         57 => wire__crate__api__vault__vault_aad_impl(ptr, rust_vec_len, data_len),
         59 => wire__crate__api__vault__vault_default_params_impl(ptr, rust_vec_len, data_len),
         61 => wire__crate__api__vault__vault_is_v2_impl(ptr, rust_vec_len, data_len),
         62 => wire__crate__api__vault__vault_make_key_check_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__vault__vault_open_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__vault__vault_seal_impl(ptr, rust_vec_len, data_len),
         66 => wire__crate__api__vault__vault_verify_key_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }

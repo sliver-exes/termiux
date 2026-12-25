@@ -65,10 +65,10 @@ class RustVaultCrypto implements VaultCrypto {
     Uint8List sealed, {
     Uint8List? aad,
   }) async {
-    // The format byte decides the path, so a record costs one attempt, not
-    // a failed v2 open plus a legacy retry. (A v1 blob whose random nonce
-    // starts with 0x02 is therefore read as v2 and rejected; the format
-    // itself is unchanged.)
+    // The format byte decides the path, so almost every record costs one
+    // attempt. A v1 blob whose random nonce happens to start with 0x02 (1 in
+    // 256) fails the v2 open and is then read by the legacy path, so no
+    // existing record becomes unreadable. The format itself is unchanged.
     if (sealed.isNotEmpty && sealed[0] == _v2Byte) {
       try {
         return await rv.vaultOpen(
@@ -76,8 +76,12 @@ class RustVaultCrypto implements VaultCrypto {
           sealed: sealed,
           aad: aad ?? Uint8List(0),
         );
-      } on TxError catch (e) {
-        throw VaultCryptoException(txErrorMessage(e));
+      } on TxError {
+        try {
+          return await _legacy.open(key, sealed, aad: aad);
+        } on VaultCryptoException {
+          throw const VaultCryptoException('Wrong key or corrupted data');
+        }
       }
     }
     return _legacy.open(key, sealed, aad: aad);

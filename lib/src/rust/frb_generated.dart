@@ -295,7 +295,7 @@ abstract class RustLibApi extends BaseApi {
     String? passphrase,
   });
 
-  Uint8List crateApiVaultRandomBytes({required int len});
+  Future<Uint8List> crateApiVaultRandomBytes({required int len});
 
   Future<SftpHandle> crateApiSftpSftpOpen({required SshSession session});
 
@@ -360,13 +360,13 @@ abstract class RustLibApi extends BaseApi {
 
   Uint8List crateApiVaultVaultMakeKeyCheck({required List<int> key});
 
-  Uint8List crateApiVaultVaultOpen({
+  Future<Uint8List> crateApiVaultVaultOpen({
     required List<int> key,
     required List<int> sealed,
     required List<int> aad,
   });
 
-  Uint8List crateApiVaultVaultSeal({
+  Future<Uint8List> crateApiVaultVaultSeal({
     required List<int> key,
     required List<int> plain,
     required List<int> aad,
@@ -2157,17 +2157,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Uint8List crateApiVaultRandomBytes({required int len}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<Uint8List> crateApiVaultRandomBytes({required int len}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(len, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 49,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_tx_error,
         ),
         constMeta: kCrateApiVaultRandomBytesConstMeta,
         argValues: [len],
@@ -2651,19 +2656,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "vault_make_key_check", argNames: ["key"]);
 
   @override
-  Uint8List crateApiVaultVaultOpen({
+  Future<Uint8List> crateApiVaultVaultOpen({
     required List<int> key,
     required List<int> sealed,
     required List<int> aad,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(key, serializer);
           sse_encode_list_prim_u_8_loose(sealed, serializer);
           sse_encode_list_prim_u_8_loose(aad, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 63,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -2682,19 +2692,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Uint8List crateApiVaultVaultSeal({
+  Future<Uint8List> crateApiVaultVaultSeal({
     required List<int> key,
     required List<int> plain,
     required List<int> aad,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(key, serializer);
           sse_encode_list_prim_u_8_loose(plain, serializer);
           sse_encode_list_prim_u_8_loose(aad, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 64,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,

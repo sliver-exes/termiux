@@ -121,6 +121,7 @@ class _HostPickerSheetState extends State<HostPickerSheet> {
             ),
             Flexible(
               child: ListView.builder(
+                shrinkWrap: true,
                 itemCount: offset + recent.length + rest.length,
                 itemBuilder: (context, i) {
                   if (offset == 1 && i == 0) {

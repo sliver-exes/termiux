@@ -172,10 +172,11 @@ class _HomeScreenState extends State<HomeScreen> {
             key: const Key('sidebar'),
             width: _sidebarWidth,
             decoration: BoxDecoration(
-              color: b.bg,
               border: Border(right: BorderSide(color: b.line)),
             ),
-            child: SafeArea(
+            child: Material(
+              color: b.bg,
+              child: SafeArea(
               child: ListView(
                 children: [
                   Padding(
@@ -218,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
           Expanded(
@@ -298,7 +300,13 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final color = selected ? b.accent : b.fg2;
-    return InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: section.label,
+      excludeSemantics: true,
+      onTap: () => onTap(section),
+      child: InkWell(
       key: Key('sidebar_${section.name}'),
       onTap: () => onTap(section),
       splashFactory: NoSplash.splashFactory,
@@ -337,6 +345,7 @@ class _SidebarItem extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

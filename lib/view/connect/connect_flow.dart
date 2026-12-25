@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
-import 'package:termiux/core/ui/tx_status.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/host.dart';
 import 'package:termiux/data/repositories/app_settings_repository.dart';
 import 'package:termiux/session/app_session.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_button.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
+import 'package:termiux/ui/widgets/b_sheet.dart';
+import 'package:termiux/ui/widgets/b_status_dot.dart';
 import 'package:termiux/view/connect/connect_controller.dart';
 import 'package:termiux/view/terminal/terminal_tabs_screen.dart';
 
@@ -40,7 +44,7 @@ Future<AppSession?> connectSession(
     kind: kind,
     existing: existing,
   );
-  return showTxSheet<AppSession?>(
+  return showBSheet<AppSession?>(
     context: context,
     isScrollControlled: true,
     isDismissible: false,
@@ -86,51 +90,60 @@ class _ConnectSheetState extends State<ConnectSheet> {
       listenable: c,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final b = context.b;
         final host = c.host;
         final name = host.label.isEmpty ? host.address : host.label;
         return PopScope(
           canPop: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              0,
-              20,
-              20 + MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(name, style: theme.textTheme.titleLarge),
-                  Text(
-                    '${host.username.isEmpty ? '' : '${host.username}@'}'
-                    '${host.address}:${host.port}',
-                    style: theme.textTheme.bodySmall,
+          child: BSheet(
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.screen,
+                    AppSpace.s4,
+                    AppSpace.screen,
+                    AppSpace.screen + MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  const SizedBox(height: 16),
-                  for (final s in ConnectStep.values)
-                    _StepRow(step: s, state: c.steps[s]!, sftp: c.kind),
-                  const SizedBox(height: 12),
-                  if (c.prompt != null) _PromptView(c: c, prompt: c.prompt!),
-                  if (c.failed)
-                    _FailureView(
-                      c: c,
-                      onRestart: () => _run(c.restart),
-                      onClose: _close,
-                    ),
-                  if (!c.failed && c.prompt == null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        key: const Key('connectCancel'),
-                        onPressed: _close,
-                        child: const Text('Cancel'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(name, style: theme.textTheme.titleMedium),
+                      Text(
+                        '${host.username.isEmpty ? '' : '${host.username}@'}'
+                        '${host.address}:${host.port}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: AppFont.mono,
+                          color: b.fg3Text,
+                        ),
                       ),
-                    ),
-                ],
+                      const SizedBox(height: AppSpace.s12),
+                      for (final s in ConnectStep.values)
+                        _StepRow(step: s, state: c.steps[s]!, sftp: c.kind),
+                      const SizedBox(height: AppSpace.s12),
+                      if (c.prompt != null)
+                        _PromptView(c: c, prompt: c.prompt!),
+                      if (c.failed)
+                        _FailureView(
+                          c: c,
+                          onRestart: () => _run(c.restart),
+                          onClose: _close,
+                        ),
+                      if (!c.failed && c.prompt == null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            key: const Key('connectCancel'),
+                            onPressed: _close,
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         );
       },
@@ -155,37 +168,40 @@ class _StepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (Widget icon, Color color) = switch (state) {
-      StepStatus.pending => (
-        Icon(Icons.radio_button_unchecked_rounded, size: 20, color: scheme.outline),
-        scheme.outline,
-      ),
-      StepStatus.active => (
-        const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        scheme.onSurface,
-      ),
-      StepStatus.done => (
-        Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary),
-        scheme.onSurface,
-      ),
-      StepStatus.failed => (
-        Icon(Icons.error_rounded, size: 20, color: scheme.error),
-        scheme.error,
-      ),
+    final b = context.b;
+    // Colour plus a text state, so the status is never colour only.
+    final (Color dot, bool glow, String word, Color text) = switch (state) {
+      StepStatus.pending => (b.fg3, false, 'waiting', b.fg3Text),
+      StepStatus.active => (b.accent, true, 'working', b.fg),
+      StepStatus.done => (b.p.ok, false, 'done', b.fg),
+      StepStatus.failed => (b.p.bad, false, 'failed', b.p.bad),
     };
     return Padding(
       key: Key('connectStep_${step.name}_${state.name}'),
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(width: 24, child: Center(child: icon)),
-          const SizedBox(width: 12),
-          Text(_stepLabel(step, sftp), style: TextStyle(color: color)),
+          SizedBox(
+            width: 24,
+            child: Center(child: BStatusDot(dot, glow: glow)),
+          ),
+          const SizedBox(width: AppSpace.s8),
+          Expanded(
+            child: Text(
+              _stepLabel(step, sftp),
+              style: TextStyle(color: text),
+            ),
+          ),
+          Text(
+            word,
+            style: TextStyle(
+              fontFamily: AppFont.mono,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: state == StepStatus.failed ? b.p.bad : b.fg3Text,
+            ),
+          ),
         ],
       ),
     );
@@ -207,13 +223,11 @@ class _FailureView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TxBanner(
+        BPanel(
           key: const Key('connectError'),
-          tone: TxTone.error,
-          child: Text(
-            c.error!,
-            style: TextStyle(color: context.tx.danger),
-          ),
+          tint: context.b.p.bad,
+          padding: const EdgeInsets.all(AppSpace.s12),
+          child: Text(c.error!, style: TextStyle(color: context.b.p.bad)),
         ),
         const SizedBox(height: 12),
         Row(
@@ -225,10 +239,10 @@ class _FailureView extends StatelessWidget {
               child: const Text('Close'),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            BButton(
               key: const Key('connectStartOver'),
+              label: 'Start over',
               onPressed: onRestart,
-              child: const Text('Start over'),
             ),
           ],
         ),
@@ -258,24 +272,25 @@ class _HostKeyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final b = context.b;
+    final bad = b.p.bad;
     if (p.isMismatch) {
-      return TxBanner(
+      return BPanel(
         key: const Key('hostKeyMismatch'),
-        tone: TxTone.error,
-        outlined: true,
+        tint: bad,
+        padding: const EdgeInsets.all(AppSpace.s12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: scheme.error),
+                Icon(Icons.warning_amber_rounded, color: bad),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'HOST KEY HAS CHANGED',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: scheme.error,
+                      color: bad,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -287,27 +302,27 @@ class _HostKeyView extends StatelessWidget {
               'The key of ${p.info.hostPort} is not the one you trusted '
               'before. Someone may be intercepting this connection, or the '
               'server was reinstalled. The connection is blocked.',
-              style: TextStyle(color: context.tx.danger),
+              style: TextStyle(color: bad),
             ),
             const SizedBox(height: 8),
             SelectableText(
               'Trusted: ${p.previous!.fingerprint}\n'
               'Offered: ${p.info.fingerprint}',
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              style: const TextStyle(fontFamily: AppFont.mono, fontSize: 12),
             ),
             const SizedBox(height: 12),
-            FilledButton(
+            BButton(
               key: const Key('hostKeyBlock'),
+              label: 'Block connection',
               onPressed: () => c.answerHostKey(false),
-              child: const Text('Block connection'),
             ),
             TextButton(
               key: const Key('hostKeyReplace'),
-              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              style: TextButton.styleFrom(foregroundColor: bad),
               onPressed: () async {
-                final ok = await showTxDialog<bool>(
+                final ok = await showBDialog<bool>(
                   context: context,
-                  builder: (ctx) => TxDialog(
+                  builder: (ctx) => BDialog(
                     title: const Text('Replace the trusted key?'),
                     content: const Text(
                       'Only do this if you know why the server key changed.',
@@ -321,8 +336,8 @@ class _HostKeyView extends StatelessWidget {
                       FilledButton(
                         key: const Key('replaceConfirm'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: scheme.error,
-                          foregroundColor: scheme.onError,
+                          backgroundColor: bad,
+                          foregroundColor: b.bg,
                         ),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text('Replace key'),
@@ -338,8 +353,9 @@ class _HostKeyView extends StatelessWidget {
         ),
       );
     }
-    return TxBanner(
+    return BPanel(
       key: const Key('hostKeyFirstUse'),
+      padding: const EdgeInsets.all(AppSpace.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -354,7 +370,7 @@ class _HostKeyView extends StatelessWidget {
           SelectableText(
             p.info.fingerprint,
             key: const Key('hostKeyFingerprint'),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            style: const TextStyle(fontFamily: AppFont.mono, fontSize: 13),
           ),
           const SizedBox(height: 12),
           Row(
@@ -366,10 +382,10 @@ class _HostKeyView extends StatelessWidget {
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: 8),
-              FilledButton(
+              BButton(
                 key: const Key('hostKeyTrust'),
+                label: 'Trust',
                 onPressed: () => c.answerHostKey(true),
-                child: const Text('Trust'),
               ),
             ],
           ),
@@ -433,10 +449,10 @@ class _SecretViewState extends State<_SecretView> {
               child: const Text('Cancel'),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            BButton(
               key: const Key('secretSubmit'),
+              label: 'Continue',
               onPressed: () => widget.c.answerSecret(_text.text),
-              child: const Text('Continue'),
             ),
           ],
         ),
@@ -493,11 +509,11 @@ class _KbdViewState extends State<_KbdView> {
               child: const Text('Cancel'),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            BButton(
               key: const Key('kbdSubmit'),
+              label: 'Continue',
               onPressed: () =>
                   widget.c.answerKbd([for (final f in _fields) f.text]),
-              child: const Text('Continue'),
             ),
           ],
         ),

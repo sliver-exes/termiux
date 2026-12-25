@@ -333,7 +333,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
         ],
       ),
     );
-    if (picked == null || picked == _scrollback) {
+    if (!mounted || picked == null || picked == _scrollback) {
       return;
     }
     setState(() => _scrollback = picked);

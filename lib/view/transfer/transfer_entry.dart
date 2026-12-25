@@ -545,9 +545,7 @@ class _TransferScreenState extends State<TransferScreen> {
                     ? Icons.key_off_rounded
                     : Icons.warning_amber_rounded,
                 size: 18,
-                color: _cleanupOk
-                    ? scheme.primary
-                    : scheme.error,
+                color: _cleanupOk ? scheme.primary : scheme.error,
               ),
               const SizedBox(width: 8),
               Flexible(

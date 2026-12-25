@@ -4,8 +4,11 @@ use std::{
     collections::HashMap,
     future::Future,
     pin::Pin,
-    sync::{Arc, Mutex as StdMutex},
-    time::Duration,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex as StdMutex,
+    },
+    time::{Duration, Instant},
 };
 
 use flutter_rust_bridge::{frb, DartFnFuture};
@@ -151,6 +154,60 @@ struct HkState {
     rejected: StdMutex<Option<HostKeyInfo>>,
 }
 
+/// Longest a single host-key or keyboard-interactive prompt may stay open.
+#[frb(ignore)]
+const PROMPT_CAP: Duration = Duration::from_secs(300);
+
+/// Counts the prompts (host key, keyboard-interactive) waiting on the user.
+#[frb(ignore)]
+struct PromptGuard(Arc<AtomicUsize>);
+
+impl PromptGuard {
+    fn new(count: &Arc<AtomicUsize>) -> Self {
+        count.fetch_add(1, Ordering::SeqCst);
+        PromptGuard(count.clone())
+    }
+}
+
+impl Drop for PromptGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Runs `fut` with a time limit that does not run while a prompt is open.
+/// `None` means the limit was used up, or a prompt stayed open longer than `cap`.
+#[frb(ignore)]
+async fn timeout_unless_prompting<F: Future>(
+    limit: Duration,
+    cap: Duration,
+    prompting: &AtomicUsize,
+    fut: F,
+) -> Option<F::Output> {
+    const TICK: Duration = Duration::from_millis(100);
+    tokio::pin!(fut);
+    let (mut busy, mut waiting) = (Duration::ZERO, Duration::ZERO);
+    let mut last = Instant::now();
+    loop {
+        tokio::select! {
+            out = &mut fut => return Some(out),
+            _ = tokio::time::sleep(TICK) => {
+                let now = Instant::now();
+                let dt = now - last;
+                last = now;
+                if prompting.load(Ordering::SeqCst) > 0 {
+                    waiting += dt;
+                } else {
+                    busy += dt;
+                }
+                if busy >= limit || waiting >= cap {
+                    return None;
+                }
+            }
+        }
+    }
+}
+
 type ForwardMap = Arc<StdMutex<HashMap<u32, (String, u16)>>>;
 
 #[frb(ignore)]
@@ -250,6 +307,34 @@ async fn connect_one(
     parent: Option<SshSession>,
     parents: Vec<SshSession>,
 ) -> TxResult<SshSession> {
+    let prompting = Arc::new(AtomicUsize::new(0));
+    let verifier: Verifier = {
+        let (inner, count) = (verifier, prompting.clone());
+        Arc::new(move |info: HostKeyInfo| -> Pin<Box<dyn Future<Output = bool> + Send>> {
+            let guard = PromptGuard::new(&count);
+            let fut = inner(info);
+            Box::pin(async move {
+                let _guard = guard;
+                fut.await
+            })
+        })
+    };
+    let kbd: KbdHandler = {
+        let (inner, count) = (kbd, prompting.clone());
+        Arc::new(
+            move |name: String,
+                  instructions: String,
+                  prompts: Vec<KbdPrompt>|
+                  -> Pin<Box<dyn Future<Output = Option<Vec<String>>> + Send>> {
+                let guard = PromptGuard::new(&count);
+                let fut = inner(name, instructions, prompts);
+                Box::pin(async move {
+                    let _guard = guard;
+                    fut.await
+                })
+            },
+        )
+    };
     let cfg = Arc::new(client::Config {
         keepalive_interval: (ep.keepalive_secs > 0).then(|| Duration::from_secs(ep.keepalive_secs as u64)),
         keepalive_max: 3,
@@ -284,9 +369,9 @@ async fn connect_one(
             }
         }
     };
-    let res = tokio::time::timeout(limit, fut)
+    let res = timeout_unless_prompting(limit, PROMPT_CAP, &prompting, fut)
         .await
-        .map_err(|_| TxError::Connect(format!("timed out connecting to {}:{}", ep.host, ep.port)))?;
+        .ok_or_else(|| TxError::Connect(format!("timed out connecting to {}:{}", ep.host, ep.port)))?;
     let mut handle = match res {
         Ok(h) => h,
         Err(e) => {
@@ -301,9 +386,9 @@ async fn connect_one(
             return Err(TxError::Connect(e.to_string()));
         }
     };
-    tokio::time::timeout(limit, authenticate(&mut handle, auth, &kbd))
+    timeout_unless_prompting(limit, PROMPT_CAP, &prompting, authenticate(&mut handle, auth, &kbd))
         .await
-        .map_err(|_| TxError::Connect("authentication timed out".into()))??;
+        .ok_or_else(|| TxError::Connect("authentication timed out".into()))??;
     let host_key = lock(&hk.seen).clone();
     Ok(SshSession {
         inner: Arc::new(Inner { handle: Mutex::new(handle), host_key, forwards, closed, _parents: parents }),
@@ -763,6 +848,41 @@ async fn socks5(mut s: TcpStream, session: SshSession) -> std::io::Result<()> {
             s.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
             Err(Error::new(ErrorKind::ConnectionRefused, "open failed"))
         }
+    }
+}
+
+#[cfg(test)]
+mod timeout_tests {
+    use super::*;
+
+    const CAP: Duration = Duration::from_secs(60);
+
+    #[tokio::test]
+    async fn expires_without_prompt() {
+        let count = AtomicUsize::new(0);
+        let slow = tokio::time::sleep(Duration::from_secs(5));
+        assert!(timeout_unless_prompting(Duration::from_millis(300), CAP, &count, slow).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn prompt_time_is_not_counted() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let guard = PromptGuard::new(&count);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+            drop(guard);
+        });
+        let slow = tokio::time::sleep(Duration::from_millis(800));
+        assert!(timeout_unless_prompting(Duration::from_millis(300), CAP, &count, slow).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn open_prompt_is_capped() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let _guard = PromptGuard::new(&count);
+        let never = std::future::pending::<()>();
+        let r = timeout_unless_prompting(Duration::from_millis(300), Duration::from_millis(400), &count, never).await;
+        assert!(r.is_none());
     }
 }
 

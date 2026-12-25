@@ -34,11 +34,15 @@ class BProgress extends StatelessWidget {
       return RepaintBoundary(
         child: SizedBox(
           height: height,
-          child: ColoredBox(
-            color: b.p.track,
-            child: _Sweep(
-              color: b.accentFill,
-              still: MediaQuery.disableAnimationsOf(context),
+          // The segment travels past both ends of the track; clip it to the
+          // bar so it never paints over the neighbouring content.
+          child: ClipRect(
+            child: ColoredBox(
+              color: b.p.track,
+              child: _Sweep(
+                color: b.accentFill,
+                still: MediaQuery.disableAnimationsOf(context),
+              ),
             ),
           ),
         ),

@@ -265,6 +265,14 @@ void main() {
         )
         .translation
         .dx;
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('a')),
+        matching: find.byType(ClipRect),
+      ),
+      findsOneWidget,
+      reason: 'the sweeping segment is clipped to the track',
+    );
     await tester.pump(const Duration(milliseconds: 100));
     final first = x('a');
     expect(x('b'), first, reason: 'both bars read the same clock');

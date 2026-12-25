@@ -92,6 +92,7 @@ class AppSession extends ChangeNotifier {
     _batch.clear();
     _batchBytes = 0;
     _previewWatchers = 0;
+    _previewTick.dispose();
     super.dispose();
   }
 

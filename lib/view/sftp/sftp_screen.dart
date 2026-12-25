@@ -360,15 +360,20 @@ class _SftpScreenState extends State<SftpScreen> {
     try {
       final text = await _ops.readText(full);
       if (!mounted) return;
+      var saved = false;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SftpTextEditor(
             name: e.name,
             initial: text,
-            onSave: (t) => _ops.writeText(full, t),
+            onSave: (t) async {
+              await _ops.writeText(full, t);
+              saved = true;
+            },
           ),
         ),
       );
+      if (saved) unawaited(_load());
     } on Object catch (err) {
       if (mounted) _toast('$err');
     }
@@ -901,6 +906,22 @@ class _SftpScreenState extends State<SftpScreen> {
     builder: (ctx, _) {
       final items = _visible;
       if (items.isEmpty) {
+        if (_query.value.isNotEmpty) {
+          return const BEmptyState(
+            icon: Icons.search_off_rounded,
+            title: 'No matches',
+            text: '',
+          );
+        }
+        if (_entries.isNotEmpty && !_showHidden) {
+          return BEmptyState(
+            icon: Icons.visibility_off_rounded,
+            title: 'Only hidden files here',
+            text: '',
+            actionLabel: 'Show hidden',
+            onAction: () => setState(() => _showHidden = true),
+          );
+        }
         return const BEmptyState(
           icon: Icons.folder_open_rounded,
           title: 'This folder is empty',

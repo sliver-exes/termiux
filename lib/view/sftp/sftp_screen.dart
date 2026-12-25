@@ -89,6 +89,8 @@ class _SftpScreenState extends State<SftpScreen> {
   List<SftpEntry> _entries = const [];
   bool _loading = true;
   String? _error;
+  String? _failedPath;
+  int _loadSeq = 0;
   SftpSort _sort = SftpSort.name;
   bool _showHidden = false;
   bool _queueOpen = false;
@@ -116,24 +118,27 @@ class _SftpScreenState extends State<SftpScreen> {
 
   Future<void> _load([String? path]) async {
     final target = path ?? _path;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final list = await widget.client.list(target);
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _path = target;
+        _failedPath = null;
         _entries = list;
         _loading = false;
         _selected.clear();
       });
       widget.onPathChanged?.call(target);
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _error = '$e';
+        _failedPath = target;
         _loading = false;
       });
     }
@@ -846,7 +851,8 @@ class _SftpScreenState extends State<SftpScreen> {
                                 style: TextStyle(color: scheme.error),
                               ),
                               TextButton(
-                                onPressed: () => unawaited(_load()),
+                                onPressed: () =>
+                                    unawaited(_load(_failedPath)),
                                 child: const Text('Retry'),
                               ),
                             ],

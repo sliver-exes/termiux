@@ -26,6 +26,7 @@ class _Pane {
   List<SftpEntry> entries = const [];
   bool loading = false;
   String? error;
+  int loadSeq = 0;
   final Set<String> selected = {};
 
   SftpClient? get client => session?.sftp;
@@ -111,6 +112,7 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
     final pane = _panes[i];
     final client = pane.client;
     if (client == null) return;
+    final seq = ++pane.loadSeq;
     setState(() {
       pane
         ..loading = true
@@ -122,7 +124,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
         if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
-      if (!mounted) return;
+      if (!mounted || seq != pane.loadSeq || !identical(client, pane.client)) {
+        return;
+      }
       setState(() {
         pane
           ..path = path
@@ -131,7 +135,9 @@ class _DualSftpScreenState extends State<DualSftpScreen> {
           ..loading = false;
       });
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != pane.loadSeq || !identical(client, pane.client)) {
+        return;
+      }
       setState(() {
         pane
           ..loading = false

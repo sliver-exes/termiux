@@ -408,6 +408,10 @@ class EscapeParser {
   ///
   /// https://terminalguide.namepad.de/seq/csi_sm/
   void _csiHandleSgr() {
+    // PATCH (termiux): private-prefix sequences such as CSI > 4;2 m (XTMODKEYS)
+    // are not SGR (xterm.dart PR #244).
+    if (_csi.prefix != null) return;
+
     final params = _csi.params;
 
     if (params.isEmpty) {
@@ -451,6 +455,8 @@ class EscapeParser {
           handler.unsetCursorBold();
           continue;
         case 22:
+          // PATCH (termiux): normal intensity clears bold as well (xterm.dart PR #246).
+          handler.unsetCursorBold();
           handler.unsetCursorFaint();
           continue;
         case 23:

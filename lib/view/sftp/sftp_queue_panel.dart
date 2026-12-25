@@ -1,9 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_progress.dart';
 import 'package:termiux/view/sftp/transfer_queue.dart';
 
+/// Bottom strip of the file browser: a header with the running count and,
+/// when open, one fixed-height row per job. Each row listens to its own job,
+/// so a progress tick repaints that row's bar only.
 class SftpQueuePanel extends StatelessWidget {
-  const SftpQueuePanel({super.key, 
+  const SftpQueuePanel({
+    super.key,
     required this.queue,
     required this.open,
     required this.onToggle,
@@ -12,72 +20,156 @@ class SftpQueuePanel extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
 
+  static const _rowHeight = 56.0;
+  static const _maxHeight = 224.0;
+
   @override
   Widget build(BuildContext context) {
-    if (queue.jobs.isEmpty) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final active = queue.jobs.where((j) => j.active).length;
-    return Material(
-      color: scheme.surfaceContainerHigh,
+    final jobs = queue.jobs;
+    if (jobs.isEmpty) return const SizedBox.shrink();
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
+    final active = jobs.where((j) => j.active).length;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: b.surf,
+        border: Border(top: BorderSide(color: b.line)),
+      ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
+            InkWell(
               key: const Key('queueHeader'),
-              dense: true,
-              leading: const TxLeading(Icons.swap_vert_rounded),
-              title: Text(
-                active > 0
-                    ? '$active transfer${active == 1 ? '' : 's'} running'
-                    : 'Transfers finished',
-              ),
-              trailing: Icon(open ? Icons.expand_more_rounded : Icons.expand_less_rounded),
               onTap: onToggle,
-            ),
-            if (open)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final j in queue.jobs)
-                      ListenableBuilder(
-                        listenable: j,
-                        builder: (_, _) => ListTile(
-                          key: Key('job_${j.name}'),
-                          dense: true,
-                          leading: TxLeading(
-                            j.upload ? Icons.upload_rounded : Icons.download_rounded,
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: b.surf2,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSize.hit),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.screen,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.swap_vert_rounded, size: 20, color: b.fg2),
+                      const SizedBox(width: AppSpace.s12),
+                      Expanded(
+                        child: Text(
+                          active > 0
+                              ? '$active transfer${active == 1 ? '' : 's'} running'
+                              : 'Transfers finished',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium!.copyWith(
+                            color: b.fg,
+                            fontSize: 13.5,
                           ),
-                          title: Text(j.name),
-                          subtitle: j.state == JobState.running
-                              ? LinearProgressIndicator(value: j.fraction)
-                              : Text(
-                                  j.error ?? j.state.name,
-                                  style: TextStyle(
-                                    color: j.state == JobState.failed
-                                        ? scheme.error
-                                        : null,
-                                  ),
-                                ),
-                          trailing: j.active
-                              ? IconButton(
-                                  key: Key('jobCancel_${j.name}'),
-                                  tooltip: 'Cancel',
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => queue.cancel(j),
-                                )
-                              : null,
                         ),
                       ),
-                  ],
+                      Icon(
+                        open
+                            ? Icons.expand_more_rounded
+                            : Icons.expand_less_rounded,
+                        color: b.fg2,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (open)
+              SizedBox(
+                height: math.min(_maxHeight, jobs.length * _rowHeight),
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemExtent: _rowHeight,
+                  itemCount: jobs.length,
+                  itemBuilder: (_, i) => _JobRow(job: jobs[i], queue: queue),
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _JobRow extends StatelessWidget {
+  const _JobRow({required this.job, required this.queue});
+
+  final TransferJob job;
+  final TransferQueue queue;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: job,
+      builder: (_, _) {
+        final failed = job.state == JobState.failed;
+        return DecoratedBox(
+          key: Key('job_${job.name}'),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: b.line)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(left: AppSpace.screen, right: 6),
+            child: Row(
+              children: [
+                Icon(
+                  job.upload
+                      ? Icons.upload_rounded
+                      : Icons.download_rounded,
+                  size: 20,
+                  color: b.fg2,
+                ),
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        job.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium!.copyWith(
+                          color: b.fg,
+                          fontFamily: AppFont.mono,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      if (job.state == JobState.running)
+                        BProgress(value: job.fraction ?? 0)
+                      else
+                        Text(
+                          job.error ?? job.state.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall!.copyWith(
+                            color: failed ? b.p.bad : b.fg3Text,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (job.active)
+                  IconButton(
+                    key: Key('jobCancel_${job.name}'),
+                    tooltip: 'Cancel',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => queue.cancel(job),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

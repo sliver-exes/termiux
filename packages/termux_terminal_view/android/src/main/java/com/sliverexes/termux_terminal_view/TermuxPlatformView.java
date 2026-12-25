@@ -61,6 +61,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private final FlutterPlugin.FlutterAssets assets;
     private final TerminalView view;
     private final RemoteTerminalSession session;
+    /** Set when the session is kept per tab (see {@link SessionRegistry}). */
+    @Nullable private final String sessionId;
+    private final boolean sessionReused;
 
     private float density;
     private float fontSizeDp = 13f;
@@ -83,7 +86,16 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (params != null && params.get("scrollback") instanceof Number) {
             scrollback = ((Number) params.get("scrollback")).intValue();
         }
-        session = new RemoteTerminalSession(scrollback, this, this);
+        sessionId = params != null && params.get("sessionId") instanceof String
+            ? (String) params.get("sessionId") : null;
+        if (sessionId != null) {
+            SessionRegistry.Lease lease = SessionRegistry.acquire(sessionId, this, scrollback, this, this);
+            session = lease.session;
+            sessionReused = lease.reused;
+        } else {
+            session = new RemoteTerminalSession(scrollback, this, this);
+            sessionReused = false;
+        }
 
         view = new TerminalView(context, null);
         view.setFocusable(true);
@@ -232,6 +244,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
             case "hideKeyboard":
                 hideKeyboard();
                 result.success(null);
+                break;
+            case "sessionState":
+                result.success(sessionReused);
                 break;
             case "getSize": {
                 TerminalEmulator e = session.getEmulator();
@@ -388,7 +403,11 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         disposed = true;
         channel.setMethodCallHandler(null);
         view.setTerminalCursorBlinkerState(false, false);
-        session.finishIfRunning();
+        if (sessionId != null) {
+            SessionRegistry.detach(sessionId, this);
+        } else {
+            session.finishIfRunning();
+        }
     }
 
     // ----- TerminalSessionClient ----------------------------------------------------------------

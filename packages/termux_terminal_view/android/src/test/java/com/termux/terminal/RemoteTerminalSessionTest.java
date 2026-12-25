@@ -108,6 +108,16 @@ public class RemoteTerminalSessionTest {
     }
 
     @Test
+    public void bracketedPasteModeFollowsTheApplication() {
+        session.updateSize(20, 5, 8, 16);
+        assertFalse(session.getEmulator().isBracketedPasteMode());
+        session.appendOutput(b("\033[?2004h"), 0, 8);
+        assertTrue(session.getEmulator().isBracketedPasteMode());
+        session.appendOutput(b("\033[?2004l"), 0, 8);
+        assertFalse(session.getEmulator().isBracketedPasteMode());
+    }
+
+    @Test
     public void plainPasteIsTextOnly() {
         session.updateSize(20, 5, 8, 16);
         session.getEmulator().paste("a\nb");

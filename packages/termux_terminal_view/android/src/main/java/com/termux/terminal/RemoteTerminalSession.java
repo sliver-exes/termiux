@@ -21,7 +21,7 @@ public final class RemoteTerminalSession extends TerminalSession {
         void onResize(int columns, int rows);
     }
 
-    private final Listener mListener;
+    private Listener mListener;
     private boolean mAlive = true;
     /** Writes made inside {@link #batchInput(Runnable)}, delivered as one chunk when the outermost batch ends. */
     private ByteArrayOutputStream mBatch;
@@ -31,6 +31,11 @@ public final class RemoteTerminalSession extends TerminalSession {
 
     public RemoteTerminalSession(Integer transcriptRows, TerminalSessionClient client, Listener listener) {
         super(null, null, new String[0], new String[0], transcriptRows, client);
+        mListener = listener;
+    }
+
+    /** Hands the session to a new owner, e.g. a view created after a tab switch. */
+    public void setListener(Listener listener) {
         mListener = listener;
     }
 

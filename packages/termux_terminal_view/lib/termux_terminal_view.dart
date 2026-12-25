@@ -4,4 +4,5 @@ library;
 
 export 'src/config.dart';
 export 'src/controller.dart';
+export 'src/sessions.dart';
 export 'src/view.dart';

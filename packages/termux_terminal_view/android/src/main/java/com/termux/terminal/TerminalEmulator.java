@@ -262,6 +262,9 @@ public final class TerminalEmulator {
      */
     private int mScrollCounter = 0;
 
+    /** The view's scroll position (TerminalView.mTopRow) while this emulator was shown last; PATCH. */
+    private int mTopRow;
+
     private byte mUtf8ToFollow, mUtf8Index;
     private final byte[] mUtf8InputBuffer = new byte[4];
     private int mLastEmittedCodePoint = -1;
@@ -2523,6 +2526,14 @@ public final class TerminalEmulator {
         mScrollCounter = 0;
     }
 
+    public int getTopRow() {
+        return mTopRow;
+    }
+
+    public void setTopRow(int topRow) {
+        mTopRow = topRow;
+    }
+
     /** Reset terminal state so user can interact with it regardless of present state. */
     public void reset() {
         setCursorStyle();
@@ -2585,6 +2596,11 @@ public final class TerminalEmulator {
         boolean bracketed = isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE);
         // PATCH (termux_terminal_view): one write, so a remote session sees the markers and the text as a single input chunk.
         mSession.write(bracketed ? "\033[200~" + text + "\033[201~" : text);
+    }
+
+    /** PATCH (termux_terminal_view): whether the application asked for bracketed paste (DECSET 2004). */
+    public boolean isBracketedPasteMode() {
+        return isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE);
     }
 
     /** http://www.vt100.net/docs/vt510-rm/DECSC */

@@ -283,11 +283,13 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
-        mTopRow = 0;
 
         mTermSession = session;
         mEmulator = null;
         mCombiningAccent = 0;
+
+        // PATCH (termux-app 74ab5126): the emulator's saved scroll position is read in updateSize().
+        setTopRow(0, false);
 
         updateSize();
 
@@ -373,8 +375,22 @@ public final class TerminalView extends View {
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
                 if (text.length() == 0) return;
+                // PATCH (termux-app PR #5510): a multi-line commit (CJK or Gboard clipboard strip) goes out as a
+                // bracketed paste when the application enabled it, so the shell does not run every line at once.
+                if (mEmulator != null && text.length() > 1 && mEmulator.isBracketedPasteMode() && containsLineBreak(text)) {
+                    mEmulator.paste(text.toString());
+                    return;
+                }
                 // PATCH (termux_terminal_view): one IME commit goes out as one chunk, so a multi-line commit is seen (and confirmed) as a whole.
                 mTermSession.batchInput(() -> sendTextToTerminalUnbatched(text));
+            }
+
+            private boolean containsLineBreak(CharSequence text) {
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    if (c == '\n' || c == '\r') return true;
+                }
+                return false;
             }
 
             private void sendTextToTerminalUnbatched(CharSequence text) {
@@ -454,7 +470,7 @@ public final class TerminalView extends View {
         if (mEmulator == null) return;
 
         int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
-        if (mTopRow < -rowsInHistory) mTopRow = -rowsInHistory;
+        if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory);
 
         boolean skipScrolling = false;
         if (isSelectingText()) {
@@ -466,7 +482,7 @@ public final class TerminalView extends View {
                 stopTextSelectionMode();
             } else {
                 skipScrolling = true;
-                mTopRow -= rowShift;
+                setTopRow(mTopRow - rowShift);
                 decrementYTextSelectionCursors(rowShift);
             }
         }
@@ -479,7 +495,7 @@ public final class TerminalView extends View {
                 // of one row at a time.
                 awakenScrollBars();
             }
-            mTopRow = 0;
+            setTopRow(0);
         }
 
         mEmulator.clearScrollCounter();
@@ -572,7 +588,7 @@ public final class TerminalView extends View {
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
-                mTopRow = Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1)));
+                setTopRow(Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1))));
                 if (!awakenScrollBars()) invalidate();
             }
         }
@@ -984,7 +1000,16 @@ public final class TerminalView extends View {
             if (mTerminalCursorBlinkerRunnable != null)
                 mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
 
-            mTopRow = 0;
+            // PATCH (termux-app 74ab5126): keep the scroll position of this emulator when it is shown
+            // again (tab switch, soft keyboard opened or closed) instead of jumping to the bottom.
+            int topRow = 0;
+            if (mEmulator != null) {
+                int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
+                int savedTopRow = mEmulator.getTopRow();
+                if (savedTopRow >= -rowsInHistory) topRow = savedTopRow;
+            }
+            setTopRow(topRow);
+
             scrollTo(0, 0);
             invalidate();
         }
@@ -1040,8 +1065,16 @@ public final class TerminalView extends View {
         return mTopRow;
     }
 
-    public void setTopRow(int mTopRow) {
-        this.mTopRow = mTopRow;
+    public void setTopRow(int topRow) {
+        setTopRow(topRow, true);
+    }
+
+    /** PATCH (termux-app 74ab5126): also stores the position in the emulator unless [updateEmulator] is false. */
+    public void setTopRow(int topRow, boolean updateEmulator) {
+        mTopRow = topRow;
+        if (updateEmulator && mEmulator != null) {
+            mEmulator.setTopRow(mTopRow);
+        }
     }
 
 

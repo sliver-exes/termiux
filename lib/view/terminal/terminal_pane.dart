@@ -50,7 +50,7 @@ class _TerminalPaneState extends State<TerminalPane> {
   // Android: Termux's own terminal view (native long-press selection with
   // handles and the Copy/Paste menu). Elsewhere: xterm.
   final bool _termux = useTermuxTerminalView;
-  final _termuxController = TermuxTerminalController();
+  late final _termuxController = TermuxTerminalController(sessionId: s.id);
   final List<StreamSubscription<Object?>> _termuxSubs = [];
   bool _prefsLoaded = false;
   TerminalSession? _sizedShell;
@@ -72,12 +72,7 @@ class _TerminalPaneState extends State<TerminalPane> {
       _termuxController
         ..minFontSize = terminalFontSizeMin
         ..maxFontSize = terminalFontSizeMax;
-      // Replay what the session already received (tab switch), then follow.
-      for (final chunk in s.rawHistory) {
-        _termuxController.write(chunk);
-      }
       _termuxSubs.addAll([
-        s.rawOutput.listen(_termuxController.write),
         _termuxController.onInput.listen(_onNativeInput),
         _termuxController.onResize.listen((z) => s.resizePty(z.cols, z.rows)),
         _termuxController.onFontSizeChanged.listen(_onNativeFontSize),
@@ -85,9 +80,23 @@ class _TerminalPaneState extends State<TerminalPane> {
       ]);
       _sizedShell = s.shell;
       s.addListener(_syncShellSize);
+      unawaited(_termuxController.sessionReused.then(_feedNativeSession));
     }
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_loadPrefs());
+  }
+
+  // A re-attached native session already holds the screen; the session keeps
+  // feeding it. A new one (first view, or the old one was lost) gets what
+  // the session recorded, then the session takes over.
+  void _feedNativeSession(bool reused) {
+    if (!mounted) return;
+    if (!reused) {
+      for (final chunk in s.rawHistory) {
+        _termuxController.write(chunk);
+      }
+    }
+    s.nativeSession = true;
   }
 
   // Ctrl+Shift+C / Ctrl+Shift+V from a hardware keyboard.

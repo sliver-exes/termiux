@@ -48,6 +48,29 @@ void main() {
     expect(calls[1].arguments, Uint8List.fromList([3]));
   });
 
+  test('a session id asks the native side whether it was re-attached', () async {
+    final kept = TermuxTerminalController(sessionId: 'tab-1');
+    addTearDown(kept.dispose);
+    reply = (call) => call.method == 'sessionState' ? true : null;
+    kept.attachChannel(channel);
+    expect(await kept.sessionReused, isTrue);
+    expect(calls.map((c) => c.method), ['sessionState']);
+  });
+
+  test('a new native session reports it was not re-attached', () async {
+    final fresh = TermuxTerminalController(sessionId: 'tab-2');
+    addTearDown(fresh.dispose);
+    reply = (call) => call.method == 'sessionState' ? false : null;
+    fresh.attachChannel(channel);
+    expect(await fresh.sessionReused, isFalse);
+  });
+
+  test('without a session id nothing is asked', () async {
+    controller.attachChannel(channel);
+    expect(await controller.sessionReused, isFalse);
+    expect(calls, isEmpty);
+  });
+
   test('write after attach goes straight through; empty is ignored', () async {
     controller.attachChannel(channel);
     controller.write(Uint8List(0));

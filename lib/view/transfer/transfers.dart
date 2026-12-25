@@ -183,11 +183,16 @@ class TransfersController extends ChangeNotifier {
     unawaited(_poll(r));
   }
 
+  /// A poll that takes longer counts as a failed one.
+  static const pollTimeout = Duration(seconds: 10);
+
   /// Polls every watched running transfer once.
   Future<void> pollOnce() async {
-    for (final r in List.of(records)) {
-      if (r.isRunning && _watching.containsKey(r.id)) await _poll(r);
-    }
+    // In parallel: one stalled host must not hold up the other copies.
+    await Future.wait([
+      for (final r in List.of(records))
+        if (r.isRunning && _watching.containsKey(r.id)) _poll(r),
+    ]);
     if (_watching.isEmpty) {
       _timer?.cancel();
       _timer = null;
@@ -209,7 +214,7 @@ class TransfersController extends ChangeNotifier {
     if (w == null || !r.isRunning) return;
     final DetachedProgress p;
     try {
-      p = await w.source.pollDetachedTransfer(r.job);
+      p = await w.source.pollDetachedTransfer(r.job).timeout(pollTimeout);
     } on Object catch (e) {
       // One failed poll is a blip; after a few the connection is gone and the
       // copy keeps running until it is re-attached.

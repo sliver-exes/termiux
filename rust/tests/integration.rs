@@ -245,7 +245,7 @@ async fn sftp_round_trip() {
     // ranged read
     let got = Arc::new(Mutex::new(Vec::new()));
     let g2 = got.clone();
-    f.read_cb(&format!("{dir}/up.bin"), 2_999_990, move |c| {
+    f.read_cb(&format!("{dir}/up.bin"), 2_999_990, &CancelToken::new(), move |c| {
         g2.lock().unwrap().extend_from_slice(&c);
         true
     })

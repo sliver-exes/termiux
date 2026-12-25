@@ -13,7 +13,7 @@ use russh_sftp::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
-    sync::Mutex,
+    sync::{mpsc, Mutex},
     task::JoinSet,
 };
 
@@ -28,6 +28,10 @@ const LINK_PARALLEL: usize = 8;
 const S_IFMT: u32 = 0o170000;
 const S_IFDIR: u32 = 0o040000;
 const S_IFLNK: u32 = 0o120000;
+/// File removals in flight at once during a recursive delete.
+const DELETE_PARALLEL: usize = 8;
+/// Chunks the reader task may read ahead of the consumer.
+const READ_CREDIT: usize = 8;
 
 /// One directory entry as the UI shows it.
 pub struct SftpEntryInfo {
@@ -59,6 +63,13 @@ pub struct SftpHandle {
     s: Arc<SftpSession>,
     /// Directories already swept for stale part files.
     swept: Arc<std::sync::Mutex<HashSet<String>>>,
+}
+
+/// Pull-based read stream: the consumer asks for each chunk.
+#[frb(opaque)]
+pub struct SftpReader {
+    rx: Mutex<mpsc::Receiver<TxResult<Vec<u8>>>>,
+    cancel: CancelToken,
 }
 
 /// Open handle for streaming writes.
@@ -93,6 +104,18 @@ async fn or_cancel<T, E: Into<TxError>>(
     tokio::select! {
         r = fut => r.map_err(Into::into),
         _ = cancel.cancelled() => Err(TxError::Cancelled),
+    }
+}
+
+fn is_dir_mode(mode: Option<u32>) -> bool {
+    mode.is_some_and(|m| m & S_IFMT == S_IFDIR)
+}
+
+/// Waits for one finished removal and returns its error, if any.
+async fn reap(running: &mut JoinSet<TxResult<()>>) -> TxResult<()> {
+    match running.join_next().await {
+        Some(r) => r.map_err(|e| TxError::Sftp(e.to_string()))?,
+        None => Ok(()),
     }
 }
 
@@ -212,25 +235,48 @@ impl SftpHandle {
     }
 
     /// Deletes a file, a symlink or a directory tree. Symlinks are removed,
-    /// never followed.
+    /// never followed. Entry types come from the directory listing (no lstat
+    /// per entry), and up to [DELETE_PARALLEL] file removals run at once;
+    /// directories go last, deepest first.
     pub async fn delete_recursive(&self, path: String) -> TxResult<()> {
-        let mut stack = vec![(path, false)];
-        while let Some((p, visited)) = stack.pop() {
-            let m = self.s.symlink_metadata(p.clone()).await?;
-            let is_dir = m.permissions.map(|x| x & S_IFMT == S_IFDIR).unwrap_or(false);
-            if !is_dir {
-                self.s.remove_file(p).await?;
-            } else if visited {
-                self.s.remove_dir(p).await?;
-            } else {
-                stack.push((p.clone(), true));
-                for e in self.s.read_dir(p.clone()).await? {
-                    let n = lossy(e.file_name());
-                    if n != "." && n != ".." {
-                        stack.push((join(&p, &n), false));
-                    }
+        let root = self.s.symlink_metadata(path.clone()).await?;
+        if !is_dir_mode(root.permissions) {
+            return Ok(self.s.remove_file(path).await?);
+        }
+        // A child is always discovered after its parent, so the reverse of
+        // this list removes children before parents.
+        let mut dirs = vec![path.clone()];
+        let mut stack = vec![path];
+        let mut running: JoinSet<TxResult<()>> = JoinSet::new();
+        while let Some(dir) = stack.pop() {
+            for e in self.s.read_dir(dir.clone()).await? {
+                let name = lossy(e.file_name());
+                if name == "." || name == ".." {
+                    continue;
                 }
+                let full = join(&dir, &name);
+                let mode = match e.metadata().permissions {
+                    Some(m) => Some(m),
+                    // The server sent no mode in the listing: ask for this one.
+                    None => self.s.symlink_metadata(full.clone()).await?.permissions,
+                };
+                if is_dir_mode(mode) {
+                    dirs.push(full.clone());
+                    stack.push(full);
+                    continue;
+                }
+                while running.len() >= DELETE_PARALLEL {
+                    reap(&mut running).await?;
+                }
+                let s = self.s.clone();
+                running.spawn(async move { Ok(s.remove_file(full).await?) });
             }
+        }
+        while !running.is_empty() {
+            reap(&mut running).await?;
+        }
+        for d in dirs.into_iter().rev() {
+            self.s.remove_dir(d).await?;
         }
         Ok(())
     }
@@ -285,25 +331,55 @@ impl SftpHandle {
         r
     }
 
-    /// Streams file bytes from [offset] into [sink].
-    pub async fn read_stream(&self, path: String, offset: u64, sink: StreamSink<Vec<u8>>) -> TxResult<()> {
-        self.read_cb(&path, offset, |b| sink.add(b).is_ok()).await
+    /// Opens `path` for pulling chunks from byte [offset]. A task reads at
+    /// most [READ_CREDIT] chunks ahead of [SftpReader::next_chunk], so a slow
+    /// consumer never makes the whole file pile up in memory. [cancel] stops
+    /// the task, even while a read is stuck on the network.
+    pub async fn open_reader(&self, path: String, offset: u64, cancel: CancelToken) -> TxResult<SftpReader> {
+        let mut f = or_cancel(&cancel, self.s.open(path)).await?;
+        if offset > 0 {
+            or_cancel(&cancel, f.seek(std::io::SeekFrom::Start(offset))).await?;
+        }
+        let (tx, rx) = mpsc::channel::<TxResult<Vec<u8>>>(READ_CREDIT);
+        let c = cancel.clone();
+        tokio::spawn(async move {
+            let mut buf = vec![0u8; CHUNK];
+            loop {
+                let n = match or_cancel(&c, f.read(&mut buf)).await {
+                    Ok(0) => return, // dropping tx is the end-of-file signal
+                    Ok(n) => n,
+                    Err(e) => {
+                        tokio::select! { _ = tx.send(Err(e)) => {}, _ = c.cancelled() => {} }
+                        return;
+                    }
+                };
+                let chunk = buf[..n].to_vec();
+                tokio::select! {
+                    r = tx.send(Ok(chunk)) => if r.is_err() { return },
+                    _ = c.cancelled() => return,
+                }
+            }
+        });
+        Ok(SftpReader { rx: Mutex::new(rx), cancel })
     }
 
     /// Streams `path` from `offset` to `on_chunk`; the callback returns false to stop.
     #[frb(ignore)]
-    pub async fn read_cb(&self, path: &str, offset: u64, on_chunk: impl Fn(Vec<u8>) -> bool) -> TxResult<()> {
-        let mut f = self.s.open(path.to_string()).await?;
+    pub async fn read_cb(
+        &self,
+        path: &str,
+        offset: u64,
+        cancel: &CancelToken,
+        on_chunk: impl Fn(Vec<u8>) -> bool,
+    ) -> TxResult<()> {
+        let mut f = or_cancel(cancel, self.s.open(path.to_string())).await?;
         if offset > 0 {
-            f.seek(std::io::SeekFrom::Start(offset)).await?;
+            or_cancel(cancel, f.seek(std::io::SeekFrom::Start(offset))).await?;
         }
         let mut buf = vec![0u8; CHUNK];
         loop {
-            let n = f.read(&mut buf).await?;
-            if n == 0 {
-                break;
-            }
-            if !on_chunk(buf[..n].to_vec()) {
+            let n = or_cancel(cancel, f.read(&mut buf)).await?;
+            if n == 0 || !on_chunk(buf[..n].to_vec()) {
                 break;
             }
         }
@@ -510,6 +586,18 @@ impl SftpHandle {
             self.s.remove_file(to.to_string()).await?;
         }
         Ok(self.s.rename(from.to_string(), to.to_string()).await?)
+    }
+}
+
+impl SftpReader {
+    /// Next chunk, or `None` at end of file.
+    pub async fn next_chunk(&self) -> TxResult<Option<Vec<u8>>> {
+        match self.rx.lock().await.recv().await {
+            Some(Ok(b)) => Ok(Some(b)),
+            Some(Err(e)) => Err(e),
+            None if self.cancel.is_cancelled() => Err(TxError::Cancelled),
+            None => Ok(None),
+        }
     }
 }
 

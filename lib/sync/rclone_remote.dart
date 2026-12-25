@@ -97,9 +97,14 @@ class RcloneRemote {
     ];
   }
 
-  /// Contents of a small text file, or null when it does not exist.
-  Future<String?> cat(String path) async {
-    final r = await _run('cat', ['cat', path]);
+  /// Contents of a small text file, or null when it does not exist. With
+  /// [head] only the first [head] bytes are read.
+  Future<String?> cat(String path, {int? head}) async {
+    final r = await _run('cat', [
+      'cat',
+      path,
+      if (head != null) ...['--count', '$head'],
+    ]);
     if (_notFoundCodes.contains(r.exitCode)) {
       return null;
     }

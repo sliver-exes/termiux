@@ -114,7 +114,24 @@ class BackupCodec {
   /// Splits a file into its header and sealed payload without any key.
   (BackupHeader, Uint8List) parse(Uint8List bytes) {
     final lines = utf8.decode(bytes, allowMalformed: true).split('\n');
-    if (lines.length < 3 || lines[0].trim() != magic) {
+    if (lines.length < 3) {
+      throw const SyncException('Not a Termiux backup file.');
+    }
+    final header = _header(lines);
+    try {
+      return (header, base64Decode(lines[2].trim()));
+    } on FormatException {
+      throw const SyncException('The backup file is damaged.');
+    }
+  }
+
+  /// The header of a file whose payload may be cut off: the first two lines
+  /// are enough.
+  BackupHeader parseHeader(Uint8List head) =>
+      _header(utf8.decode(head, allowMalformed: true).split('\n'));
+
+  BackupHeader _header(List<String> lines) {
+    if (lines.length < 2 || lines[0].trim() != magic) {
       throw const SyncException('Not a Termiux backup file.');
     }
     try {
@@ -122,23 +139,20 @@ class BackupCodec {
       if (j['format'] != 1) {
         throw const SyncException('Unsupported backup format.');
       }
-      return (
-        BackupHeader(
-          kdf: j['kdf']! as String,
-          salt: base64Decode(j['salt']! as String),
-          check: base64Decode(j['check']! as String),
-          vaultId: j['vaultId']! as String,
-          createdAt: (j['createdAt']! as num).toInt(),
-          count: (j['count']! as num).toInt(),
-          keyKind: j['keyKind'] as String? ?? 'vault',
-          device: j['device'] as String? ?? '',
-          counts: {
-            for (final e in (j['counts'] as Map? ?? const {}).entries)
-              e.key as String: (e.value as num).toInt(),
-          },
-          deleted: (j['deleted'] as num?)?.toInt() ?? 0,
-        ),
-        base64Decode(lines[2].trim()),
+      return BackupHeader(
+        kdf: j['kdf']! as String,
+        salt: base64Decode(j['salt']! as String),
+        check: base64Decode(j['check']! as String),
+        vaultId: j['vaultId']! as String,
+        createdAt: (j['createdAt']! as num).toInt(),
+        count: (j['count']! as num).toInt(),
+        keyKind: j['keyKind'] as String? ?? 'vault',
+        device: j['device'] as String? ?? '',
+        counts: {
+          for (final e in (j['counts'] as Map? ?? const {}).entries)
+            e.key as String: (e.value as num).toInt(),
+        },
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
       );
     } on FormatException {
       throw const SyncException('The backup file is damaged.');

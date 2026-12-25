@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
@@ -45,9 +46,12 @@ class FakeRclone implements RcloneRunner {
     final cmd = args.first;
     final pos = <String>[];
     String? filesFrom;
+    int? count;
     for (var i = 1; i < args.length; i++) {
       if (args[i] == '--files-from') {
         filesFrom = args[++i];
+      } else if (args[i] == '--count') {
+        count = int.parse(args[++i]);
       } else if (!args[i].startsWith('--')) {
         pos.add(args[i]);
       }
@@ -81,9 +85,15 @@ class FakeRclone implements RcloneRunner {
         return RcloneResult(0, jsonEncode(out), '');
       case 'cat':
         final f = File(_path(pos[0]));
-        return f.existsSync()
-            ? RcloneResult(0, await f.readAsString(), '')
-            : const RcloneResult(4, '', 'object not found');
+        if (!f.existsSync()) {
+          return const RcloneResult(4, '', 'object not found');
+        }
+        if (count == null) {
+          return RcloneResult(0, await f.readAsString(), '');
+        }
+        final bytes = await f.readAsBytes();
+        final head = bytes.sublist(0, min(count, bytes.length));
+        return RcloneResult(0, utf8.decode(head, allowMalformed: true), '');
       case 'copy':
         final src = Directory(_path(pos[0]));
         final dst = _path(pos[1]);

@@ -520,6 +520,9 @@ class BackupService {
 
   // ---- listing and restore --------------------------------------------------
 
+  // The header is the second line; this is far more than it needs.
+  static const _headBytes = 8192;
+
   /// Backups in the local folder and on the remote, newest first. Headers are
   /// read without decrypting anything.
   Future<List<BackupInfo>> list() async {
@@ -554,13 +557,16 @@ class BackupService {
           try {
             final text = await engine.remote.cat(
               '${cfg.base}/backups/${e.name}',
+              head: _headBytes,
             );
             if (text == null) continue;
             out.add(
               BackupInfo(
                 source: BackupSource.cloud,
                 name: e.name,
-                header: _codec.parse(Uint8List.fromList(utf8.encode(text))).$1,
+                header: _codec.parseHeader(
+                  Uint8List.fromList(utf8.encode(text)),
+                ),
               ),
             );
           } on Object {

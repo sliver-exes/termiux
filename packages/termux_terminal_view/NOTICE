@@ -63,7 +63,10 @@ v0.118.3):
  9. view/TerminalView.java: getCursorY() uses Math.floor, so the selection
     handles pick the right row in scrollback (termux-app PR #5511). Marked
     "PATCH".
-10. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+10. terminal/KeyHandler.java: the termcap names kN and kP map to Page Down and
+    Page Up (they were swapped; termux-app commit 30ebb2de, issue #5052).
+    Marked "PATCH".
+11. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

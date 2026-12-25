@@ -173,7 +173,7 @@ class _TransferScreenState extends State<TransferScreen> {
     _fraction.value = 0;
     _progressText.value = 'Connecting to both servers';
     final src = await _ensure(true);
-    final dst = src == null ? null : await _ensure(false);
+    final dst = src == null || !mounted ? null : await _ensure(false);
     if (src == null || dst == null || !mounted) {
       if (mounted) {
         _finish(_Outcome.cancelled, 'Could not connect to both hosts.');
@@ -665,7 +665,7 @@ class _TransferScreenState extends State<TransferScreen> {
           key: const Key('transferDone'),
           primary: false,
           onPressed: ok ? () => Navigator.of(context).pop() : _again,
-          label: ok ? 'Done' : 'Back',
+          label: ok ? 'Done' : 'Try again',
         ),
       ],
     );

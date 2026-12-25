@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:termiux/ui/tokens.dart';
 
 class SftpTextEditor extends StatefulWidget {
-  const SftpTextEditor({super.key, 
+  const SftpTextEditor({
+    super.key,
     required this.name,
     required this.initial,
     required this.onSave,
@@ -108,20 +109,23 @@ class SftpTextEditorState extends State<SftpTextEditor> {
         ),
       ],
     ),
-    body: Padding(
-      padding: const EdgeInsets.all(AppSpace.s12),
-      child: TextField(
-        controller: _text,
-        expands: true,
-        maxLines: null,
-        minLines: null,
-        textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(
-          fontFamily: AppFont.mono,
-          fontSize: 12,
-          height: 18 / 12,
+    body: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.s12),
+        child: TextField(
+          controller: _text,
+          expands: true,
+          maxLines: null,
+          minLines: null,
+          textAlignVertical: TextAlignVertical.top,
+          style: const TextStyle(
+            fontFamily: AppFont.mono,
+            fontSize: 12,
+            height: 18 / 12,
+          ),
+          decoration: const InputDecoration(border: InputBorder.none),
         ),
-        decoration: const InputDecoration(border: InputBorder.none),
       ),
     ),
   );

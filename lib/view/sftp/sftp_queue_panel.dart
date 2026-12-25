@@ -20,7 +20,7 @@ class SftpQueuePanel extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
 
-  static const _rowHeight = 56.0;
+  static const _rowHeight = 68.0;
   static const _maxHeight = 224.0;
 
   @override
@@ -70,6 +70,12 @@ class SftpQueuePanel extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (jobs.any((j) => !j.active))
+                        TextButton(
+                          key: const Key('queueClear'),
+                          onPressed: queue.clearFinished,
+                          child: const Text('Clear'),
+                        ),
                       Icon(
                         open
                             ? Icons.expand_more_rounded
@@ -122,9 +128,7 @@ class _JobRow extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  job.upload
-                      ? Icons.upload_rounded
-                      : Icons.download_rounded,
+                  job.upload ? Icons.upload_rounded : Icons.download_rounded,
                   size: 20,
                   color: b.fg2,
                 ),
@@ -152,8 +156,8 @@ class _JobRow extends StatelessWidget {
                             : BProgress(value: job.fraction!)
                       else
                         Text(
-                          job.error ?? job.state.name,
-                          maxLines: 1,
+                          job.error ?? _label(job.state),
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodySmall!.copyWith(
                             color: failed ? b.p.bad : b.fg3Text,
@@ -168,6 +172,13 @@ class _JobRow extends StatelessWidget {
                     tooltip: 'Cancel',
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => queue.cancel(job),
+                  )
+                else
+                  IconButton(
+                    key: Key('jobDismiss_${job.name}'),
+                    tooltip: 'Dismiss',
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => queue.dismiss(job),
                   ),
               ],
             ),
@@ -177,3 +188,11 @@ class _JobRow extends StatelessWidget {
     );
   }
 }
+
+String _label(JobState s) => switch (s) {
+  JobState.queued => 'Queued',
+  JobState.running => 'Running',
+  JobState.done => 'Done',
+  JobState.failed => 'Failed',
+  JobState.cancelled => 'Cancelled',
+};

@@ -47,7 +47,9 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     final parent = _parentId == null
         ? null
         : _services.groups.get(_parentId!)?.name;
@@ -68,6 +70,7 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -98,10 +101,10 @@ class _GroupEditorState extends State<GroupEditor> with SaveGuard<GroupEditor> {
                               ),
                       );
                       if (c != null) {
-                        setState(() => _parentId = c.clear ? null : c.id);
+                        edited(() => _parentId = c.clear ? null : c.id);
                       }
                     },
-                    onClear: () => setState(() => _parentId = null),
+                    onClear: () => edited(() => _parentId = null),
                   ),
                 ],
               ),

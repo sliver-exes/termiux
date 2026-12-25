@@ -179,6 +179,9 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
         comment: name,
         passphrase: pass,
       );
+      if (!mounted) {
+        return;
+      }
       final saved = await _saveKeyInfo(
         info,
         label: name,
@@ -203,7 +206,16 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_name, _pass]),
+    builder: (context, _) => LeaveGuard(
+      busy: _busy,
+      dirty: _name.text.isNotEmpty || _pass.text.isNotEmpty,
+      child: _editor(context),
+    ),
+  );
+
+  Widget _editor(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -219,6 +231,7 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                 TextField(
                   key: const Key('keyName'),
                   controller: _name,
+                  enabled: !_busy,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
                 DropdownButtonFormField<GeneratedKeyKind>(
@@ -249,21 +262,25 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                 TextField(
                   key: const Key('keyPassphrase'),
                   controller: _pass,
+                  enabled: !_busy,
                   obscureText: true,
                   decoration: const InputDecoration(
                     labelText: 'Passphrase (optional)',
                   ),
                 ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _savePass,
-                    onChanged: (v) => setState(() => _savePass = v ?? true),
-                    title: const Text('Save passphrase'),
-                    controlAffinity: ListTileControlAffinity.leading,
+                if (_pass.text.isNotEmpty)
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _savePass,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _savePass = v ?? true),
+                      title: const Text('Save passphrase'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
                   ),
-                ),
               ],
             ),
             if (_error != null)
@@ -326,6 +343,9 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
     try {
       final pass = _pass.text.isEmpty ? null : _pass.text;
       final info = await KeyTools.import(_text.text, passphrase: pass);
+      if (!mounted) {
+        return;
+      }
       final saved = await _saveKeyInfo(info, label: name, passphrase: pass);
       if (!mounted) {
         return;
@@ -352,7 +372,20 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_name, _text, _pass]),
+    child: _editor(context),
+    builder: (context, child) => LeaveGuard(
+      busy: _busy,
+      dirty:
+          _name.text.isNotEmpty ||
+          _pass.text.isNotEmpty ||
+          _text.text != (widget.initialText ?? ''),
+      child: child!,
+    ),
+  );
+
+  Widget _editor(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -368,11 +401,13 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                 TextField(
                   key: const Key('importName'),
                   controller: _name,
+                  enabled: !_busy,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
                 TextField(
                   key: const Key('importText'),
                   controller: _text,
+                  enabled: !_busy,
                   minLines: 5,
                   maxLines: 10,
                   style: const TextStyle(
@@ -388,6 +423,7 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
                   TextField(
                     key: const Key('importPassphrase'),
                     controller: _pass,
+                    enabled: !_busy,
                     obscureText: true,
                     decoration: const InputDecoration(labelText: 'Passphrase'),
                   ),
@@ -404,7 +440,7 @@ class _KeyImportEditorState extends State<KeyImportEditor> {
             BButton(
               key: const Key('importGo'),
               onPressed: _busy ? null : _import,
-              label: 'Import',
+              label: _busy ? 'Importing...' : 'Import',
               expand: true,
             ),
           ],

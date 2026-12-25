@@ -72,6 +72,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     super.dispose();
   }
 
+  String? _savedId;
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) {
       return;
@@ -88,7 +90,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       address: _address.text,
       port: int.parse(_port.text.trim()),
       username: _username.text,
-      exceptId: old?.id,
+      exceptId: old?.id ?? _savedId,
     );
     if (dup != null) {
       final choice = await askDuplicateHost(context, dup);
@@ -104,7 +106,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     }
     final saved = await _services.hosts.save(
       Host(
-        id: old?.id ?? '',
+        id: old?.id ?? _savedId ?? '',
         label: _label.text.trim().isEmpty
             ? _address.text.trim()
             : _label.text.trim(),
@@ -124,6 +126,8 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
         startupSnippetId: _snippetId,
       ),
     );
+    // A retry after a later write failed updates this host, not a new one.
+    _savedId = saved.id;
     await _services.forwards.deleteAll(_removedRules);
     await _services.forwards.saveAll([
       for (final r in _rules)
@@ -159,7 +163,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   Future<void> _pickGroup() async {
     final c = await chooseGroup(context, current: _groupId);
     if (c != null) {
-      setState(() => _groupId = c.clear ? null : c.id);
+      edited(() => _groupId = c.clear ? null : c.id);
     }
   }
 
@@ -178,7 +182,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
           : 'No identities yet. Add one under Keychain.',
     );
     if (id != null) {
-      setState(() => _refId = id == chooseNone ? null : id);
+      edited(() => _refId = id == chooseNone ? null : id);
     }
   }
 
@@ -195,7 +199,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       emptyText: 'No other hosts yet.',
     );
     if (id != null) {
-      setState(() => _jumpHostId = id == chooseNone ? null : id);
+      edited(() => _jumpHostId = id == chooseNone ? null : id);
     }
   }
 
@@ -208,7 +212,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       emptyText: 'No snippets yet.',
     );
     if (id != null) {
-      setState(() => _snippetId = id == chooseNone ? null : id);
+      edited(() => _snippetId = id == chooseNone ? null : id);
     }
   }
 
@@ -226,7 +230,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
     if (rule == null) {
       return;
     }
-    setState(() {
+    edited(() {
       if (index != null) {
         _rules[index] = rule;
       } else {
@@ -245,7 +249,9 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     final b = context.b;
     final groupName = _groupId == null
         ? null
@@ -274,6 +280,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
             children: [
@@ -313,7 +320,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     label: 'Group',
                     value: groupName,
                     onTap: _pickGroup,
-                    onClear: () => setState(() => _groupId = null),
+                    onClear: () => edited(() => _groupId = null),
                   ),
                   EditorField(
                     key: const Key('hostTags'),
@@ -367,22 +374,16 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     label: 'Username',
                     autocorrect: false,
                   ),
-                  SegmentedButton<AuthKind>(
+                  ChoiceSegments<AuthKind>(
                     key: const Key('authKind'),
-                    segments: const [
-                      ButtonSegment(
-                        value: AuthKind.password,
-                        label: Text('Password'),
-                      ),
-                      ButtonSegment(value: AuthKind.key, label: Text('Key')),
-                      ButtonSegment(
-                        value: AuthKind.identity,
-                        label: Text('Identity'),
-                      ),
-                    ],
-                    selected: {_authKind},
-                    onSelectionChanged: (s) => setState(() {
-                      _authKind = s.first;
+                    options: const {
+                      AuthKind.password: 'Password',
+                      AuthKind.key: 'Key',
+                      AuthKind.identity: 'Identity',
+                    },
+                    selected: _authKind,
+                    onChanged: (k) => edited(() {
+                      _authKind = k;
                       _refId = null;
                     }),
                   ),
@@ -413,7 +414,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       label: _authKind == AuthKind.key ? 'Key' : 'Identity',
                       value: _refName(),
                       onTap: _pickRef,
-                      onClear: () => setState(() => _refId = null),
+                      onClear: () => edited(() => _refId = null),
                     ),
                 ],
               ),
@@ -426,7 +427,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     label: 'Jump host',
                     value: jumpName,
                     onTap: _pickJump,
-                    onClear: () => setState(() => _jumpHostId = null),
+                    onClear: () => edited(() => _jumpHostId = null),
                   ),
                   ChooserField(
                     key: const Key('hostSnippet'),
@@ -434,7 +435,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                     label: 'Startup snippet',
                     value: snippetName,
                     onTap: _pickSnippet,
-                    onClear: () => setState(() => _snippetId = null),
+                    onClear: () => edited(() => _snippetId = null),
                   ),
                 ],
               ),
@@ -467,7 +468,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline_rounded),
                         tooltip: 'Remove rule',
-                        onPressed: () => setState(() {
+                        onPressed: () => edited(() {
                           final r = _rules.removeAt(i);
                           if (r.id.isNotEmpty) {
                             _removedRules.add(r.id);

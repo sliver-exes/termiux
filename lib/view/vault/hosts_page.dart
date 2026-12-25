@@ -44,7 +44,7 @@ class HostsPage extends StatelessWidget {
     return parts.join(', ');
   }
 
-  List<ListEntry> _entries(BuildContext context) {
+  List<ListEntry> _entries(BuildContext context, HostGroup? group) {
     final s = Services.instance;
     final groups = s.groups.list();
     final groupIds = {for (final g in groups) g.id};
@@ -152,6 +152,34 @@ class HostsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final open = group;
+    if (open == null) {
+      return _list(context, null);
+    }
+    // The sub-page follows the group by id: a rename shows at once and a
+    // deleted group closes the page.
+    final groups = Services.instance.groups;
+    return StreamBuilder<Object?>(
+      stream: groups.watch(),
+      builder: (context, _) {
+        final live = groups.list().where((g) => g.id == open.id).firstOrNull;
+        if (live == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            // Remove this page's own route: a page opened above it (an
+            // editor) stays, and a second callback finds it already gone.
+            final route = ModalRoute.of(context);
+            if (context.mounted && route != null && route.isActive) {
+              route.navigator?.removeRoute(route);
+            }
+          });
+          return const Scaffold();
+        }
+        return _list(context, live);
+      },
+    );
+  }
+
+  Widget _list(BuildContext context, HostGroup? group) {
     final s = Services.instance;
     return EntryListPage(
       title: group?.name ?? 'Hosts',
@@ -159,7 +187,7 @@ class HostsPage extends StatelessWidget {
       searchHint: 'Search hosts and groups',
       deleteNoun: 'item',
       deleteMany: s.store.deleteAll,
-      entries: () => _entries(context),
+      entries: () => _entries(context, group),
       changes: [s.hosts.watch(), s.groups.watch()],
       moreActions: _more,
       fabItems: (ctx) => [

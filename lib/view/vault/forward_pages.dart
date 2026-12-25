@@ -168,7 +168,9 @@ class _ForwardEditorState extends State<ForwardEditor>
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     final b = context.b;
     final hostName = _isDraft
         ? widget.draftHostName
@@ -190,24 +192,19 @@ class _ForwardEditorState extends State<ForwardEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              SegmentedButton<ForwardKind>(
+              ChoiceSegments<ForwardKind>(
                 key: const Key('forwardKind'),
-                segments: const [
-                  ButtonSegment(value: ForwardKind.local, label: Text('Local')),
-                  ButtonSegment(
-                    value: ForwardKind.remote,
-                    label: Text('Remote'),
-                  ),
-                  ButtonSegment(
-                    value: ForwardKind.dynamic,
-                    label: Text('Dynamic'),
-                  ),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
+                options: const {
+                  ForwardKind.local: 'Local',
+                  ForwardKind.remote: 'Remote',
+                  ForwardKind.dynamic: 'Dynamic',
+                },
+                selected: _kind,
+                onChanged: (k) => edited(() => _kind = k),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -242,7 +239,7 @@ class _ForwardEditorState extends State<ForwardEditor>
                           emptyText: 'No hosts yet.',
                         );
                         if (id != null) {
-                          setState(() => _hostId = id);
+                          edited(() => _hostId = id);
                         }
                       },
                     ),

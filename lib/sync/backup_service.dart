@@ -369,16 +369,21 @@ class BackupService {
     bool manual = false,
     bool forceLocal = false,
   }) async {
-    final running = _running;
-    if (running != null) {
-      await running;
-    }
-    final run = _runNow(manual: manual, forceLocal: forceLocal);
+    // Serial queue: each run starts after the previous one settles, and the
+    // previous run's failure is not rethrown to this caller.
+    final previous = _running;
+    final run = (previous == null
+        ? _runNow(manual: manual, forceLocal: forceLocal)
+        : previous
+              .then<void>((_) {}, onError: (Object _) {})
+              .then((_) => _runNow(manual: manual, forceLocal: forceLocal)));
     _running = run;
     try {
       return (await run)!;
     } finally {
-      _running = null;
+      if (identical(_running, run)) {
+        _running = null;
+      }
     }
   }
 

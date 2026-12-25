@@ -414,4 +414,80 @@ void main() {
     expect(two, isSemantics(hasSelectedState: true, isSelected: false));
     handle.dispose();
   });
+
+  testWidgets('BInput turns autocorrect off for mono and secret fields', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Column(
+        children: [
+          BInput(key: Key('plain')),
+          BInput(key: Key('mono'), mono: true),
+          BInput(key: Key('secret'), obscureText: true),
+        ],
+      ),
+    );
+    TextField f(String k) => tester.widget<TextField>(
+      find.descendant(of: find.byKey(Key(k)), matching: find.byType(TextField)),
+    );
+    expect(f('plain').autocorrect, isTrue);
+    expect(f('mono').autocorrect, isFalse);
+    expect(f('mono').enableSuggestions, isFalse);
+    expect(f('secret').enableSuggestions, isFalse);
+  });
+
+  testWidgets('BRow exposes selected to semantics', (tester) async {
+    final h = tester.ensureSemantics();
+    await _pump(tester, BRow(title: 'Row', selected: true, onTap: () {}));
+    expect(
+      tester.getSemantics(find.text('Row')),
+      matchesSemantics(
+        label: 'Row',
+        isSelected: true,
+        isButton: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+      ),
+    );
+    h.dispose();
+  });
+
+  testWidgets('BSheet scrolls instead of overflowing when height-capped', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      BSheet(
+        title: 'Title',
+        children: [for (var i = 0; i < 30; i++) Text('row $i')],
+      ),
+      size: const Size(360, 200),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('BSheet scrollable:false keeps Flexible children working', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      BSheet(
+        scrollable: false,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [for (var i = 0; i < 30; i++) Text('r$i')],
+              ),
+            ),
+          ),
+        ],
+      ),
+      size: const Size(360, 200),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

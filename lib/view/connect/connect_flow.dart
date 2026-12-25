@@ -96,6 +96,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
         return PopScope(
           canPop: false,
           child: BSheet(
+            scrollable: false,
             children: [
               Flexible(
                 child: SingleChildScrollView(

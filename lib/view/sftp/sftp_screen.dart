@@ -29,6 +29,9 @@ class SftpMenuAction {
   final VoidCallback onTap;
 }
 
+/// What to do with an upload whose name is already taken.
+enum _Clash { replace, keepBoth, skip }
+
 /// SFTP browser over one [SftpClient]: navigate, sort, hidden files, rename,
 /// delete, mkdir, chmod, small text editor, upload, download and a transfer
 /// queue. Layout follows Termius's Android SFTP screen (own icons/text).
@@ -349,8 +352,18 @@ class _SftpScreenState extends State<SftpScreen> {
 
   Future<void> _upload() async {
     final files = await widget.localIo.pickUploads();
+    final taken = {for (final e in _entries) e.name};
+    var queued = 0;
     for (final local in files) {
-      final name = p.basename(local);
+      var name = p.basename(local);
+      if (taken.contains(name)) {
+        if (!mounted) return;
+        final existing = _entries.where((e) => e.name == name).firstOrNull;
+        final choice = await _askClash(name, existing?.isDirectory ?? false);
+        if (choice == null || choice == _Clash.skip) continue;
+        if (choice == _Clash.keepBoth) name = uniqueName(name, taken);
+      }
+      taken.add(name);
       final remote = joinRemote(_path, name);
       _queue.add(
         TransferJob(
@@ -359,8 +372,41 @@ class _SftpScreenState extends State<SftpScreen> {
           run: (cancel) => _ops.upload(local, remote, cancel),
         ),
       );
+      queued++;
     }
-    if (files.isNotEmpty) setState(() => _queueOpen = true);
+    if (queued > 0 && mounted) setState(() => _queueOpen = true);
+  }
+
+  Future<_Clash?> _askClash(String name, bool isDirectory) {
+    return showTxDialog<_Clash>(
+      context: context,
+      builder: (ctx) => TxDialog(
+        title: Text('$name already exists'),
+        content: Text(
+          isDirectory
+              ? 'A folder with this name is in this folder.'
+              : 'A file with this name is in this folder.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('clashSkip'),
+            onPressed: () => Navigator.pop(ctx, _Clash.skip),
+            child: const Text('Skip'),
+          ),
+          TextButton(
+            key: const Key('clashKeepBoth'),
+            onPressed: () => Navigator.pop(ctx, _Clash.keepBoth),
+            child: const Text('Keep both'),
+          ),
+          if (!isDirectory)
+            FilledButton(
+              key: const Key('clashReplace'),
+              onPressed: () => Navigator.pop(ctx, _Clash.replace),
+              child: const Text('Replace'),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _download(SftpEntry e) async {

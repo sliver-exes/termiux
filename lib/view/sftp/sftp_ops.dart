@@ -112,27 +112,44 @@ class SftpOps {
         if (cancel.isCancelled) throw const SftpException('Cancelled');
         return chunk;
       });
+      final part = partRemote(remote);
       unawaited(
         c
             .write(
-              remote,
+              part,
               input,
               onProgress: (n) {
                 sent = n;
                 ctl.add(SftpProgress(sent, total, false));
               },
             )
+            .then((_) => _replace(c, part, remote))
             .then((_) {
               ctl.add(SftpProgress(total, total, true));
               return ctl.close();
             })
-            .catchError((Object e) {
+            .catchError((Object e) async {
+              try {
+                await c.remove(part);
+              } on Object {
+                // Nothing was written yet.
+              }
               ctl.addError(e);
               return ctl.close();
             }),
       );
       yield* ctl.stream;
     });
+  }
+
+  /// Moves [part] over [to]; plain SFTP rename refuses to overwrite.
+  static Future<void> _replace(SftpClient c, String part, String to) async {
+    try {
+      await c.rename(part, to);
+    } on Object {
+      await c.remove(to);
+      await c.rename(part, to);
+    }
   }
 
   Stream<SftpProgress> download(
@@ -165,6 +182,23 @@ class SftpOps {
   }
 
   Stream<SftpProgress> _generic(Stream<SftpProgress> Function() body) => body();
+}
+
+/// Suffix of the file an upload is written to before it replaces the target.
+const _partSuffix = '.termiux-part';
+
+String partRemote(String path) => '$path$_partSuffix';
+
+/// [name] with " (n)" before the extension, the first n that is not in
+/// [taken]: `a.txt` becomes `a (1).txt`.
+String uniqueName(String name, Set<String> taken) {
+  final dot = name.lastIndexOf('.');
+  final stem = dot > 0 ? name.substring(0, dot) : name;
+  final ext = dot > 0 ? name.substring(dot) : '';
+  for (var n = 1;; n++) {
+    final candidate = '$stem ($n)$ext';
+    if (!taken.contains(candidate)) return candidate;
+  }
 }
 
 String joinRemote(String dir, String name) =>

@@ -129,6 +129,17 @@ void main() {
     return log;
   }
 
+  testWidgets('system back clears the selection before leaving the page', (
+    tester,
+  ) async {
+    await pumpList(tester, skippable: true);
+    expect(find.byKey(const Key('selectionBar')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const Key('selectionBar')), findsNothing);
+    expect(find.text('thing'), findsOneWidget);
+  });
+
   testWidgets('deleting a host-like row skips the dialog and offers Undo', (
     tester,
   ) async {

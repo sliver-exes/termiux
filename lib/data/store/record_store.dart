@@ -20,6 +20,29 @@ class RecordChange {
   final bool fromSync;
 }
 
+/// The store file exists but its key is gone from the [SecretStore] (for
+/// example after a restore to a new phone or a Keystore reset). [RecordStore.open]
+/// throws this instead of making a new key, which would overwrite the file
+/// with an empty vault the next time anything is saved.
+class StoreKeyMissing implements Exception {
+  const StoreKeyMissing(this.file);
+  final File file;
+
+  @override
+  String toString() =>
+      'StoreKeyMissing: the key for ${file.path} is not available';
+}
+
+/// One record to create or replace in [RecordStore.upsertAll].
+class RecordDraft {
+  const RecordDraft(this.type, this.data, {this.id});
+  final RecordType type;
+  final Map<String, Object?> data;
+
+  /// Null creates a new record with a fresh id.
+  final String? id;
+}
+
 /// All of the user's data in one encrypted local file.
 ///
 /// * File: `"TMX1" | VaultCrypto.seal output` (AES-256-GCM), plaintext is UTF-8 JSON `{"v":1,"records":[...]}`.
@@ -67,6 +90,9 @@ class RecordStore {
     }
     var keyText = await _secrets.read(keySecretName);
     if (keyText == null) {
+      if (file.existsSync()) {
+        throw StoreKeyMissing(file);
+      }
       keyText = base64Encode(_crypto.randomBytes(VaultCrypto.keyLength));
       await _secrets.write(keySecretName, keyText);
     }
@@ -87,6 +113,13 @@ class RecordStore {
     }
     _opened = true;
   }
+
+  /// Renames the unreadable store [file] to `<name>.lost-<millis>` (kept, so
+  /// nothing is destroyed) and returns it. A fresh store can then be opened
+  /// at the original path.
+  static Future<File> setAside(File file, {int? now}) => file.rename(
+    '${file.path}.lost-${now ?? DateTime.now().millisecondsSinceEpoch}',
+  );
 
   /// Stream of every change made after it was subscribed to, optionally
   /// filtered to one [type].
@@ -125,6 +158,49 @@ class RecordStore {
     );
     await _commit(record);
     return record;
+  }
+
+  /// [upsert] for many records with a single write of the store file. Emits
+  /// one change per record once the write is durable; if the write fails none
+  /// of them is kept. Returns the stored records in the order of [drafts].
+  Future<List<SyncRecord>> upsertAll(Iterable<RecordDraft> drafts) async {
+    _checkOpen();
+    final records = <SyncRecord>[];
+    for (final d in drafts) {
+      final id = d.id ?? _uuid.v4();
+      records.add(
+        SyncRecord(
+          id: id,
+          type: d.type,
+          updatedAt: _nextStamp(_latest(records, id)),
+          deviceId: _deviceId,
+          data: d.data,
+        ),
+      );
+    }
+    await _commitAll(records);
+    return records;
+  }
+
+  /// [delete] for many records with a single write of the store file. Ids
+  /// that are unknown or already deleted are skipped.
+  Future<void> deleteAll(Iterable<String> ids) async {
+    _checkOpen();
+    final tombstones = <SyncRecord>[];
+    for (final id in ids.toSet()) {
+      final existing = _records[id];
+      if (existing == null || existing.deleted) {
+        continue;
+      }
+      tombstones.add(
+        existing.copyWith(
+          updatedAt: _nextStamp(existing),
+          deviceId: _deviceId,
+          deleted: true,
+        ),
+      );
+    }
+    await _commitAll(tombstones);
   }
 
   /// Soft delete: replaces the record with a tombstone. The tombstone keeps
@@ -262,6 +338,17 @@ class RecordStore {
 
   Future<void> close() => _changes.close();
 
+  // The newest version of [id]: one made earlier in the same batch, else the
+  // stored one.
+  SyncRecord? _latest(List<SyncRecord> batch, String id) {
+    for (final r in batch.reversed) {
+      if (r.id == id) {
+        return r;
+      }
+    }
+    return _records[id];
+  }
+
   // Strictly increasing per record, even with a coarse or skewed clock.
   int _nextStamp(SyncRecord? previous) {
     final now = _clock();
@@ -280,6 +367,29 @@ class RecordStore {
       rethrow;
     }
     _changes.add(RecordChange(record));
+  }
+
+  // [_commit] for a batch: memory changes first, one write, then the events.
+  Future<void> _commitAll(List<SyncRecord> records) async {
+    if (records.isEmpty) {
+      return;
+    }
+    final previous = <String, SyncRecord?>{};
+    for (final record in records) {
+      previous.putIfAbsent(record.id, () => _records[record.id]);
+      _records[record.id] = record;
+    }
+    try {
+      await _persist();
+    } catch (_) {
+      for (final record in records.reversed) {
+        _rollback(record.id, record, previous[record.id]);
+      }
+      rethrow;
+    }
+    for (final record in records) {
+      _changes.add(RecordChange(record));
+    }
   }
 
   // Puts [previous] back when the write of [failed] did not reach the disk,

@@ -121,11 +121,9 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
         startupSnippetId: _snippetId,
       ),
     );
-    for (final id in _removedRules) {
-      await _services.forwards.delete(id);
-    }
-    for (final r in _rules) {
-      await _services.forwards.save(
+    await _services.forwards.deleteAll(_removedRules);
+    await _services.forwards.saveAll([
+      for (final r in _rules)
         PortForward(
           id: r.id,
           label: r.label,
@@ -136,8 +134,7 @@ class _HostEditorState extends State<HostEditor> with SaveGuard<HostEditor> {
           destHost: r.destHost,
           destPort: r.destPort,
         ),
-      );
-    }
+    ]);
     if (mounted) {
       Navigator.of(context).pop();
     }

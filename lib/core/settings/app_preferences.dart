@@ -18,7 +18,7 @@ class AppPreferences extends ChangeNotifier {
 
   double _displayScale = 1;
   AccentChoice _accent = AccentChoice.defaultChoice;
-  bool _reduceTransparency = false;
+  bool _reduceTransparency = true;
 
   bool _confirmDelete = false;
   bool _keepScreenOn = false;

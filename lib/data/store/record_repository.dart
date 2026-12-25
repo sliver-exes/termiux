@@ -30,7 +30,18 @@ class RecordRepository<T extends RecordModel> {
     return _fromRecord(r);
   }
 
+  /// [save] for many models with one write of the store.
+  Future<List<T>> saveAll(Iterable<T> models) async {
+    final rs = await _store.upsertAll([
+      for (final m in models)
+        RecordDraft(_type, m.toData(), id: m.id.isEmpty ? null : m.id),
+    ]);
+    return [for (final r in rs) _fromRecord(r)];
+  }
+
   Future<void> delete(String id) => _store.delete(id);
+
+  Future<void> deleteAll(Iterable<String> ids) => _store.deleteAll(ids);
 
   /// Emits the current list now and again after every change of this type.
   Stream<List<T>> watch() {

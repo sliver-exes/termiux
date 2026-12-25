@@ -34,6 +34,7 @@ class ForwardsPage extends StatelessWidget {
       title: 'Forwarding',
       showBack: showBack,
       deleteNoun: 'rule',
+      deleteMany: s.store.deleteAll,
       searchHint: 'Search rules',
       entries: () => [
         for (final f in s.forwards.list())

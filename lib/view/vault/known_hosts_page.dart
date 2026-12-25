@@ -35,6 +35,7 @@ class KnownHostsPage extends StatelessWidget {
       title: 'Known hosts',
       showBack: showBack,
       deleteNoun: 'known host',
+      deleteMany: s.store.deleteAll,
       searchHint: 'Search known hosts',
       entries: () {
         final labels = _hostLabels();

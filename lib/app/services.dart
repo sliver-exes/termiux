@@ -77,7 +77,14 @@ class Services {
       _instance ?? (throw StateError('Services.init() was not awaited'));
 
   /// Builds and opens everything. Call once from `main` before `runApp`.
-  static Future<Services> init() async {
+  ///
+  /// When the store file exists but its key is gone, [onKeyMissing] decides
+  /// what happens: the unreadable file is set aside (kept as `.lost-<time>`)
+  /// and a fresh store is opened. Without it the [StoreKeyMissing] error
+  /// propagates and nothing is written.
+  static Future<Services> init({
+    Future<void> Function(StoreKeyMissing lost)? onKeyMissing,
+  }) async {
     // Native core and the app folder resolve in parallel.
     final (_, dir) = await (
       initRustCore(),
@@ -89,7 +96,16 @@ class Services {
       secrets: SecureStorageSecretStore(),
       crypto: crypto,
     );
-    await store.open();
+    try {
+      await store.open();
+    } on StoreKeyMissing catch (lost) {
+      if (onKeyMissing == null) {
+        rethrow;
+      }
+      await onKeyMissing(lost);
+      await RecordStore.setAside(lost.file);
+      await store.open();
+    }
     final rclone = RcloneRunner(configPath: p.join(dir.path, 'rclone.conf'));
     final sync = VaultSyncEngine(
       store: store,

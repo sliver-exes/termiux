@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:termiux/app/licenses.dart';
 import 'package:termiux/app/services.dart';
+import 'package:termiux/app/store_recovery_screen.dart';
 import 'package:termiux/app/termiux_app.dart';
 
 Future<void> main() async {
@@ -12,6 +13,9 @@ Future<void> main() async {
     ..maximumSize = 100
     ..maximumSizeBytes = 24 << 20;
   registerBundledLicenses();
-  await Services.init();
-  runApp(const TermiuxApp());
+  StoreRecovery? recovery;
+  await Services.init(
+    onKeyMissing: (_) async => recovery = await askStoreRecovery(),
+  );
+  runApp(TermiuxApp(restoreOnStart: recovery == StoreRecovery.restore));
 }

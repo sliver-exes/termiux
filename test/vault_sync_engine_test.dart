@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/rclone/rclone_runner.dart';
+import 'package:termiux/sync/sync_engine.dart';
 import 'package:termiux/sync/sync_models.dart';
 import 'package:termiux/testing/fake_rclone.dart';
 
@@ -287,24 +288,59 @@ void main() {
       expect(recordsDir().listSync(), hasLength(1));
     });
 
-    test('a corrupt or swapped remote file is skipped, others merge', () async {
+    test('a remote file no known type opens is left alone, not an error', () async {
       final (a, b) = await pair();
       await a.host('h1', 'one');
       await a.host('h2', 'two');
       await a.engine.syncNow();
-      // Swap files: AAD binds each ciphertext to its id.
+      // Swap files: AAD binds each ciphertext to its id, so neither opens.
+      final f1 = File(p.join(recordsDir().path, 'h1.bin'));
+      final f2 = File(p.join(recordsDir().path, 'h2.bin'));
+      final bytes1 = f1.readAsBytesSync();
+      final bytes2 = f2.readAsBytesSync();
+      f1.writeAsBytesSync(bytes2);
+      f2.writeAsBytesSync(bytes1);
+      final r = await b.engine.syncNow();
+      expect(r.unknown, 2);
+      expect(r.unreadable, 0);
+      expect(b.store.query(RecordType.host), isEmpty);
+      expect(b.engine.state.phase, isNot(SyncPhase.error));
+      // The files are never rewritten or deleted by a sync.
+      expect(f1.readAsBytesSync(), bytes2);
+      expect(f2.readAsBytesSync(), bytes1);
+    });
+
+    test('a passphrase change is refused while such files exist', () async {
+      final (a, b) = await pair();
+      await a.host('h1', 'one');
+      await a.host('h2', 'two');
+      await a.engine.syncNow();
       final f1 = File(p.join(recordsDir().path, 'h1.bin'));
       final f2 = File(p.join(recordsDir().path, 'h2.bin'));
       final bytes1 = f1.readAsBytesSync();
       f1.writeAsBytesSync(f2.readAsBytesSync());
       f2.writeAsBytesSync(bytes1);
-      final r = await b.engine.syncNow();
-      expect(r.unreadable, 2);
-      expect(b.store.query(RecordType.host), isEmpty);
-      f2.writeAsBytesSync(f2.readAsBytesSync().sublist(0, 5)); // truncated
-      f1.writeAsBytesSync(f2.readAsBytesSync());
+      await b.engine.syncNow();
+      final before = vaultFile().readAsStringSync();
+      await expectLater(
+        b.engine.changePassphrase(
+          'correct horse battery',
+          'new passphrase 123',
+        ),
+        throwsA(isA<SyncException>()),
+      );
+      expect(vaultFile().readAsStringSync(), before);
+    });
+
+    test('a cut-short remote file counts as unreadable and is retried', () async {
+      final (a, b) = await pair();
+      await a.host('h1', 'one');
       await a.engine.syncNow();
-      expect((await b.engine.syncNow()).unreadable, 2);
+      File(p.join(recordsDir().path, 'h1.bin')).writeAsBytesSync([1, 2, 3]);
+      final r = await b.engine.syncNow();
+      expect(r.unreadable, 1);
+      expect(r.unknown, 0);
+      expect(b.engine.state.phase, SyncPhase.error);
     });
   });
 

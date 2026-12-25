@@ -50,6 +50,8 @@ class RecordSealer {
         return null;
       } on TypeError {
         return null;
+      } on StateError {
+        return null; // a record type this build does not know
       }
     }
     return null;

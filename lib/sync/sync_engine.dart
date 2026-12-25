@@ -34,6 +34,7 @@ class SyncResult {
     this.pulled = 0,
     this.conflictsResolved = 0,
     this.unreadable = 0,
+    this.unknown = 0,
     this.purged = 0,
   });
   final int pushed;
@@ -44,6 +45,10 @@ class SyncResult {
 
   /// Remote files that could not be fetched or opened (retried next sync).
   final int unreadable;
+
+  /// Remote files no known record type opens (e.g. written by a newer
+  /// build). Left untouched on the remote and never shown; not an error.
+  final int unknown;
 
   /// Old tombstones garbage-collected.
   final int purged;

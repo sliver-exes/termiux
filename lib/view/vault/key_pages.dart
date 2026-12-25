@@ -26,6 +26,7 @@ class KeychainPage extends StatelessWidget {
       title: 'Keychain',
       showBack: showBack,
       deleteNoun: 'item',
+      deleteMany: s.store.deleteAll,
       searchHint: 'Search keychain',
       entries: () => [
         for (final k in s.keys.list())

@@ -117,11 +117,28 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _sessionBadge = _SessionBadge();
 
   Widget _bottomNav(BuildContext context) {
+    // Back on Connections or Settings selects Vaults first; the Vaults
+    // navigator only handles back while its tab is showing. On Vaults with
+    // nothing to unwind, canPop is true so the system back gesture previews
+    // leaving the app.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _selectTab(0);
+        }
+      },
+      child: _bottomNavScaffold(context),
+    );
+  }
+
+  Widget _bottomNavScaffold(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
           NavigatorPopHandler(
+            enabled: _tab == 0,
             onPopWithResult: (_) => _vaultNav.currentState?.maybePop(),
             child: Navigator(
               key: _vaultNav,

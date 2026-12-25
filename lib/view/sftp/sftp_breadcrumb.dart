@@ -56,8 +56,11 @@ class SftpBreadcrumb extends StatelessWidget {
           splashFactory: NoSplash.splashFactory,
           highlightColor: b.surf2,
           onTap: () => onGo(target),
-          child: SizedBox(
-            height: 46,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: AppSize.hit,
+              minHeight: MediaQuery.textScalerOf(context).scale(AppSize.hit),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 11),
               child: Center(

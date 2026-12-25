@@ -560,11 +560,15 @@ class _SftpScreenState extends State<SftpScreen> {
 
   Widget _toolbarBody(BuildContext context) {
     final picking = widget.onPick != null;
+    final scaler = MediaQuery.textScalerOf(context);
+    final h = scaler.scale(AppSize.hit);
+    final compact =
+        scaler.scale(1) > 1.3 || MediaQuery.sizeOf(context).width < 400;
     Widget box(Widget child, {double width = 48}) =>
-        SizedBox(width: width, height: 46, child: Center(child: child));
+        SizedBox(width: width, height: h, child: Center(child: child));
     if (_selected.isNotEmpty) {
       return SizedBox(
-        height: 46,
+        height: h,
         child: Row(
           children: [
             IconButton(
@@ -576,10 +580,19 @@ class _SftpScreenState extends State<SftpScreen> {
             Expanded(
               child: Text(
                 '${_selected.length} selected',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            if (widget.onTransfer != null)
+            if (widget.onTransfer != null && compact)
+              IconButton(
+                key: const Key('sftpTransferTo'),
+                tooltip: 'Transfer to…',
+                onPressed: () => unawaited(_transferSelected()),
+                icon: const Icon(Icons.drive_file_move_rounded),
+              )
+            else if (widget.onTransfer != null)
               TextButton.icon(
                 key: const Key('sftpTransferTo'),
                 onPressed: () => unawaited(_transferSelected()),
@@ -603,7 +616,7 @@ class _SftpScreenState extends State<SftpScreen> {
     }
     if (_searching) {
       return SizedBox(
-        height: 46,
+        height: h,
         child: Row(
           children: [
             const SizedBox(width: 8),
@@ -636,24 +649,33 @@ class _SftpScreenState extends State<SftpScreen> {
       );
     }
     return SizedBox(
-      height: 46,
+      height: h,
       child: Row(
         children: [
           Expanded(
             child: SftpBreadcrumb(path: _path, onGo: (d) => unawaited(_load(d))),
           ),
-          if (!picking)
+          if (!picking && compact)
+            box(
+              IconButton(
+                key: const Key('sftpUpload'),
+                tooltip: 'Upload',
+                onPressed: _upload,
+                icon: const Icon(Icons.file_upload_outlined),
+              ),
+            )
+          else if (!picking)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: SizedBox(
-                height: 46,
+                height: h,
                 child: Center(
-              child: OutlinedButton.icon(
-                key: const Key('sftpUpload'),
-                onPressed: _upload,
-                icon: const Icon(Icons.file_upload_outlined, size: 16),
-                label: const Text('Upload', maxLines: 1),
-              ),
+                  child: OutlinedButton.icon(
+                    key: const Key('sftpUpload'),
+                    onPressed: _upload,
+                    icon: const Icon(Icons.file_upload_outlined, size: 16),
+                    label: const Text('Upload', maxLines: 1),
+                  ),
                 ),
               ),
             ),
@@ -674,7 +696,7 @@ class _SftpScreenState extends State<SftpScreen> {
 
   Widget _menu() => SizedBox(
     width: 48,
-    height: 46,
+    height: MediaQuery.textScalerOf(context).scale(AppSize.hit),
     child: PopupMenuButton<String>(
       key: const Key('sftpMenu'),
       onSelected: (v) {
@@ -762,7 +784,12 @@ class _SftpScreenState extends State<SftpScreen> {
     final perm = _perm(e);
     final date = e.modified == null ? '' : _date(e.modified!);
     final picked = _selected.contains(e.name);
-    return InkWell(
+    return Semantics(
+      selected: picked,
+      onLongPressHint: widget.onPick == null && widget.onTransfer != null
+          ? 'Select'
+          : null,
+      child: InkWell(
       key: Key('sftpEntry_${e.name}'),
       splashFactory: NoSplash.splashFactory,
       highlightColor: b.surf2,
@@ -794,10 +821,12 @@ class _SftpScreenState extends State<SftpScreen> {
                 SizedBox(
                   width: AppSize.rowIcon,
                   child: _selected.isNotEmpty
-                      ? Checkbox(
-                          key: Key('sftpCheck_${e.name}'),
-                          value: picked,
-                          onChanged: (_) => _toggleSelect(e),
+                      ? ExcludeSemantics(
+                          child: Checkbox(
+                            key: Key('sftpCheck_${e.name}'),
+                            value: picked,
+                            onChanged: (_) => _toggleSelect(e),
+                          ),
                         )
                       : Icon(
                           e.isDirectory
@@ -857,6 +886,7 @@ class _SftpScreenState extends State<SftpScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

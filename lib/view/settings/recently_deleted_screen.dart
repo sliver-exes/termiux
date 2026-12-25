@@ -58,7 +58,14 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
 
   Future<void> _restore(SyncRecord r) async {
     final messenger = ScaffoldMessenger.of(context);
-    await _store.restore(r.id);
+    try {
+      await _store.restore(r.id);
+    } on Object {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not restore the item')),
+      );
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(content: Text('Restored "${recordTitle(r)}"')),
     );

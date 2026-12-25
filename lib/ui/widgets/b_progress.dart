@@ -141,6 +141,11 @@ class _Sweep extends StatelessWidget {
       // Reduced motion: a static segment, no animation.
       return bar;
     }
+    if (!TickerMode.of(context)) {
+      // Covered route or off-stage tab: do not listen to the shared clock,
+      // so its ticker is not kept alive for a bar nobody can see.
+      return bar;
+    }
     return AnimatedBuilder(
       animation: _SweepClock.instance,
       child: bar,

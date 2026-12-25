@@ -138,7 +138,8 @@ class AppSession extends ChangeNotifier {
   final Queue<Uint8List> _rawHistory = Queue<Uint8List>();
   int _rawHistoryBytes = 0;
 
-  /// Read-only view, oldest chunk first. Not a copy: do not hold it across writes.
+  /// Read-only view, oldest chunk first. Not a copy: iterate it at once, do
+  /// not hold it across an await while output keeps arriving.
   Iterable<Uint8List> get rawHistory => _rawHistory;
 
   Uint8List _recordRaw(Uint8List chunk) {

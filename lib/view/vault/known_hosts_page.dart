@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
 import 'package:termiux/data/models/other_models.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_empty_state.dart';
+import 'package:termiux/ui/widgets/b_section.dart';
 import 'package:termiux/view/vault/entry_list_page.dart';
 import 'package:termiux/view/vault/page_frame.dart';
 
@@ -44,10 +47,11 @@ class KnownHostsPage extends StatelessWidget {
             ListEntry(
               id: k.id,
               title: k.hostPort,
+              mono: true,
               subtitle: _hostLabel(k, labels),
               subtitleIcon: Icons.fingerprint_rounded,
               searchText: k.fingerprint,
-              leading: const TxIconTile(icon: Icons.fingerprint_rounded),
+              leading: const TxIconTile(icon: Icons.fingerprint_rounded, size: 30),
               updatedAt: s.store.get(k.id)?.updatedAt ?? 0,
               onOpen: (ctx) => pushPage<void>(ctx, KnownHostDetail(known: k)),
               delete: () => s.knownHosts.delete(k.id),
@@ -56,7 +60,7 @@ class KnownHostsPage extends StatelessWidget {
         ];
       },
       changes: [s.knownHosts.watch()],
-      empty: (ctx) => const EmptyState(
+      empty: (ctx) => const BEmptyState(
         icon: Icons.fingerprint_rounded,
         title: 'No known hosts',
         text: 'A host key is saved here the first time you trust a server.',
@@ -73,7 +77,7 @@ class KnownHostDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = Services.instance;
-    final tx = context.tx;
+    final b = context.b;
     final users = [
       for (final h in s.hosts.list())
         if (known.hostPort == '${h.address}:${h.port}') h.label,
@@ -87,11 +91,11 @@ class KnownHostDetail extends StatelessWidget {
             label,
             style: Theme.of(
               context,
-            ).textTheme.bodySmall?.copyWith(color: tx.muted),
+            ).textTheme.bodySmall?.copyWith(color: b.fg3Text),
           ),
           SelectableText(
             value,
-            style: mono ? const TextStyle(fontFamily: 'JetBrainsMono') : null,
+            style: mono ? const TextStyle(fontFamily: AppFont.mono) : null,
           ),
         ],
       ),
@@ -121,15 +125,23 @@ class KnownHostDetail extends StatelessWidget {
       ),
       body: PageFrame(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.screen),
           children: [
-            TxFormCard(
-              children: [
-                field('Address', known.hostPort),
-                field('Key type', known.keyType),
-                field('Fingerprint', known.fingerprint, mono: true),
-                if (users.isNotEmpty) field('Hosts using it', users.join(', ')),
-              ],
+            BPanel(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s18,
+                vertical: AppSpace.s8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  field('Address', known.hostPort, mono: true),
+                  field('Key type', known.keyType),
+                  field('Fingerprint', known.fingerprint, mono: true),
+                  if (users.isNotEmpty)
+                    field('Hosts using it', users.join(', ')),
+                ],
+              ),
             ),
           ],
         ),

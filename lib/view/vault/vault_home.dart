@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:termiux/app/services.dart';
-import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/ui/b_theme_extensions.dart';
+import 'package:termiux/ui/tokens.dart';
+import 'package:termiux/ui/widgets/b_row.dart';
 import 'package:termiux/view/vault/forward_pages.dart';
 import 'package:termiux/view/vault/hosts_page.dart';
 import 'package:termiux/view/vault/key_pages.dart';
@@ -24,7 +26,6 @@ class VaultHome extends StatefulWidget {
 }
 
 class _VaultHomeState extends State<VaultHome> {
-  static const _titleLeft = 157.3;
   final _subs = <StreamSubscription<Object?>>[];
 
   @override
@@ -57,8 +58,7 @@ class _VaultHomeState extends State<VaultHome> {
   @override
   Widget build(BuildContext context) {
     final s = Services.instance;
-    final tx = context.tx;
-    final light = Theme.of(context).brightness == Brightness.light;
+    final b = context.b;
     final rows =
         <
           ({
@@ -115,89 +115,53 @@ class _VaultHomeState extends State<VaultHome> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 0,
-        title: Align(
-          alignment: Alignment.centerLeft,
-          // Termius centres the lock-up on the screen: icon at 157 dp, the
-          // title at 187 dp.
-          child: Padding(
-            padding: const EdgeInsets.only(left: _titleLeft),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_rounded, size: 20, color: tx.text),
-                const SizedBox(width: 10),
-                const Text('Vault', style: TextStyle(letterSpacing: -0.9)),
-                IconButton(
-                  key: const Key('vaultSync'),
-                  tooltip: 'Backup and sync',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 30,
-                    height: 36,
-                  ),
-                  icon: const Icon(Icons.cloud_off_outlined),
-                  onPressed: widget.onOpenSettings,
-                ),
-              ],
-            ),
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_rounded, size: 20, color: b.fg),
+            const SizedBox(width: AppSpace.s8),
+            const Text('Vault'),
+          ],
         ),
+        actions: [
+          IconButton(
+            key: const Key('vaultSync'),
+            tooltip: 'Backup and sync',
+            icon: const Icon(Icons.cloud_off_outlined),
+            onPressed: widget.onOpenSettings,
+          ),
+        ],
       ),
       body: PageFrame(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14.9, 22.5, 14.9, 16),
+          padding: const EdgeInsets.only(top: AppSpace.s8, bottom: 16),
           children: [
             for (final r in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 1.9),
-                child: Material(
-                  color: light ? Tx.lightGrey7 : tx.card,
-                  borderRadius: BorderRadius.circular(Tx.radiusRow),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: Key('vaultRow_${r.key}'),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
-                    child: SizedBox(
-                      height: 60,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          children: [
-                            Icon(r.icon, size: 20.2, color: tx.text),
-                            const SizedBox(width: 9.9),
-                            Expanded(
-                              child: Text(
-                                r.label,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(fontWeight: FontWeight.w400),
-                              ),
-                            ),
-                            if (r.count != null)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 5),
-                                child: Text(
-                                  '${r.count}',
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: tx.muted,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                ),
-                              ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 24,
-                              color: tx.muted,
-                            ),
-                          ],
+              BRow(
+                key: Key('vaultRow_${r.key}'),
+                leading: Icon(r.icon),
+                title: r.label,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (r.count != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpace.s4),
+                        child: Text(
+                          '${r.count}',
+                          style: TextStyle(
+                            fontFamily: AppFont.mono,
+                            fontSize: 12,
+                            color: b.fg3Text,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    Icon(Icons.chevron_right_rounded, size: 20, color: b.fg3),
+                  ],
                 ),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => r.page())),
               ),
           ],
         ),

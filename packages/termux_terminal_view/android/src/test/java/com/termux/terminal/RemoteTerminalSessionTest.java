@@ -72,7 +72,7 @@ public class RemoteTerminalSessionTest {
     @Test
     public void malformedOsc104DoesNotThrowAndLaterOutputIsShown() {
         session.updateSize(40, 5, 8, 16);
-        session.appendOutput(b("\033]104;abc\007\033]104;999\007\033]104;1;x;2\007ok"), 0, 33);
+        session.appendOutput(b("\033]104;abc\007\033]104;999\007\033]104;1;x;2\007ok"), 0, 34);
         assertEquals("ok", session.getEmulator().getScreen().getTranscriptText());
     }
 

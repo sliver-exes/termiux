@@ -21,13 +21,19 @@ import java.util.concurrent.Executors
  * WRITE_EXTERNAL_STORAGE, declared with maxSdkVersion=28 and requested by
  * the caller).
  *
- * All I/O runs on a single background thread; [publish] never blocks.
+ * I/O runs on two background threads, so a big read or list cannot delay a
+ * publish or delete; [publish] never blocks.
  */
 class DownloadsPublisher(private val context: Context) {
     class Published(val name: String, val uri: String, val location: String)
     class Entry(val name: String, val uri: String)
 
+    /** A uri that is outside the folders this app may touch. */
+    class BadUri(message: String) : IllegalArgumentException(message)
+
+    // publish and delete on one thread, read and list on the other.
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "termiux-downloads").apply { isDaemon = true } }
+    private val readExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "termiux-downloads-read").apply { isDaemon = true } }
 
     fun publish(
         tempPath: String,
@@ -52,9 +58,18 @@ class DownloadsPublisher(private val context: Context) {
         }
     }
 
-    /** Runs [block] on the I/O thread; [onDone] gets the value or the error. */
-    fun <T> async(block: () -> T, onDone: (T?, Throwable?) -> Unit) {
-        executor.execute {
+    /** Runs [block] on the publish/delete thread; [onDone] gets the value or the error. */
+    fun <T> async(block: () -> T, onDone: (T?, Throwable?) -> Unit) = run(executor, block, onDone)
+
+    /** Like [async], on the read/list thread. */
+    fun <T> asyncRead(block: () -> T, onDone: (T?, Throwable?) -> Unit) = run(readExecutor, block, onDone)
+
+    private fun <T> run(
+        ex: java.util.concurrent.Executor,
+        block: () -> T,
+        onDone: (T?, Throwable?) -> Unit
+    ) {
+        ex.execute {
             try {
                 onDone(block(), null)
             } catch (t: Throwable) {
@@ -64,7 +79,9 @@ class DownloadsPublisher(private val context: Context) {
     }
 
     private fun relDir(subdir: String): String {
-        val clean = subdir.trim('/').split('/').filter { it.isNotEmpty() && it != ".." }
+        val clean = subdir.split('/', '\\')
+            .map { seg -> seg.filter { !it.isISOControl() }.trim() }
+            .filter { it.isNotEmpty() && it != "." && it != ".." }
         return (listOf("Termiux") + clean).joinToString("/")
     }
 
@@ -117,8 +134,41 @@ class DownloadsPublisher(private val context: Context) {
         return out
     }
 
+    /**
+     * file: uris only under Download/Termiux (canonical path, so ".." and
+     * symlinks cannot escape); content: uris only from MediaStore.Downloads.
+     * Anything else is rejected, so a bad string can never reach the app's
+     * private files such as the vault.
+     */
+    @Suppress("DEPRECATION")
+    private fun checkUri(u: android.net.Uri): android.net.Uri {
+        when (u.scheme) {
+            "file" -> {
+                val path = u.path ?: throw BadUri("Malformed file uri")
+                val root = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "Termiux"
+                ).canonicalFile
+                val f = File(path).canonicalFile
+                if (!f.path.startsWith(root.path + File.separator)) {
+                    throw BadUri("File is outside Downloads/Termiux")
+                }
+            }
+            "content" -> {
+                val segs = u.pathSegments
+                if (u.authority != MediaStore.AUTHORITY || segs.size < 3 ||
+                    segs[0] != "external" || segs[1] != "downloads"
+                ) {
+                    throw BadUri("Not a MediaStore.Downloads uri")
+                }
+            }
+            else -> throw BadUri("Unsupported uri scheme")
+        }
+        return u
+    }
+
     fun delete(uri: String) {
-        val u = android.net.Uri.parse(uri)
+        val u = checkUri(android.net.Uri.parse(uri))
         if (u.scheme == "file") {
             File(u.path!!).delete()
         } else {
@@ -127,11 +177,25 @@ class DownloadsPublisher(private val context: Context) {
     }
 
     fun read(uri: String): ByteArray {
-        val u = android.net.Uri.parse(uri)
-        if (u.scheme == "file") return File(u.path!!).readBytes()
+        val u = checkUri(android.net.Uri.parse(uri))
+        if (u.scheme == "file") {
+            val f = File(u.path!!)
+            if (f.length() > MAX_READ) throw IOException("File is larger than 64 MiB")
+            return f.readBytes()
+        }
         val s = context.contentResolver.openInputStream(u)
             ?: throw IOException("Cannot open input stream")
-        return s.use { it.readBytes() }
+        return s.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > MAX_READ) throw IOException("File is larger than 64 MiB")
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        }
     }
 
     private fun sanitize(name: String): String {
@@ -190,22 +254,32 @@ class DownloadsPublisher(private val context: Context) {
         val dot = name.lastIndexOf('.')
         val stem = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
+        // createNewFile claims the name atomically, so a concurrent writer
+        // cannot take it between the check and the copy.
         var target = File(dir, name)
         var n = 1
-        while (target.exists()) {
+        while (!target.createNewFile()) {
             target = File(dir, "$stem ($n)$ext")
             n++
         }
         try {
-            src.copyTo(target)
+            src.copyTo(target, overwrite = true)
         } catch (t: Throwable) {
             target.delete()
             throw t
         }
+        // Make it show up in Files/Downloads apps without waiting for a rescan.
+        android.media.MediaScannerConnection.scanFile(
+            context, arrayOf(target.path), null, null
+        )
         return Published(
             target.name,
             android.net.Uri.fromFile(target).toString(),
             "Downloads/${relDir(subdir)}/${target.name}"
         )
+    }
+
+    companion object {
+        private const val MAX_READ = 64L * 1024 * 1024
     }
 }

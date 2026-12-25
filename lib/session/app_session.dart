@@ -167,11 +167,22 @@ class AppSession extends ChangeNotifier {
     SftpClient? sftpClient,
     bool ownsConnection = true,
   }) {
+    final oldConn = connection;
+    final oldSftp = sftp;
+    final oldOwned = _ownsConnection;
     _ownsConnection = ownsConnection;
     unawaited(_out?.cancel());
     final old = shell;
     if (old != null) {
       unawaited(old.close());
+    }
+    // A manual reconnect replaces the connection while the old transport may
+    // still be up (shell ended, SSH alive): close what this session owned.
+    if (oldSftp != null && !identical(oldSftp, sftpClient)) {
+      unawaited(_closeQuietly(oldSftp.close));
+    }
+    if (oldOwned && oldConn != null && !identical(oldConn, conn)) {
+      unawaited(_closeQuietly(oldConn.close));
     }
     final gen = ++_generation;
     connection = conn;
@@ -195,6 +206,14 @@ class AppSession extends ChangeNotifier {
       ),
     );
     notifyListeners();
+  }
+
+  static Future<void> _closeQuietly(Future<void> Function() close) async {
+    try {
+      await close();
+    } on Object {
+      // Already gone.
+    }
   }
 
   /// How long the connection gets to report itself closed after the shell
@@ -263,6 +282,7 @@ class AppSession extends ChangeNotifier {
     _generation++;
     status = SessionStatus.closed;
     _resizeTimer?.cancel();
+    typedPassword = null;
     if (useTermuxTerminalView) unawaited(TermuxSessions.release(id));
     await _out?.cancel();
     try {

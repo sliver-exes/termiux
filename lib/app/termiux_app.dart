@@ -23,6 +23,14 @@ class _TermiuxAppState extends State<TermiuxApp> {
   ColorScheme? _lightDynamic;
   ColorScheme? _darkDynamic;
 
+  // Building a theme runs ColorScheme.fromSeed and makes a new ThemeData, so
+  // it is only rebuilt when the accent or the dynamic colours change; other
+  // preference changes then leave every Theme dependent alone.
+  (Object?, ColorScheme?)? _lightKey;
+  (Object?, ColorScheme?)? _darkKey;
+  ThemeData? _lightTheme;
+  ThemeData? _darkTheme;
+
   @override
   void initState() {
     super.initState();
@@ -57,12 +65,24 @@ class _TermiuxAppState extends State<TermiuxApp> {
   @override
   Widget build(BuildContext context) {
     final prefs = AppPreferences.instance;
-    ThemeData themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
-        buildTermiusTheme(
-          brightness: brightness,
-          accent: prefs.accent,
-          dynamicScheme: dynamicScheme,
-        );
+    final lightKey = (prefs.accent, _lightDynamic);
+    final darkKey = (prefs.accent, _darkDynamic);
+    if (_lightTheme == null || _lightKey != lightKey) {
+      _lightKey = lightKey;
+      _lightTheme = buildTermiusTheme(
+        brightness: Brightness.light,
+        accent: prefs.accent,
+        dynamicScheme: _lightDynamic,
+      );
+    }
+    if (_darkTheme == null || _darkKey != darkKey) {
+      _darkKey = darkKey;
+      _darkTheme = buildTermiusTheme(
+        brightness: Brightness.dark,
+        accent: prefs.accent,
+        dynamicScheme: _darkDynamic,
+      );
+    }
 
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
@@ -85,8 +105,8 @@ class _TermiuxAppState extends State<TermiuxApp> {
           ),
         );
       },
-      theme: themeFor(Brightness.light, _lightDynamic),
-      darkTheme: themeFor(Brightness.dark, _darkDynamic),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       home: const AppGate(),
     );
   }

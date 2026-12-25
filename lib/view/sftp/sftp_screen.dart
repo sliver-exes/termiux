@@ -851,8 +851,7 @@ class _SftpScreenState extends State<SftpScreen> {
                                 style: TextStyle(color: scheme.error),
                               ),
                               TextButton(
-                                onPressed: () =>
-                                    unawaited(_load(_failedPath)),
+                                onPressed: () => unawaited(_load(_failedPath)),
                                 child: const Text('Retry'),
                               ),
                             ],

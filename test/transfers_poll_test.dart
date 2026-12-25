@@ -93,6 +93,7 @@ void main() {
     final b = c.pollOnce();
     conn.gate!.complete();
     await Future.wait([a, b]);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(conn.maxActive, 1);
     c.dispose();
   });

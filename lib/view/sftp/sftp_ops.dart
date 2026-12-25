@@ -83,7 +83,9 @@ class SftpOps {
     try {
       return utf8.decode(bytes);
     } on FormatException {
-      throw const SftpException('File is not valid UTF-8 text and cannot be edited');
+      throw const SftpException(
+        'File is not valid UTF-8 text and cannot be edited',
+      );
     }
   }
 

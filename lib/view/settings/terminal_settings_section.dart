@@ -242,6 +242,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
   final _repo = AppSettingsRepository.instance;
   var _choice = TerminalThemeChoice.terminalBlack;
   var _brightBold = true;
+  var _remoteClipboard = true;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
   var _scrollback = terminalScrollbackDefault;
@@ -256,6 +257,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
     try {
       final choice = await _repo.getTerminalTheme();
       final brightBold = await _repo.getBrightBold();
+      final remoteClipboard = await _repo.getRemoteClipboard();
       final font = await _repo.getTerminalFont();
       final fontSize = await _repo.getTerminalFontSize();
       final scrollback = await _repo.getTerminalScrollback();
@@ -263,6 +265,7 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
         setState(() {
           _choice = choice;
           _brightBold = brightBold;
+          _remoteClipboard = remoteClipboard;
           _font = font;
           _fontSize = fontSize;
           _scrollback = scrollback;
@@ -426,6 +429,17 @@ class _TerminalSettingsRowsState extends State<TerminalSettingsRows> {
               onChanged: (v) {
                 setState(() => _brightBold = v);
                 unawaited(_repo.setBrightBold(v));
+              },
+            ),
+            SettingsSwitchRow(
+              key: const Key('remoteClipboardSwitch'),
+              icon: Icons.content_paste_go_rounded,
+              title: 'Allow servers to copy to clipboard',
+              summary: 'tmux and vim yanks; each copy is announced',
+              value: _remoteClipboard,
+              onChanged: (v) {
+                setState(() => _remoteClipboard = v);
+                unawaited(_repo.setRemoteClipboard(v));
               },
             ),
             SettingsRow(

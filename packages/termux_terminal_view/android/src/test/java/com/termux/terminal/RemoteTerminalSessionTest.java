@@ -39,6 +39,7 @@ public class RemoteTerminalSessionTest {
     private ByteArrayOutputStream input;
     private List<byte[]> chunks;
     private int cols, rows, resizes;
+    private List<String> remoteCopies;
     private RemoteTerminalSession session;
 
     @Before
@@ -47,9 +48,11 @@ public class RemoteTerminalSessionTest {
         input = new ByteArrayOutputStream();
         chunks = new ArrayList<>();
         resizes = 0;
+        remoteCopies = new ArrayList<>();
         session = new RemoteTerminalSession(1000, client, new RemoteTerminalSession.Listener() {
             @Override public void onInput(byte[] data) { input.write(data, 0, data.length); chunks.add(data); }
             @Override public void onResize(int c, int r) { cols = c; rows = r; resizes++; }
+            @Override public void onRemoteCopy(String text) { remoteCopies.add(text); }
         });
     }
 
@@ -64,6 +67,38 @@ public class RemoteTerminalSessionTest {
         assertEquals(10, rows);
         String text = session.getEmulator().getScreen().getTranscriptText();
         assertEquals("hello\nworld", text);
+    }
+
+    private static String repeat(char c, int n) {
+        StringBuilder sb = new StringBuilder(n);
+        for (int i = 0; i < n; i++) sb.append(c);
+        return sb.toString();
+    }
+
+    @Test
+    public void osc52LongerThanOtherOscStringsIsSwallowedNotPrinted() {
+        session.updateSize(40, 5, 8, 16);
+        // 20000 base64 characters used to overflow the 8192 limit and print the tail as text.
+        String seq = "\033]52;c;" + repeat('A', 20000) + "\007ok";
+        session.appendOutput(b(seq), 0, seq.length());
+        assertEquals("ok", session.getEmulator().getScreen().getTranscriptText());
+    }
+
+    @Test
+    public void osc52OverTheCapIsDroppedAndTheRestOfTheStreamIsKept() {
+        session.updateSize(40, 5, 8, 16);
+        String seq = "\033]52;c;" + repeat('A', 1_500_000) + "\033\\ok";
+        session.appendOutput(b(seq), 0, seq.length());
+        assertEquals("ok", session.getEmulator().getScreen().getTranscriptText());
+        assertTrue(remoteCopies.isEmpty());
+    }
+
+    @Test
+    public void otherOscStringsKeepTheShortLimit() {
+        session.updateSize(40, 5, 8, 16);
+        String seq = "\033]0;" + repeat('t', 9000) + "\007";
+        session.appendOutput(b(seq), 0, seq.length());
+        assertEquals(null, session.getEmulator().getTitle());
     }
 
     @Test

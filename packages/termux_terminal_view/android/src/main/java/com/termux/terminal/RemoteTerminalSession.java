@@ -19,6 +19,9 @@ public final class RemoteTerminalSession extends TerminalSession {
 
         /** The terminal size in cells changed (also called once when the emulator is created). */
         void onResize(int columns, int rows);
+
+        /** The remote side asked for [text] to be put on the clipboard (OSC 52). */
+        default void onRemoteCopy(String text) { }
     }
 
     private final Listener mListener;
@@ -107,6 +110,12 @@ public final class RemoteTerminalSession extends TerminalSession {
     /** Marks the session ended (remote closed); input is dropped afterwards. */
     public void markFinished() {
         mAlive = false;
+    }
+
+    /** OSC 52 from the remote: the listener decides (setting, notice); selection Copy does not come here. */
+    @Override
+    public void onRemoteClipboardWrite(String text) {
+        mListener.onRemoteCopy(text);
     }
 
     @Override

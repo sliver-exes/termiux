@@ -150,6 +150,29 @@ void main() {
     expect(used, [TermuxModifierKey.ctrl, TermuxModifierKey.alt]);
   });
 
+  test('remoteCopied reports the copied length', () async {
+    controller.attachChannel(channel);
+    final lengths = <int>[];
+    controller.onRemoteCopied.listen(lengths.add);
+    await native('remoteCopied', 42);
+    await pumpEventQueue();
+    expect(lengths, [42]);
+  });
+
+  test('the remote clipboard switch is sent only when it changes', () async {
+    controller.attachChannel(channel);
+    expect(const TermuxTerminalConfig().toMap()['allowOsc52'], isTrue);
+    await controller.updateConfig(
+      const TermuxTerminalConfig(allowRemoteClipboard: false),
+    );
+    await controller.updateConfig(
+      const TermuxTerminalConfig(allowRemoteClipboard: false),
+    );
+    final configure = calls.where((c) => c.method == 'configure').toList();
+    expect(configure, hasLength(1));
+    expect(configure.single.arguments, {'allowOsc52': false});
+  });
+
   test(
     'setModifiers sends the states; copySelection returns the text',
     () async {

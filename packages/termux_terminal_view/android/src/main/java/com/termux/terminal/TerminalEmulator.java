@@ -93,6 +93,10 @@ public final class TerminalEmulator {
 
     /** Needs to be large enough to contain reasonable OSC 52 pastes. */
     private static final int MAX_OSC_STRING_LENGTH = 8192;
+    /** Largest text an OSC 52 clipboard write may carry, after base64 decoding (1 MiB). */
+    public static final int MAX_OSC52_DECODED_BYTES = 1024 * 1024;
+    /** Longest OSC 52 string we collect: the base64 of {@link #MAX_OSC52_DECODED_BYTES} plus room for "52;c;". */
+    private static final int MAX_OSC52_STRING_LENGTH = (MAX_OSC52_DECODED_BYTES + 2) / 3 * 4 + 64;
 
     /** DECSET 1 - application cursor keys. */
     private static final int DECSET_BIT_APPLICATION_CURSOR_KEYS = 1;
@@ -187,6 +191,8 @@ public final class TerminalEmulator {
 
     /** Holds OSC and device control arguments, which can be strings. */
     private final StringBuilder mOSCOrDeviceControlArgs = new StringBuilder();
+    /** Set while an OSC 52 string is longer than {@link #MAX_OSC52_STRING_LENGTH}: the rest is skipped. */
+    private boolean mOsc52Overflow;
 
     /**
      * True if the current escape sequence should continue, false if the current escape sequence should be terminated.
@@ -1481,6 +1487,7 @@ public final class TerminalEmulator {
                 break;
             case ']': // OSC
                 mOSCOrDeviceControlArgs.setLength(0);
+                mOsc52Overflow = false;
                 continueSequence(ESC_OSC);
                 break;
             case '>': // DECKPNM
@@ -2010,6 +2017,13 @@ public final class TerminalEmulator {
 
     /** An Operating System Controls (OSC) Set Text Parameters. May come here from BEL or ST. */
     private void doOscSetTextParameters(String bellOrStringTerminator) {
+        if (mOsc52Overflow) {
+            mOsc52Overflow = false;
+            mOSCOrDeviceControlArgs.setLength(0);
+            Logger.logError(mClient, LOG_TAG, "OSC 52 clipboard text is over the limit of " + MAX_OSC52_DECODED_BYTES + " bytes, dropped");
+            finishSequence();
+            return;
+        }
         int value = -1;
         String textParameter = "";
         // Extract initial $value from initial "$value;..." string.
@@ -2105,8 +2119,12 @@ public final class TerminalEmulator {
             case 52: // Manipulate Selection Data. Skip the optional first selection parameter(s).
                 int startIndex = textParameter.indexOf(";") + 1;
                 try {
-                    String clipboardText = new String(Base64.decode(textParameter.substring(startIndex), 0), StandardCharsets.UTF_8);
-                    mSession.onCopyTextToClipboard(clipboardText);
+                    byte[] clipboardBytes = Base64.decode(textParameter.substring(startIndex), 0);
+                    if (clipboardBytes.length > MAX_OSC52_DECODED_BYTES) {
+                        Logger.logError(mClient, LOG_TAG, "OSC 52 clipboard text is over the limit of " + MAX_OSC52_DECODED_BYTES + " bytes, dropped");
+                    } else {
+                        mSession.onRemoteClipboardWrite(new String(clipboardBytes, StandardCharsets.UTF_8));
+                    }
                 } catch (Exception e) {
                     Logger.logError(mClient, LOG_TAG, "OSC Manipulate selection, invalid string '" + textParameter + "");
                 }
@@ -2280,9 +2298,24 @@ public final class TerminalEmulator {
         return result;
     }
 
+    /** True when the OSC string collected so far starts with "52;" (the clipboard sequence). */
+    private boolean isOsc52Prefix() {
+        StringBuilder a = mOSCOrDeviceControlArgs;
+        return a.length() >= 3 && a.charAt(0) == '5' && a.charAt(1) == '2' && a.charAt(2) == ';';
+    }
+
     private void collectOSCArgs(int b) {
         if (mOSCOrDeviceControlArgs.length() < MAX_OSC_STRING_LENGTH) {
             mOSCOrDeviceControlArgs.appendCodePoint(b);
+            continueSequence(mEscapeState);
+        } else if (isOsc52Prefix()) {
+            // PATCH (termux_terminal_view): OSC 52 may be longer than other OSC strings (tmux, vim
+            // yanks). Past the limit the rest is skipped and the whole write dropped at the terminator.
+            if (mOSCOrDeviceControlArgs.length() < MAX_OSC52_STRING_LENGTH) {
+                mOSCOrDeviceControlArgs.appendCodePoint(b);
+            } else {
+                mOsc52Overflow = true;
+            }
             continueSequence(mEscapeState);
         } else {
             unknownSequence(b);

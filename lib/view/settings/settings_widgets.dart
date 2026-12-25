@@ -120,17 +120,19 @@ class SettingsSwitchRow extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) => SettingsRow(
-    title: title,
-    icon: icon,
-    summary: summary,
-    onTap: onChanged == null ? null : () => onChanged!(!value),
-    trailing: Padding(
-      padding: const EdgeInsets.only(left: AppSpace.s8),
-      child: Switch(
-        value: value,
-        onChanged: onChanged,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: SettingsRow(
+      title: title,
+      icon: icon,
+      summary: summary,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      trailing: Padding(
+        padding: const EdgeInsets.only(left: AppSpace.s8),
+        child: Switch(
+          value: value,
+          onChanged: onChanged,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     ),
   );

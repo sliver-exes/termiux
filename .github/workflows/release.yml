@@ -172,6 +172,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
         shell: bash
         run: |
+          notes=(--generate-notes)
+          if [ -f "docs/release-notes/$RELEASE_TAG.md" ]; then
+            notes=(--notes-file "docs/release-notes/$RELEASE_TAG.md")
+          fi
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
@@ -179,7 +183,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$RELEASE_TAG" \
-              --generate-notes
+              "${notes[@]}"
           fi
 
   build-linux:
@@ -295,9 +299,13 @@ jobs:
         run: |
           # The Android job may create the release at the same time: create
           # it if missing, then upload (the retry covers the race).
+          notes=(--generate-notes)
+          if [ -f "docs/release-notes/$RELEASE_TAG.md" ]; then
+            notes=(--notes-file "docs/release-notes/$RELEASE_TAG.md")
+          fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-                 --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes \
+                 --target "$GITHUB_SHA" --title "$RELEASE_TAG" "${notes[@]}" \
             || true
           for i in 1 2 3 4 5; do
             gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber && break

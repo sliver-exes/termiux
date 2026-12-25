@@ -1,7 +1,9 @@
 name: Test
 
-# Manual only: run from the Actions tab or `gh workflow run test.yml`.
+# Manual, or a push to a preflight/** branch (the release preflight on the exact sha).
 on:
+  push:
+    branches: ['preflight/**']
   workflow_dispatch:
     inputs:
       target:

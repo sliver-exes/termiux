@@ -5,14 +5,16 @@ import 'package:termiux/view/terminal_visuals.dart';
 
 
 void main() {
-  setUp(() => SettledKeyboardInset.lastOpenInset = null);
+  setUp(SettledKeyboardInset.lastOpenInsets.clear);
 
   Future<List<double>> run(
     WidgetTester tester,
     List<double> frames, {
     double? cached,
+    Orientation cachedFor = Orientation.landscape,
   }) async {
-    SettledKeyboardInset.lastOpenInset = cached;
+    SettledKeyboardInset.lastOpenInsets.clear();
+    if (cached != null) SettledKeyboardInset.lastOpenInsets[cachedFor] = cached;
     final settled = <double>[];
     await tester.pumpWidget(
       Builder(
@@ -48,6 +50,18 @@ void main() {
     final s = await run(t, [20, 60, 120, 200, 280, 300], cached: 300);
     expect(s.skip(1).first, 300.0);
     expect(s.toSet().length, 2);
+  });
+
+  testWidgets('a height cached for the other orientation is not used', (t) async {
+    t.view.devicePixelRatio = 1; // the default 800x600 view is landscape
+    final s = await run(
+      t,
+      [20, 60, 120, 200],
+      cached: 300,
+      cachedFor: Orientation.portrait,
+    );
+    expect(s.skip(1).first, 0.0);
+    expect(s.toSet().toList(), [0.0, 200.0]);
   });
 
   testWidgets('close: terminal takes 0 on the first falling frame', (t) async {

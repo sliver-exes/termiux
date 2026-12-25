@@ -3,6 +3,7 @@ package com.sliverexes.termux_terminal_view;
 import androidx.annotation.NonNull;
 
 import com.termux.terminal.RemoteTerminalSession;
+import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 
@@ -44,7 +45,13 @@ final class SessionRegistry {
     private static final class Detached implements TerminalSessionClient, RemoteTerminalSession.Listener {
         @Override public void onInput(byte[] data) { }
         @Override public void onResize(int columns, int rows) { }
-        @Override public void onTextChanged(@NonNull TerminalSession s) { }
+        /** New output scrolls a shown view to the bottom; do the same for the saved position. */
+        @Override public void onTextChanged(@NonNull TerminalSession s) {
+            TerminalEmulator e = s.getEmulator();
+            if (e == null) return;
+            e.setTopRow(0);
+            e.clearScrollCounter();
+        }
         @Override public void onTitleChanged(@NonNull TerminalSession s) { }
         @Override public void onSessionFinished(@NonNull TerminalSession s) { }
         @Override public void onCopyTextToClipboard(@NonNull TerminalSession s, String text) { }

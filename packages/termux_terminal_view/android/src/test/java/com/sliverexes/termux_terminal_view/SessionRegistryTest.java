@@ -92,6 +92,18 @@ public class SessionRegistryTest {
     }
 
     @Test
+    public void outputWhileDetachedResetsTheSavedScrollPosition() {
+        Object owner = new Object();
+        SessionRegistry.Lease lease = SessionRegistry.acquire("tab", owner, 100, new Client(), new Listener());
+        lease.session.updateSize(20, 5, 10, 10);
+        lease.session.getEmulator().setTopRow(-7);
+        SessionRegistry.detach("tab", owner);
+
+        SessionRegistry.write("tab", b("new"));
+        assertEquals(0, lease.session.getEmulator().getTopRow());
+    }
+
+    @Test
     public void detachFromAnOldOwnerKeepsTheNewOne() {
         Object old = new Object(), current = new Object();
         Client c = new Client();

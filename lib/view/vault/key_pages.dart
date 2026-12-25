@@ -221,19 +221,27 @@ class _KeyGenerateEditorState extends State<KeyGenerateEditor> {
                   controller: _name,
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
-                const SizedBox(height: 8),
                 DropdownButtonFormField<GeneratedKeyKind>(
                   key: const Key('keyType'),
+                  isExpanded: true,
                   initialValue: _kind,
                   decoration: const InputDecoration(labelText: 'Type'),
                   items: const [
                     DropdownMenuItem(
                       value: GeneratedKeyKind.ed25519,
-                      child: Text('ED25519 (OpenSSH 6.5+)'),
+                      child: Text(
+                        'ED25519 (OpenSSH 6.5+)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: GeneratedKeyKind.rsa4096,
-                      child: Text('RSA 4096 (legacy devices)'),
+                      child: Text(
+                        'RSA 4096 (legacy devices)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   onChanged: (v) => setState(() => _kind = v ?? _kind),

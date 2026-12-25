@@ -52,6 +52,10 @@ class BRow extends StatelessWidget {
       fontSize: mono ? 13.5 : null,
     );
     final sub = subtitle;
+    final scaler = MediaQuery.textScalerOf(context);
+    final scaled = scaler.scale(1) > 1.3;
+    final box = scaler.scale(AppSize.rowIcon).clamp(AppSize.rowIcon, 48.0);
+    final iconSize = scaler.scale(20).clamp(20.0, 32.0);
     return Material(
       color: selected ? b.accentSoft : Colors.transparent,
       child: MergeSemantics(
@@ -76,11 +80,11 @@ class BRow extends StatelessWidget {
                     children: [
                       if (leading != null) ...[
                         SizedBox(
-                          width: AppSize.rowIcon,
-                          height: AppSize.rowIcon,
+                          width: box,
+                          height: box,
                           child: Center(
                             child: IconTheme.merge(
-                              data: IconThemeData(color: b.fg2, size: 20),
+                              data: IconThemeData(color: b.fg2, size: iconSize),
                               child: leading!,
                             ),
                           ),
@@ -94,7 +98,7 @@ class BRow extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              maxLines: 1,
+                              maxLines: scaled ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: titleStyle,
                             ),
@@ -104,7 +108,7 @@ class BRow extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.bodyMedium!.copyWith(
-                                  color: b.fg3Text,
+                                  color: selected ? b.fg2 : b.fg3Text,
                                   fontSize: 13,
                                 ),
                               ),
@@ -113,7 +117,12 @@ class BRow extends StatelessWidget {
                       ),
                       if (trailing != null) ...[
                         const SizedBox(width: AppSpace.s8),
-                        trailing!,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                          ),
+                          child: trailing!,
+                        ),
                       ],
                     ],
                   ),

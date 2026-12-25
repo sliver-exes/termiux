@@ -185,9 +185,10 @@ class TransfersController extends ChangeNotifier {
 
   /// Polls every watched running transfer once.
   Future<void> pollOnce() async {
-    for (final r in List.of(records)) {
-      if (r.isRunning && _watching.containsKey(r.id)) await _poll(r);
-    }
+    await Future.wait([
+      for (final r in List.of(records))
+        if (r.isRunning && _watching.containsKey(r.id)) _poll(r),
+    ]);
     if (_watching.isEmpty) {
       _timer?.cancel();
       _timer = null;
@@ -251,7 +252,7 @@ class TransfersController extends ChangeNotifier {
         r
           ..status = TransferStatus.died
           ..message = 'The copy stopped without finishing (host restarted?). '
-              'Retry resumes it.';
+              'Retry resumes it.${p.tail.isEmpty ? '' : '\n${p.tail}'}';
         await _finish(r, w);
       case DetachedStatus.gone:
         r

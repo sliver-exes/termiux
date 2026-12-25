@@ -2,24 +2,31 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:termiux/app/app_gate.dart';
+import 'package:termiux/app/services.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/settings/app_preferences.dart';
 import 'package:termiux/core/theme/platform_dynamic_color.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/l10n/generated/app_localizations.dart';
 import 'package:termiux/view/lock/app_lock_gate.dart';
+import 'package:termiux/view/settings/restore_backups_screen.dart';
 
 /// App root. Structure follows PVE Manager's app widget (MIT, Canary233):
 /// live look settings from [AppPreferences], Material You colours, the
 /// display-size text scale and the app lock gate around everything.
 class TermiuxApp extends StatefulWidget {
-  const TermiuxApp({super.key});
+  const TermiuxApp({super.key, this.restoreOnStart = false});
+
+  /// Opens the backup list on top of the first screen (after the vault key
+  /// was lost and the person chose to restore).
+  final bool restoreOnStart;
 
   @override
   State<TermiuxApp> createState() => _TermiuxAppState();
 }
 
 class _TermiuxAppState extends State<TermiuxApp> {
+  final _navigator = GlobalKey<NavigatorState>();
   ColorScheme? _lightDynamic;
   ColorScheme? _darkDynamic;
 
@@ -38,6 +45,23 @@ class _TermiuxAppState extends State<TermiuxApp> {
     unawaited(AppPreferences.instance.load());
     AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
+    if (widget.restoreOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openRestore());
+    }
+  }
+
+  void _openRestore() {
+    final backup = Services.instance.backup;
+    if (backup == null) {
+      return;
+    }
+    unawaited(
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => RestoreBackupsScreen(service: backup),
+        ),
+      ),
+    );
   }
 
   void _onPrefs() {
@@ -88,6 +112,7 @@ class _TermiuxAppState extends State<TermiuxApp> {
     }
 
     return MaterialApp(
+      navigatorKey: _navigator,
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

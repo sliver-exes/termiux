@@ -20,6 +20,7 @@ class SnippetsPage extends StatelessWidget {
       title: 'Snippets',
       showBack: showBack,
       deleteNoun: 'snippet',
+      deleteMany: s.store.deleteAll,
       searchHint: 'Search snippets',
       entries: () => [
         for (final sn in s.snippets.list())

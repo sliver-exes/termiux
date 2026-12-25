@@ -99,6 +99,7 @@ class EntryListPage extends StatefulWidget {
     this.moreActions,
     this.searchHint = 'Search',
     this.deleteNoun = 'item',
+    this.deleteMany,
     this.showBack = true,
   });
 
@@ -115,6 +116,10 @@ class EntryListPage extends StatefulWidget {
   final List<MenuAction> Function(List<ListEntry> selected)? moreActions;
   final String searchHint;
   final String deleteNoun;
+
+  /// Removes several rows by id in one go (one store write). Without it,
+  /// each row's own [ListEntry.delete] runs in turn.
+  final Future<void> Function(List<String> ids)? deleteMany;
   final bool showBack;
 
   @override
@@ -255,8 +260,13 @@ class _EntryListPageState extends State<EntryListPage> {
     if (ok != true) {
       return;
     }
-    for (final e in chosen) {
-      await e.delete!();
+    final many = widget.deleteMany;
+    if (many != null) {
+      await many([for (final e in chosen) e.id]);
+    } else {
+      for (final e in chosen) {
+        await e.delete!();
+      }
     }
     if (!mounted) {
       return;

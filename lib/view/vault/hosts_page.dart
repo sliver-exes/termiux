@@ -154,6 +154,7 @@ class HostsPage extends StatelessWidget {
       showBack: showBack,
       searchHint: 'Search hosts and groups',
       deleteNoun: 'item',
+      deleteMany: s.store.deleteAll,
       entries: () => _entries(context),
       changes: [s.hosts.watch(), s.groups.watch()],
       moreActions: _more,

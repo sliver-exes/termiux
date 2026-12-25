@@ -688,12 +688,10 @@ class BackupService {
     if (!confirmed && isMassDelete(deletes.length, live)) {
       throw MassDeleteException(deletes.length);
     }
-    for (final r in writes) {
-      await store.upsert(r.type, r.data, id: r.id);
-    }
-    for (final id in deletes) {
-      await store.delete(id);
-    }
+    await store.upsertAll([
+      for (final r in writes) RecordDraft(r.type, r.data, id: r.id),
+    ]);
+    await store.deleteAll(deletes);
     return ImportResult(applied: writes.length, deleted: deletes.length);
   }
 

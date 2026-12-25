@@ -1,10 +1,38 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:termiux/crypto/vault_crypto.dart';
 import 'package:termiux/data/records/sync_record.dart';
 import 'package:termiux/data/store/record_store.dart';
 import 'package:termiux/data/store/secret_store.dart';
+
+/// Counts how many times the store file is sealed, i.e. written.
+class _CountingCrypto implements VaultCrypto {
+  final _inner = DartVaultCrypto(pbkdf2Iterations: 1);
+  int seals = 0;
+
+  @override
+  String get kdf => _inner.kdf;
+
+  @override
+  Uint8List randomBytes(int length) => _inner.randomBytes(length);
+
+  @override
+  Future<Uint8List> seal(Uint8List key, Uint8List plain, {Uint8List? aad}) {
+    seals++;
+    return _inner.seal(key, plain, aad: aad);
+  }
+
+  @override
+  Future<Uint8List> open(Uint8List key, Uint8List sealed, {Uint8List? aad}) =>
+      _inner.open(key, sealed, aad: aad);
+
+  @override
+  Future<Uint8List> deriveKey(String passphrase, Uint8List salt) =>
+      _inner.deriveKey(passphrase, salt);
+}
 
 void main() {
   late Directory dir;
@@ -110,7 +138,7 @@ void main() {
     await s.upsert(RecordType.host, {'label': 'a'});
 
     final other = RecordStore(file: file, secrets: MemorySecretStore());
-    await expectLater(other.open(), throwsA(anything));
+    await expectLater(other.open(), throwsA(isA<StoreKeyMissing>()));
 
     final bytes = file.readAsBytesSync()..[20] ^= 0xff;
     file.writeAsBytesSync(bytes);
@@ -251,6 +279,92 @@ void main() {
       () => make().upsert(RecordType.host, {}),
       throwsA(isA<StateError>()),
     );
+  });
+
+  test('missing key with an existing store file throws and writes nothing', () async {
+    final first = make();
+    await first.open();
+    await first.upsert(RecordType.host, {'label': 'a'});
+    final before = file.readAsBytesSync();
+
+    final lostKey = MemorySecretStore(); // the key did not survive
+    final s = RecordStore(file: file, secrets: lostKey, clock: () => now);
+    await expectLater(s.open(), throwsA(isA<StoreKeyMissing>()));
+    expect(file.readAsBytesSync(), before);
+    expect(lostKey.values, isEmpty); // no new key was written either
+  });
+
+  test('setAside keeps the old file and frees the path for a fresh store', () async {
+    final first = make();
+    await first.open();
+    await first.upsert(RecordType.host, {'label': 'a'});
+    final before = file.readAsBytesSync();
+
+    final lost = await RecordStore.setAside(file, now: 42);
+    expect(lost.path, '${file.path}.lost-42');
+    expect(lost.readAsBytesSync(), before);
+    expect(file.existsSync(), isFalse);
+
+    final fresh = RecordStore(file: file, secrets: MemorySecretStore());
+    await fresh.open();
+    expect(fresh.all(), isEmpty);
+  });
+
+  test('upsertAll and deleteAll write the file once and emit per record', () async {
+    final crypto = _CountingCrypto();
+    final s = RecordStore(
+      file: file,
+      secrets: secrets,
+      crypto: crypto,
+      clock: () => now,
+    );
+    await s.open();
+    final events = <RecordChange>[];
+    s.changes().listen(events.add);
+
+    final saved = await s.upsertAll([
+      const RecordDraft(RecordType.host, {'label': 'a'}),
+      const RecordDraft(RecordType.host, {'label': 'b'}),
+      const RecordDraft(RecordType.snippet, {'label': 'c'}, id: 'fixed'),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    expect(crypto.seals, 1);
+    expect(saved.map((r) => r.id).toSet(), hasLength(3));
+    expect(saved.last.id, 'fixed');
+    expect(events, hasLength(3));
+
+    now = 2000;
+    await s.deleteAll([saved[0].id, saved[1].id, 'unknown', saved[0].id]);
+    await Future<void>.delayed(Duration.zero);
+    expect(crypto.seals, 2);
+    expect(s.query(RecordType.host), isEmpty);
+    expect(events, hasLength(5));
+    expect(events.skip(3).every((e) => e.record.deleted), isTrue);
+
+    // A batch that changes nothing does not touch the disk.
+    await s.deleteAll([saved[0].id]);
+    await s.upsertAll(const []);
+    expect(crypto.seals, 2);
+
+    final reopened = RecordStore(
+      file: file,
+      secrets: secrets,
+      crypto: crypto,
+    );
+    await reopened.open();
+    expect(reopened.query(RecordType.snippet).single.id, 'fixed');
+    expect(reopened.query(RecordType.host), isEmpty);
+  });
+
+  test('upsertAll with the same id twice keeps the later one, stamped after the first', () async {
+    final s = make();
+    await s.open();
+    final out = await s.upsertAll([
+      const RecordDraft(RecordType.host, {'label': 'one'}, id: 'x'),
+      const RecordDraft(RecordType.host, {'label': 'two'}, id: 'x'),
+    ]);
+    expect(out[1].updatedAt, greaterThan(out[0].updatedAt));
+    expect(s.get('x')!.data['label'], 'two');
   });
 
   test('SyncRecord JSON round trip', () {

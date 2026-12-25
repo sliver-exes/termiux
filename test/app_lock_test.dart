@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termiux/core/security/app_lock_controller.dart';
 import 'package:termiux/core/security/app_lock_policy.dart';
@@ -237,6 +240,100 @@ void main() {
       node.requestFocus();
       await tester.pump();
       expect(node.hasFocus, isFalse);
+    });
+  });
+
+  group('AppLockGate back state', () {
+    late List<bool> sent;
+
+    setUp(() => sent = []);
+
+    Future<void> mockPlatform(WidgetTester t) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+            sent.add(call.arguments as bool);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    Future<GlobalKey<NavigatorState>> app(
+      WidgetTester t,
+      _FakeController c, {
+      Widget home = const Scaffold(body: Text('root')),
+    }) async {
+      final key = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        MaterialApp(
+          navigatorKey: key,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          builder: (context, child) =>
+              AppLockGate(controller: c, child: child!),
+          home: home,
+        ),
+      );
+      await t.pumpAndSettle();
+      return key;
+    }
+
+    testWidgets('unlock at the root hands back to the system', (t) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      await app(t, c);
+      expect(sent.last, isTrue); // Locked: forced on.
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(find.text('root'), findsOneWidget);
+      expect(sent.last, isFalse);
+    });
+
+    testWidgets('unlock with a pushed route keeps framework back', (t) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      final key = await app(t, c);
+      unawaited(
+        key.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('pushed')),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(sent.last, isTrue);
+    });
+
+    testWidgets('unlock under a blocking PopScope (tab handler) stays true', (
+      t,
+    ) async {
+      await mockPlatform(t);
+      final c = _FakeController(authResult: false);
+      await app(
+        t,
+        c,
+        home: const PopScope(
+          canPop: false,
+          child: Scaffold(body: Text('root')),
+        ),
+      );
+      c.authResult = true;
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(sent.last, isTrue);
     });
   });
 }

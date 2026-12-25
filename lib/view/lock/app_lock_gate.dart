@@ -43,12 +43,22 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   set _locked(bool value) {
     _lockedValue = value;
     AppLockGate._lockedNow = value;
-    if (value) {
-      // Keep back going through the framework (and so the root handler)
-      // even when the hidden navigator is at its root.
-      unawaited(SystemNavigator.setFrameworkHandlesBack(true));
-    }
+    // While locked, keep back going through the framework (and so the root
+    // handler) even when the hidden navigator is at its root. After unlock,
+    // hand the platform back what the navigators last reported, so the
+    // system back-to-home animation returns at the root.
+    unawaited(SystemNavigator.setFrameworkHandlesBack(value || _canHandlePop));
   }
+
+  /// The last [NavigationNotification.canHandlePop] from the app below. Flutter
+  /// 3.44 sends it to the platform only when it changes (`WidgetsApp`
+  /// `_defaultOnNavigationNotification`, widgets/app.dart:1442-1453), so the
+  /// forced `true` of the lock would otherwise stay until the next route change.
+  /// `Navigator._handleHistoryChanged` (navigator.dart:3744-3753) builds it from
+  /// canPop() or a route whose PopScope blocks the pop; `NavigatorPopHandler`
+  /// (navigator_pop_handler.dart:105-133) is such a PopScope for a tab, and
+  /// the nested `Navigator` re-dispatches `true` (navigator.dart:5917-5927).
+  var _canHandlePop = false;
 
   var _authenticating = false;
   var _failed = false;
@@ -153,7 +163,13 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           enabled: !_locked,
           child: ExcludeFocus(
             excluding: _locked,
-            child: ExcludeSemantics(excluding: _locked, child: widget.child),
+            child: NotificationListener<NavigationNotification>(
+              onNotification: (n) {
+                _canHandlePop = n.canHandlePop;
+                return false; // Let WidgetsApp see it too.
+              },
+              child: ExcludeSemantics(excluding: _locked, child: widget.child),
+            ),
           ),
         ),
         if (_locked)

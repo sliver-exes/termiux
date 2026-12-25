@@ -84,6 +84,47 @@ void main() {
     c.dispose();
   });
 
+  test('a poll that changes nothing notifies neither the row nor the list',
+      () async {
+    final c = TransfersController(pollInterval: const Duration(hours: 1));
+    final conn = _Flaky(0);
+    final r = _record();
+    c.records.add(r);
+    c.watch(r, conn);
+    await Future<void>.delayed(Duration.zero);
+    expect(r.percent, 40);
+    var rowNotes = 0;
+    var listNotes = 0;
+    final structure = c.structure.value;
+    r.addListener(() => rowNotes++);
+    c.addListener(() => listNotes++);
+    await c.pollOnce();
+    expect(rowNotes, 0);
+    expect(listNotes, 0);
+    expect(c.structure.value, structure);
+    c.dispose();
+  });
+
+  test('a progress change repaints the row, only a status change the list',
+      () async {
+    final c = TransfersController(pollInterval: const Duration(hours: 1));
+    final conn = _Flaky(0);
+    final r = _record();
+    c.records.add(r);
+    c.watch(r, conn);
+    await Future<void>.delayed(Duration.zero);
+    final structure = c.structure.value;
+    var rowNotes = 0;
+    r.addListener(() => rowNotes++);
+    conn.failures = 1;
+    await c.pollOnce();
+    expect(rowNotes, 1, reason: 'message changed to unstable');
+    expect(c.structure.value, structure);
+    await c.remove(r);
+    expect(c.structure.value, structure + 1);
+    c.dispose();
+  });
+
   test('polls of one copy never overlap', () async {
     final c = TransfersController(pollInterval: const Duration(hours: 1));
     final conn = _Flaky(0)..gate = Completer<void>();

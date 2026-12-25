@@ -11,7 +11,7 @@ enum TransferStatus { running, done, failed, cancelled, died }
 
 /// One server-to-server copy. The copy itself runs detached on the source
 /// host; this record is what the app persists to re-attach later.
-class TransferRecord {
+class TransferRecord extends ChangeNotifier {
   TransferRecord({
     required this.id,
     required this.srcHostId,
@@ -79,6 +79,13 @@ class TransferRecord {
 
   bool get isRunning => status == TransferStatus.running;
 
+  /// Everything a row paints; two equal values mean nothing visible changed.
+  String get _signature =>
+      '${status.index}|$percent|$bytes|$rate|$eta|$message|$cleanupOk';
+
+  /// Tells this row's listeners that a field changed.
+  void changed() => notifyListeners();
+
   Map<String, Object?> toJson() => {
     'id': id,
     'srcHostId': srcHostId,
@@ -128,6 +135,11 @@ class TransfersController extends ChangeNotifier {
   final List<TransferRecord> records = [];
   final Map<String, _Watch> _watching = {};
   final Map<String, int> _failures = {};
+
+  /// Bumped when the set of rows, or a row's running/finished state, changes.
+  /// The list and the app bar listen to this; a poll that only moves a
+  /// progress bar repaints that row alone.
+  final ValueNotifier<int> structure = ValueNotifier<int>(0);
   Timer? _timer;
   bool _loaded = false;
   final Set<String> _inFlight = {};
@@ -136,6 +148,30 @@ class TransfersController extends ChangeNotifier {
   static const _maxFailures = 3;
 
   int get runningCount => records.where((r) => r.isRunning).length;
+
+  void _structureChanged() {
+    structure.value++;
+    notifyListeners();
+  }
+
+  /// Runs [change] on [r] and publishes it: only a row whose painted fields
+  /// differ afterwards notifies, and only a status change touches the list.
+  void _publish(TransferRecord r, void Function() change) {
+    final before = r._signature;
+    final status = r.status;
+    change();
+    _settle(r, before, status);
+  }
+
+  void _settle(TransferRecord r, String before, TransferStatus status) {
+    if (r._signature == before) return;
+    r.changed();
+    if (r.status != status) {
+      _structureChanged();
+    } else {
+      notifyListeners();
+    }
+  }
 
   bool isWatched(TransferRecord r) => _watching.containsKey(r.id);
 
@@ -152,7 +188,7 @@ class TransfersController extends ChangeNotifier {
         );
         if (!records.any((x) => x.id == r.id)) records.add(r);
       }
-      notifyListeners();
+      _structureChanged();
     } on Object {
       // A damaged list is dropped; running copies are unaffected.
     }
@@ -202,6 +238,7 @@ class TransfersController extends ChangeNotifier {
   }) async {
     await load();
     records.insert(0, r);
+    _structureChanged();
     await _save();
     watch(r, source, destination: destination);
     return r;
@@ -212,6 +249,7 @@ class TransfersController extends ChangeNotifier {
     _watching[r.id] = _Watch(source, destination);
     _failures.remove(r.id);
     _timer ??= Timer.periodic(pollInterval, (_) => unawaited(pollOnce()));
+    r.changed();
     notifyListeners();
     unawaited(_poll(r));
   }
@@ -254,16 +292,23 @@ class TransfersController extends ChangeNotifier {
       final n = (_failures[r.id] ?? 0) + 1;
       if (n < _maxFailures) {
         _failures[r.id] = n;
-        r.message = 'Connection unstable.';
+        _publish(r, () => r.message = 'Connection unstable.');
       } else {
         _failures.remove(r.id);
         _watching.remove(r.id);
-        r.message = 'Connection lost ($e). The copy keeps running; re-attach.';
+        _publish(
+          r,
+          () => r.message =
+              'Connection lost ($e). The copy keeps running; re-attach.',
+        );
+        // Watched state flipped even when the text did not.
+        r.changed();
       }
-      notifyListeners();
       return;
     }
     _failures.remove(r.id);
+    final before = r._signature;
+    final status = r.status;
     switch (p.status) {
       case DetachedStatus.running:
         r
@@ -298,7 +343,7 @@ class TransfersController extends ChangeNotifier {
         _watching.remove(r.id);
     }
     if (!r.isRunning) await _save();
-    notifyListeners();
+    _settle(r, before, status);
   }
 
   Future<void> _finish(TransferRecord r, _Watch w) async {
@@ -320,8 +365,7 @@ class TransfersController extends ChangeNotifier {
   Future<void> cancel(TransferRecord r) async {
     final w = _watching[r.id];
     if (w == null) {
-      r.message = 'Not connected; re-attach first.';
-      notifyListeners();
+      _publish(r, () => r.message = 'Not connected; re-attach first.');
       return;
     }
     await w.source.cancelDetachedTransfer(r.job);
@@ -333,20 +377,21 @@ class TransfersController extends ChangeNotifier {
   Future<void> remove(TransferRecord r) async {
     _watching.remove(r.id);
     records.remove(r);
+    _structureChanged();
     await _save();
-    notifyListeners();
   }
 
   Future<void> clearFinished() async {
     records.removeWhere((r) => !r.isRunning);
+    _structureChanged();
     await _save();
-    notifyListeners();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     if (_saveTimer != null) unawaited(flushSave());
+    structure.dispose();
     super.dispose();
   }
 }

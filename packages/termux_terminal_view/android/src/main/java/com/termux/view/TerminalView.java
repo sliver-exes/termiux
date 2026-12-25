@@ -1015,7 +1015,8 @@ public final class TerminalView extends View {
     }
 
     public int getCursorY(float y) {
-        return (int) (((y - 40) / mRenderer.mFontLineSpacing) + mTopRow);
+        // PATCH (termux_terminal_view): floor, so scrollback rows (negative) do not round toward zero (termux-app PR #5511).
+        return (int) Math.floor((y - 40) / mRenderer.mFontLineSpacing) + mTopRow;
     }
 
     public int getPointX(int cx) {

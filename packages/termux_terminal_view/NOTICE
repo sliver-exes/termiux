@@ -60,7 +60,10 @@ v0.118.3):
  8. terminal/KeyHandler.java: Print Screen (SYSRQ) is no longer turned into an
     escape sequence, so the system gets the key (termux-app commit 73ad7805).
     Marked "PATCH".
- 9. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 9. view/TerminalView.java: getCursorY() uses Math.floor, so the selection
+    handles pick the right row in scrollback (termux-app PR #5511). Marked
+    "PATCH".
+10. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

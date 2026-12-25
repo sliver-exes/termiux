@@ -27,6 +27,9 @@ class FakeRclone implements RcloneRunner {
   bool offline = false;
 
   @override
+  RcloneRunner withConfig(String path) => FakeRclone(root, configPath: path);
+
+  @override
   Future<String?> binaryPath() async => '/fake/rclone';
   @override
   Future<bool> isAvailable() async => true;

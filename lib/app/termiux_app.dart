@@ -46,7 +46,9 @@ class _TermiuxAppState extends State<TermiuxApp> {
     AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
     if (widget.restoreOnStart) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_openRestore()));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_openRestore()),
+      );
     }
   }
 

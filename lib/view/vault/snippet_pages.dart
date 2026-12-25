@@ -100,7 +100,9 @@ class _SnippetEditorState extends State<SnippetEditor>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     String? required(String? v) =>
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
@@ -120,6 +122,7 @@ class _SnippetEditorState extends State<SnippetEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [

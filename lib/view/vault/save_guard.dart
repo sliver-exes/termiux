@@ -11,6 +11,36 @@ import 'package:termiux/ui/widgets/b_section.dart';
 /// failed write is shown instead of escaping as an unhandled error.
 mixin SaveGuard<T extends StatefulWidget> on State<T> {
   bool saving = false;
+  bool _edited = false;
+
+  /// Runs [change] in setState and marks the editor as having unsaved edits.
+  void edited(VoidCallback change) => setState(() {
+    _edited = true;
+    change();
+  });
+
+  /// Marks unsaved edits (a text field changed).
+  void markEdited() {
+    if (!_edited) {
+      setState(() => _edited = true);
+    }
+  }
+
+  /// Back leaves at once when nothing changed. With unsaved edits it asks
+  /// first, and it never leaves while a save is running.
+  Widget guardPop(Widget child) => PopScope(
+    canPop: !saving && !_edited,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (didPop || saving) {
+        return;
+      }
+      final nav = Navigator.of(context);
+      if (await confirmDiscard(context) && mounted) {
+        nav.pop();
+      }
+    },
+    child: child,
+  );
 
   /// Runs [save] unless one is already running. The editor stays open when it
   /// throws.
@@ -153,4 +183,101 @@ class ChooserField extends StatelessWidget {
       padding: EdgeInsets.zero,
     );
   }
+}
+
+/// A single-choice selector: a [SegmentedButton] at normal text sizes, a
+/// wrapping row of choice chips once the text scale would make the segments
+/// overflow.
+class ChoiceSegments<T> extends StatelessWidget {
+  const ChoiceSegments({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final Map<T, String> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
+    if (!large) {
+      return SegmentedButton<T>(
+        segments: [
+          for (final e in options.entries)
+            ButtonSegment<T>(value: e.key, label: Text(e.value)),
+        ],
+        selected: {selected},
+        onSelectionChanged: (s) => onChanged(s.first),
+      );
+    }
+    return Wrap(
+      spacing: AppSpace.s8,
+      runSpacing: AppSpace.s8,
+      children: [
+        for (final e in options.entries)
+          ChoiceChip(
+            label: Text(e.value),
+            selected: e.key == selected,
+            onSelected: (_) => onChanged(e.key),
+          ),
+      ],
+    );
+  }
+}
+
+/// Asks whether to drop unsaved edits. True when the user chose Discard.
+Future<bool> confirmDiscard(BuildContext context) async {
+  final discard = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const Key('editorDiscard'),
+      title: const Text('Discard changes?'),
+      content: const Text('You have unsaved changes.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Keep editing'),
+        ),
+        TextButton(
+          key: const Key('editorDiscardYes'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Discard'),
+        ),
+      ],
+    ),
+  );
+  return discard == true;
+}
+
+/// Back handling for the key generate/import pages: no leaving while [busy]
+/// (the work would finish unseen), and a question before dropping typed data.
+class LeaveGuard extends StatelessWidget {
+  const LeaveGuard({
+    super.key,
+    required this.busy,
+    required this.dirty,
+    required this.child,
+  });
+
+  final bool busy;
+  final bool dirty;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy && !dirty,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (didPop || busy) {
+        return;
+      }
+      final nav = Navigator.of(context);
+      if (await confirmDiscard(context)) {
+        nav.pop();
+      }
+    },
+    child: child,
+  );
 }

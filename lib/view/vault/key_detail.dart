@@ -70,7 +70,9 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     final k = widget.sshKey;
     final b = context.b;
     return Scaffold(
@@ -120,6 +122,7 @@ class _KeyDetailState extends State<KeyDetail> with SaveGuard<KeyDetail> {
                 TextField(
                   key: const Key('keyDetailName'),
                   controller: _name,
+                  onChanged: (_) => markEdited(),
                   decoration: const InputDecoration(labelText: 'Name'),
                 ),
                 if (k.publicKey != null) ...[

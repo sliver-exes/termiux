@@ -53,7 +53,9 @@ class _IdentityEditorState extends State<IdentityEditor>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => guardPop(_editor(context));
+
+  Widget _editor(BuildContext context) {
     String? required(String? v) =>
         v == null || v.trim().isEmpty ? 'Required' : null;
     return Scaffold(
@@ -73,6 +75,7 @@ class _IdentityEditorState extends State<IdentityEditor>
       body: PageFrame(
         child: Form(
           key: _form,
+          onChanged: markEdited,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -117,7 +120,7 @@ class _IdentityEditorState extends State<IdentityEditor>
                     value: _keyId == null
                         ? null
                         : _services.keys.get(_keyId!)?.label,
-                    onClear: () => setState(() => _keyId = null),
+                    onClear: () => edited(() => _keyId = null),
                     onTap: () async {
                       final id = await chooseOne(
                         context,
@@ -130,7 +133,7 @@ class _IdentityEditorState extends State<IdentityEditor>
                         emptyText: 'No keys yet.',
                       );
                       if (id != null) {
-                        setState(() => _keyId = id == chooseNone ? null : id);
+                        edited(() => _keyId = id == chooseNone ? null : id);
                       }
                     },
                   ),

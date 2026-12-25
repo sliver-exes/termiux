@@ -196,12 +196,6 @@ abstract class AppLocalizations {
   /// **'Immediately'**
   String get appLockImmediately;
 
-  /// No description provided for @reduceTransparencySettingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
-  String get reduceTransparencySettingSubtitle;
-
   /// No description provided for @unlock.
   ///
   /// In en, this message translates to:
@@ -255,12 +249,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Running'**
   String get running;
-
-  /// No description provided for @reduceTransparencySetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Reduce transparency'**
-  String get reduceTransparencySetting;
 
   /// No description provided for @terminalThemeBlack.
   ///

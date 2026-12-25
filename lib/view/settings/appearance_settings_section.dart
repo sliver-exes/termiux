@@ -30,8 +30,7 @@ class AppearanceSettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The accent chips and the reduce-transparency switch listen to the
-        // prefs; the display-size slider below keeps its own preview value.
+        // The accent chips listen to the prefs; the display-size slider below keeps its own preview value.
         ListenableBuilder(
           listenable: prefs,
           builder: (context, _) => Column(
@@ -84,22 +83,6 @@ class AppearanceSettingsSection extends StatelessWidget {
                 ),
               ),
               const AppIconPicker(),
-              SettingsGroup(
-                children: [
-                  SwitchListTile(
-                    key: const Key('reduceTransparencySwitch'),
-                    secondary: Icon(
-                      Icons.blur_off_rounded,
-                      size: 20,
-                      color: context.b.fg2,
-                    ),
-                    title: Text(l10n.reduceTransparencySetting),
-                    subtitle: Text(l10n.reduceTransparencySettingSubtitle),
-                    value: prefs.reduceTransparency,
-                    onChanged: prefs.setReduceTransparency,
-                  ),
-                ],
-              ),
             ],
           ),
         ),

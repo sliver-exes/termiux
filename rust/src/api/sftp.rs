@@ -1,19 +1,23 @@
 //! SFTP (russh-sftp) over an SSH session.
 
 use std::{
+    collections::HashSet,
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use flutter_rust_bridge::frb;
-use russh_sftp::{client::SftpSession, protocol::OpenFlags};
+use russh_sftp::{
+    client::SftpSession,
+    protocol::{FileAttributes, OpenFlags},
+};
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
     sync::Mutex,
     task::JoinSet,
 };
 
-use super::common::CancelToken;
+use super::common::{hex, rand_bytes, CancelToken};
 use super::error::{TxError, TxResult};
 use super::ssh::SshSession;
 use crate::frb_generated::StreamSink;
@@ -53,6 +57,8 @@ pub struct TransferProgress {
 #[frb(opaque)]
 pub struct SftpHandle {
     s: Arc<SftpSession>,
+    /// Directories already swept for stale part files.
+    swept: Arc<std::sync::Mutex<HashSet<String>>>,
 }
 
 /// Open handle for streaming writes.
@@ -67,7 +73,15 @@ pub async fn sftp_open(session: &SshSession) -> TxResult<SftpHandle> {
     let ch = session.open_session_channel().await?;
     ch.request_subsystem(true, "sftp").await?;
     let s = SftpSession::new(ch.into_stream()).await?;
-    Ok(SftpHandle { s: Arc::new(s) })
+    let h = SftpHandle { s: Arc::new(s), swept: Arc::default() };
+    // Best effort, off the open path: clear stale part files in the start directory.
+    let (s, swept) = (h.s.clone(), h.swept.clone());
+    tokio::spawn(async move {
+        if let Ok(home) = s.canonicalize(".").await {
+            sweep_stale_parts(&s, &swept, &lossy(home)).await;
+        }
+    });
+    Ok(h)
 }
 
 /// Runs one I/O future, giving up as soon as `cancel` fires, so a stalled
@@ -249,9 +263,26 @@ impl SftpHandle {
         Ok(lossy(self.s.read(path).await?))
     }
 
-    /// Replaces the file `path` with UTF-8 `text`.
+    /// Replaces the file `path` with UTF-8 `text`. The text goes to a part
+    /// file that is renamed over `path`, so a dropped link never leaves the
+    /// original empty or half written.
     pub async fn write_text(&self, path: String, text: String) -> TxResult<()> {
-        Ok(self.s.write(path, text.as_bytes()).await?)
+        let part = part_path(&path);
+        let r: TxResult<()> = async {
+            let mut f = self
+                .s
+                .open_with_flags_and_attributes(part.clone(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE, private_attrs())
+                .await?;
+            f.write_all(text.as_bytes()).await?;
+            f.flush().await?;
+            f.shutdown().await?;
+            self.commit_part(&part, &path).await
+        }
+        .await;
+        if r.is_err() {
+            let _ = self.s.remove_file(part).await;
+        }
+        r
     }
 
     /// Streams file bytes from [offset] into [sink].
@@ -388,6 +419,7 @@ impl SftpHandle {
         cancel: &CancelToken,
         on_progress: impl Fn(TransferProgress),
     ) -> TxResult<()> {
+        self.sweep_dir_once(remote_path).await;
         let part = part_path(remote_path);
         let sent = self.upload_part(local_path, &part, cancel, &on_progress).await;
         let (done, total) = match sent {
@@ -397,7 +429,7 @@ impl SftpHandle {
                 return Err(e);
             }
         };
-        if let Err(e) = self.replace_with(&part, remote_path).await {
+        if let Err(e) = self.commit_part(&part, remote_path).await {
             let _ = self.s.remove_file(part).await;
             return Err(e);
         }
@@ -417,7 +449,11 @@ impl SftpHandle {
         let total = src.metadata().await?.len();
         let mut dst = self
             .s
-            .open_with_flags(part.to_string(), OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE)
+            .open_with_flags_and_attributes(
+                part.to_string(),
+                OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE,
+                private_attrs(),
+            )
             .await?;
         let mut buf = vec![0u8; CHUNK];
         let mut done = 0u64;
@@ -437,6 +473,30 @@ impl SftpHandle {
         dst.flush().await?;
         dst.shutdown().await?;
         Ok((done, total))
+    }
+
+    /// Finishes a part file: gives it the permission bits of the file it is
+    /// about to replace (the part file itself is created 0600, so a private
+    /// upload is never world-readable while it runs), then moves it over
+    /// `target`. Owner and group cannot be set by an unprivileged user.
+    async fn commit_part(&self, part: &str, target: &str) -> TxResult<()> {
+        if let Some(mode) = self.s.metadata(target.to_string()).await.ok().and_then(|m| m.permissions) {
+            let mut a = FileAttributes::empty();
+            a.permissions = Some(mode & 0o7777);
+            // Best effort: a server that refuses setstat should not fail the upload.
+            let _ = self.s.set_metadata(part.to_string(), a).await;
+        }
+        self.replace_with(part, target).await
+    }
+
+    /// Sweeps stale part files in the directory of `path`, once per handle.
+    async fn sweep_dir_once(&self, path: &str) {
+        let dir = match path.rfind('/') {
+            Some(0) => "/".to_string(),
+            Some(i) => path[..i].to_string(),
+            None => ".".to_string(),
+        };
+        sweep_stale_parts(&self.s, &self.swept, &dir).await;
     }
 
     /// Moves `from` over `to`. posix-rename replaces atomically; without it
@@ -472,9 +532,42 @@ impl SftpWriter {
 }
 
 const PART_SUFFIX: &str = ".termiux-part";
+/// Part files older than this are leftovers of a dropped transfer.
+const STALE_PART_SECS: u64 = 24 * 3600;
 
+/// `<path>.termiux-part-<rand6>`: unique, so two uploads of one target never
+/// share a part file.
 fn part_path(remote_path: &str) -> String {
-    format!("{remote_path}{PART_SUFFIX}")
+    format!("{remote_path}{PART_SUFFIX}-{}", hex(&rand_bytes(3)))
+}
+
+/// True for a file name made by [part_path]: `<name>.termiux-part-` plus six hex digits.
+fn is_part_name(name: &str) -> bool {
+    let Some((_, tail)) = name.rsplit_once(&format!("{PART_SUFFIX}-")[..]) else { return false };
+    tail.len() == 6 && tail.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn private_attrs() -> FileAttributes {
+    let mut a = FileAttributes::empty();
+    a.permissions = Some(0o600);
+    a
+}
+
+/// Best-effort delete of our own part files older than 24 h in `dir`. Runs
+/// once per directory per handle; every error is ignored.
+async fn sweep_stale_parts(s: &SftpSession, swept: &std::sync::Mutex<HashSet<String>>, dir: &str) {
+    if !swept.lock().map(|mut g| g.insert(dir.to_string())).unwrap_or(false) {
+        return;
+    }
+    let Ok(rd) = s.read_dir(dir.to_string()).await else { return };
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    for e in rd {
+        let name = lossy(e.file_name());
+        let old = e.metadata().mtime.is_some_and(|t| now.saturating_sub(t as u64) > STALE_PART_SECS);
+        if old && is_part_name(&name) {
+            let _ = s.remove_file(join(dir, &name)).await;
+        }
+    }
 }
 
 fn join(dir: &str, name: &str) -> String {
@@ -491,7 +584,23 @@ mod tests {
 
     #[test]
     fn part_file_sits_next_to_the_target() {
-        assert_eq!(part_path("/srv/a.txt"), "/srv/a.txt.termiux-part");
+        let p = part_path("/srv/a.txt");
+        assert!(p.starts_with("/srv/a.txt.termiux-part-"), "{p}");
+        assert!(is_part_name(p.rsplit('/').next().unwrap()));
+    }
+
+    #[test]
+    fn part_names_are_unique() {
+        assert_ne!(part_path("/a"), part_path("/a"));
+    }
+
+    #[test]
+    fn only_our_part_names_match() {
+        assert!(is_part_name("a.txt.termiux-part-0a1B2c"));
+        assert!(!is_part_name("a.txt.termiux-part"));
+        assert!(!is_part_name("a.txt.termiux-part-xyz123"));
+        assert!(!is_part_name("a.txt.termiux-part-0a1b2c3"));
+        assert!(!is_part_name("a.txt"));
     }
 
     #[test]

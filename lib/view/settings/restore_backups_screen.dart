@@ -78,7 +78,9 @@ class _RestoreBackupsScreenState extends State<RestoreBackupsScreen> {
                     key: Key('noBackups'),
                     icon: Icons.cloud_off_rounded,
                     title: 'No backups found',
-                    text: 'Backups you create will show up here.',
+                    text:
+                        'Backups you create will show up here. Made one before a '
+                        'reinstall? Copy it back and use Settings > Import file.',
                   );
                 }
                 return RefreshIndicator(

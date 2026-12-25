@@ -69,38 +69,51 @@ class DownloadsPublisher(private val context: Context) {
     }
 
     /**
-     * This app's own files in Downloads/Termiux[/subdir] whose name starts
-     * with [prefix]. MediaStore only shows an app the rows it created.
+     * Files in Downloads/Termiux[/subdir] whose name starts with [prefix].
+     * MediaStore only shows an app the rows it created, so after a reinstall
+     * its answer is empty; the folder on disk is scanned as well and any file
+     * the MediaStore did not report is added (readable as a file: URI).
      */
     @Suppress("DEPRECATION")
     fun list(subdir: String, prefix: String): List<Entry> {
         val rel = relDir(subdir)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                rel
-            )
-            return (dir.listFiles() ?: emptyArray())
-                .filter { it.isFile && it.name.startsWith(prefix) && !it.name.endsWith(".part") }
-                .map { Entry(it.name, android.net.Uri.fromFile(it).toString()) }
-        }
         val out = ArrayList<Entry>()
-        val like = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        context.contentResolver.query(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME),
-            MediaStore.Downloads.RELATIVE_PATH + " = ? AND " +
-                MediaStore.Downloads.DISPLAY_NAME + " LIKE ? ESCAPE '\\'",
-            arrayOf(Environment.DIRECTORY_DOWNLOADS + "/" + rel + "/", like),
-            null
-        )?.use { c ->
-            while (c.moveToNext()) {
-                val uri = android.content.ContentUris.withAppendedId(
-                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)
-                )
-                out.add(Entry(c.getString(1), uri.toString()))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val like = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME),
+                MediaStore.Downloads.RELATIVE_PATH + " = ? AND " +
+                    MediaStore.Downloads.DISPLAY_NAME + " LIKE ? ESCAPE '\\'",
+                arrayOf(Environment.DIRECTORY_DOWNLOADS + "/" + rel + "/", like),
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val uri = android.content.ContentUris.withAppendedId(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)
+                    )
+                    out.add(Entry(c.getString(1), uri.toString()))
+                }
             }
         }
+        val seen = out.map { it.name }.toHashSet()
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            rel
+        )
+        // Not readable on every Android version (scoped storage): then the
+        // scan simply finds nothing more.
+        val onDisk: Array<File>? = try {
+            dir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        }
+        (onDisk ?: emptyArray())
+            .filter {
+                it.isFile && it.canRead() && it.name.startsWith(prefix) &&
+                    !it.name.endsWith(".part") && it.name !in seen
+            }
+            .forEach { out.add(Entry(it.name, android.net.Uri.fromFile(it).toString())) }
         return out
     }
 

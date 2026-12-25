@@ -25,6 +25,8 @@ class RustVaultCrypto implements VaultCrypto {
   final int iterations;
   final int parallelism;
 
+  static const _v2Byte = 0x02;
+
   final DartVaultCrypto _legacy = DartVaultCrypto();
 
   /// Every KDF parameter, so a vault header can be compared exactly.
@@ -32,7 +34,13 @@ class RustVaultCrypto implements VaultCrypto {
   String get kdf => 'argon2id;m=$memoryKib;t=$iterations;p=$parallelism';
 
   @override
-  Uint8List randomBytes(int length) => rv.randomBytes(len: length);
+  Future<Uint8List> randomBytes(int length) async {
+    try {
+      return await rv.randomBytes(len: length);
+    } on TxError catch (e) {
+      throw VaultCryptoException(txErrorMessage(e));
+    }
+  }
 
   @override
   Future<Uint8List> seal(
@@ -41,7 +49,11 @@ class RustVaultCrypto implements VaultCrypto {
     Uint8List? aad,
   }) async {
     try {
-      return rv.vaultSeal(key: key, plain: plain, aad: aad ?? Uint8List(0));
+      return await rv.vaultSeal(
+        key: key,
+        plain: plain,
+        aad: aad ?? Uint8List(0),
+      );
     } on TxError catch (e) {
       throw VaultCryptoException(txErrorMessage(e));
     }
@@ -53,16 +65,19 @@ class RustVaultCrypto implements VaultCrypto {
     Uint8List sealed, {
     Uint8List? aad,
   }) async {
-    if (rv.vaultIsV2(sealed: sealed)) {
+    // The format byte decides the path, so a record costs one attempt, not
+    // a failed v2 open plus a legacy retry. (A v1 blob whose random nonce
+    // starts with 0x02 is therefore read as v2 and rejected; the format
+    // itself is unchanged.)
+    if (sealed.isNotEmpty && sealed[0] == _v2Byte) {
       try {
-        return rv.vaultOpen(key: key, sealed: sealed, aad: aad ?? Uint8List(0));
-      } on TxError {
-        // A v1 blob whose random nonce starts with 0x02 lands here.
-        try {
-          return await _legacy.open(key, sealed, aad: aad);
-        } on VaultCryptoException {
-          throw const VaultCryptoException('Wrong key or corrupted data');
-        }
+        return await rv.vaultOpen(
+          key: key,
+          sealed: sealed,
+          aad: aad ?? Uint8List(0),
+        );
+      } on TxError catch (e) {
+        throw VaultCryptoException(txErrorMessage(e));
       }
     }
     return _legacy.open(key, sealed, aad: aad);

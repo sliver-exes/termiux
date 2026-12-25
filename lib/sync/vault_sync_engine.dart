@@ -92,6 +92,9 @@ class VaultSyncEngine implements SyncEngine {
   ) async {
     const batch = 8;
     for (var i = 0; i < records.length; i += batch) {
+      if (i > 0 && i % yieldEvery == 0) {
+        await _yieldToUi();
+      }
       final end = i + batch < records.length ? i + batch : records.length;
       await Future.wait([
         for (final r in records.sublist(i, end))
@@ -103,6 +106,13 @@ class VaultSyncEngine implements SyncEngine {
       ]);
     }
   }
+
+  /// Records sealed, opened or staged between two yields to the event loop.
+  static const yieldEvery = 16;
+
+  /// Lets a frame run: awaiting a completed future only drains microtasks,
+  /// so a long record loop would otherwise block the UI isolate.
+  static Future<void> _yieldToUi() => Future<void>.delayed(Duration.zero);
 
   Future<SyncResult>? _inFlight;
   Future<void> _lock = Future<void>.value();
@@ -222,14 +232,15 @@ class VaultSyncEngine implements SyncEngine {
     if (await _readHeader(cfg) != null) {
       throw const VaultExistsException();
     }
-    final salt = _crypto.randomBytes(16);
+    final salt = await _crypto.randomBytes(16);
     final key = await _crypto.deriveKey(passphrase, salt);
     final now = _clock();
+    final vaultId = _hex(await _crypto.randomBytes(16));
     final header = VaultHeader(
       kdf: _crypto.kdf,
       salt: salt,
       check: await _sealCheck(key),
-      vaultId: _hex(_crypto.randomBytes(16)),
+      vaultId: vaultId,
       recordsDir: 'records',
       generation: 1,
       createdAt: now,
@@ -286,7 +297,7 @@ class VaultSyncEngine implements SyncEngine {
           'passphrase was not changed. Update the app first.',
         );
       }
-      final salt = _crypto.randomBytes(16);
+      final salt = await _crypto.randomBytes(16);
       final newKey = await _crypto.deriveKey(next, salt);
       final generation = header.generation + 1;
       final newDir = 'records-g$generation';
@@ -447,7 +458,12 @@ class VaultSyncEngine implements SyncEngine {
       final list = File(p.join(stagingDir.path, 'down.txt'));
       await list.writeAsString(fetch.map((id) => '$id.bin').join('\n'));
       await remote.copy(dir, down.path, filesFrom: list.path);
+      var n = 0;
       for (final id in fetch) {
+        if (n > 0 && n % yieldEvery == 0) {
+          await _yieldToUi();
+        }
+        n++;
         final file = File(p.join(down.path, '$id.bin'));
         if (!await file.exists()) {
           unreadable++;

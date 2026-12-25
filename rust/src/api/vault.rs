@@ -61,10 +61,16 @@ pub fn vault_default_params() -> KdfParams {
     KdfParams { m_kib: 64 * 1024, t: 3, p: 1, salt: rand_bytes(16) }
 }
 
-/// `len` random bytes from the OS generator.
-#[frb(sync)]
-pub fn random_bytes(len: u32) -> Vec<u8> {
-    rand_bytes(len as usize)
+/// Largest request [`random_bytes`] accepts (the app asks for at most 32).
+const MAX_RANDOM_BYTES: u32 = 4096;
+
+/// `len` random bytes from the OS generator. Async, so FRB runs it on its
+/// worker pool; `len` is capped at 4096.
+pub fn random_bytes(len: u32) -> TxResult<Vec<u8>> {
+    if len > MAX_RANDOM_BYTES {
+        return Err(TxError::Vault(format!("Cannot draw {len} random bytes at once")));
+    }
+    Ok(rand_bytes(len as usize))
 }
 
 /// AAD for a record: UTF-8 `"<id>|<type>"` (the format the sync engine uses).
@@ -92,8 +98,8 @@ fn cipher(key: &[u8]) -> TxResult<XChaCha20Poly1305> {
     XChaCha20Poly1305::new_from_slice(key).map_err(|_| TxError::Vault("key must be 32 bytes".into()))
 }
 
-/// Encrypts `plain`; output is `version | nonce | ciphertext | tag`.
-#[frb(sync)]
+/// Encrypts `plain`; output is `version | nonce | ciphertext | tag`. Async, so
+/// FRB runs it on its worker pool instead of the UI isolate.
 pub fn vault_seal(key: Vec<u8>, plain: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8>> {
     let c = cipher(&key)?;
     let nonce = rand_bytes(NONCE_LEN);
@@ -107,7 +113,7 @@ pub fn vault_seal(key: Vec<u8>, plain: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8
 }
 
 /// Decrypts data from [`vault_seal`]; fails on a wrong key, AAD or tampering.
-#[frb(sync)]
+/// Async, like [`vault_seal`].
 pub fn vault_open(key: Vec<u8>, sealed: Vec<u8>, aad: Vec<u8>) -> TxResult<Vec<u8>> {
     if sealed.len() < 1 + NONCE_LEN + TAG_LEN {
         return Err(TxError::Vault("Sealed data is too short".into()));
@@ -178,6 +184,14 @@ mod tests {
 
     fn fast() -> KdfParams {
         KdfParams { m_kib: 64, t: 1, p: 1, salt: vec![7; 16] }
+    }
+
+    #[test]
+    fn random_bytes_is_capped() {
+        assert_eq!(random_bytes(32).unwrap().len(), 32);
+        assert!(random_bytes(MAX_RANDOM_BYTES).is_ok());
+        assert!(random_bytes(MAX_RANDOM_BYTES + 1).is_err());
+        assert!(random_bytes(u32::MAX).is_err());
     }
 
     #[test]

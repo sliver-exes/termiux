@@ -105,7 +105,7 @@ class RecordStore {
       if (fileBytes != null) {
         throw StoreKeyMissing(file);
       }
-      keyText = base64Encode(_crypto.randomBytes(VaultCrypto.keyLength));
+      keyText = base64Encode(await _crypto.randomBytes(VaultCrypto.keyLength));
       await _secrets.write(keySecretName, keyText);
     }
     _key = base64Decode(keyText);

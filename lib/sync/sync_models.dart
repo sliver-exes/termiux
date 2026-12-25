@@ -45,11 +45,11 @@ class RetiredDir {
 /// How long the old generation stays after a passphrase change.
 const retiredRetention = Duration(days: 30);
 
+final RegExp _recordsDirName = RegExp(r'^records(-g[0-9]+)?$');
+
 /// `vault.json`: everything a new device needs except the passphrase. No
 /// secrets in clear: the salt and KDF parameters are public by design, the
 /// check blob is a constant sealed under the derived key.
-final RegExp _recordsDirName = RegExp(r'^records(-g[0-9]+)?$');
-
 class VaultHeader {
   const VaultHeader({
     required this.kdf,

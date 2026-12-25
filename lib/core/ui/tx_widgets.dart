@@ -5,7 +5,8 @@ import 'package:termiux/core/ui/tx_surfaces.dart';
 export 'package:termiux/core/ui/tx_forms.dart';
 export 'package:termiux/core/ui/tx_surfaces.dart';
 
-/// Rounded icon tile used for list rows (hosts, groups, keys, ...).
+/// Icon box of a list row: 1 px hairline, 8 dp radius, muted icon. A [color]
+/// fills the box (used for host OS tiles that carry their own colour).
 class TxIconTile extends StatelessWidget {
   const TxIconTile({super.key, required this.icon, this.size = 40, this.color});
 
@@ -16,20 +17,27 @@ class TxIconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tx = context.tx;
-    return Container(
-      width: size,
-      height: size,
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? tx.tile,
-        borderRadius: BorderRadius.circular(size * 0.3),
+        color: color,
+        borderRadius: BorderRadius.circular(Tx.radiusMedium),
+        border: color == null ? Border.all(color: tx.border) : null,
       ),
-      child: Icon(icon, color: tx.tileFg, size: size * 0.52),
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(
+          icon,
+          color: color == null ? tx.muted : tx.tileFg,
+          size: size * 0.5,
+        ),
+      ),
     );
   }
 }
 
-/// A list row card: leading tile, title, subtitle, optional trailing widget.
-/// In selection mode the leading tile flips to a check mark.
+/// A list row in the B style: leading box, title, subtitle, optional
+/// trailing widget, hairline underneath. In selection mode the leading box
+/// flips to a check mark and the row takes the accent tint.
 class TxTile extends StatelessWidget {
   const TxTile({
     super.key,
@@ -61,72 +69,73 @@ class TxTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tx = context.tx;
+    final theme = Theme.of(context).textTheme;
     final shown = selected
-        ? Container(
-            width: 40,
-            height: 40,
+        ? DecoratedBox(
             decoration: BoxDecoration(
               color: tx.accentStrong,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Tx.radiusMedium),
             ),
-            child: Icon(Icons.check_rounded, color: tx.onAccent, size: 20),
+            child: SizedBox.square(
+              dimension: 40,
+              child: Icon(Icons.check_rounded, color: tx.onAccent, size: 20),
+            ),
           )
         : leading;
     return Material(
-      color: selected ? tx.fab.withValues(alpha: 0.55) : tx.card,
-      borderRadius: BorderRadius.circular(Tx.radiusRow),
-      clipBehavior: Clip.antiAlias,
+      color: selected ? tx.accent.withValues(alpha: 0.14) : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          child: Row(
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 150),
-                child: KeyedSubtree(key: ValueKey(selected), child: shown),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: tx.chip,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: tx.border)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                shown,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleMedium?.copyWith(color: tx.text),
                       ),
-                    ),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 5.2),
-                      Row(
-                        children: [
-                          if (subtitleIcon != null) ...[
-                            TxLeading(subtitleIcon!, size: 14),
-                            const SizedBox(width: 4),
-                          ],
-                          Expanded(
-                            child: Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.copyWith(color: tx.muted),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            if (subtitleIcon != null) ...[
+                              TxLeading(subtitleIcon!, size: 14),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: Text(
+                                subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.bodyMedium?.copyWith(
+                                  color: tx.muted,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
+                ?trailing,
+              ],
+            ),
           ),
         ),
       ),
@@ -134,26 +143,36 @@ class TxTile extends StatelessWidget {
   }
 }
 
-/// Section header ("Groups", "Hosts", ...).
+/// Section header ("Groups", "Hosts", ...): mono label over a hairline.
 class TxSectionHeader extends StatelessWidget {
   const TxSectionHeader(this.text, {super.key});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 20, 0, 11),
-    child: Text(
-      text,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium
-          ?.copyWith(
-            fontWeight: FontWeight.w400,
-            color: context.tx.text,
+  Widget build(BuildContext context) {
+    final tx = context.tx;
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 18, 0, 0),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: tx.border)),
           ),
-    ),
-  );
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: tx.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Empty state: icon tile, bold title, one line of help and an inline primary
@@ -191,20 +210,25 @@ class EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(31, lift < 0 ? -2 * lift : 0, 31, lift > 0 ? 2 * lift : 0),
+        padding: EdgeInsets.fromLTRB(
+          31,
+          lift < 0 ? -2 * lift : 0,
+          31,
+          lift > 0 ? 2 * lift : 0,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 62,
-                height: 62,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
-                  color: tx.surfaceVariant,
                   borderRadius: BorderRadius.circular(Tx.radiusMedium),
+                  border: Border.all(color: tx.border),
                 ),
-                child: Icon(icon, color: tx.text, size: 28),
+                child: Icon(icon, color: tx.muted, size: 26),
               ),
               const SizedBox(height: 30),
               Text(
@@ -321,7 +345,9 @@ Future<void> showActionSheet(
                         Icon(
                           item.icon,
                           size: 18,
-                          color: Theme.of(sheetContext).extension<TxColors>()!.muted,
+                          color: Theme.of(
+                            sheetContext,
+                          ).extension<TxColors>()!.muted,
                         ),
                         const SizedBox(width: 9.9),
                         Expanded(

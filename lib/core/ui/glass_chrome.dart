@@ -1,12 +1,11 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import 'package:termiux/core/ui/glass_tokens.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 
-/// A real backdrop blur with a translucent tint. Used only on app bars,
-/// sheets and dialogs; with "Reduce transparency" it is a solid surface.
+/// A flat surface: solid fill, optional border and radius. Kept under its
+/// old name for the screens that still use it; there is no blur.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -20,37 +19,17 @@ class GlassSurface extends StatelessWidget {
   final BoxBorder? border;
 
   @override
-  Widget build(BuildContext context) {
-    final glass = context.glass;
-    final decorated = DecoratedBox(
-      decoration: BoxDecoration(
-        color: glass.chromeFill,
-        borderRadius: borderRadius,
-        border: border,
-      ),
-      child: child,
-    );
-    // The tint is opaque today, so a blur behind it would be invisible and
-    // only cost a saveLayer per frame: blur only a translucent fill.
-    if (glass.reduceTransparency || glass.chromeFill.a >= 1) {
-      return borderRadius == BorderRadius.zero
-          ? decorated
-          : ClipRRect(borderRadius: borderRadius, child: decorated);
-    }
-    return ClipRRect(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.glass.chromeFill,
       borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: glass.blurSigma,
-          sigmaY: glass.blurSigma,
-        ),
-        child: decorated,
-      ),
-    );
-  }
+      border: border,
+    ),
+    child: child,
+  );
 }
 
-/// Bottom sheet with a blurred, translucent surface and rounded top.
+/// Bottom sheet on a flat surface with rounded top.
 Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -72,7 +51,7 @@ Future<T?> showGlassSheet<T>({
     builder: (sheetContext) {
       final glass = sheetContext.glass;
       return GlassSurface(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         border: Border(top: BorderSide(color: glass.cardBorder)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -99,35 +78,13 @@ Future<T?> showGlassSheet<T>({
   );
 }
 
-/// Dialog over a frosted, blurred scrim.
+/// Dialog with a fade-in and a flat scrim (see [showBDialog]).
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
-}) {
-  return showTxDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    builder: (dialogContext) {
-      final glass = dialogContext.glass;
-      final dialog = builder(dialogContext);
-      if (glass.reduceTransparency) {
-        return dialog;
-      }
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          dialog,
-        ],
-      );
-    },
-  );
-}
+}) => showBDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  builder: builder,
+);

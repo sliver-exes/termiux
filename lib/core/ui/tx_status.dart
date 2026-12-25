@@ -15,7 +15,8 @@ extension TxToneColor on TxTone {
   };
 }
 
-/// Flat status chip: tinted fill, token-coloured label and optional icon.
+/// Status chip in the B style: hairline border and a mono label in the tone
+/// colour (the text repeats the state, so colour is never the only signal).
 class TxStatusChip extends StatelessWidget {
   const TxStatusChip({
     super.key,
@@ -32,27 +33,29 @@ class TxStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.tx;
     final color = tone.of(c);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Tx.s8, vertical: Tx.s4),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.toneFill(color),
-        borderRadius: BorderRadius.circular(Tx.radiusPill),
+        borderRadius: BorderRadius.circular(Tx.radiusSmall),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: Tx.s4),
-          ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 12, color: color),
+              const SizedBox(width: Tx.s4),
+            ],
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

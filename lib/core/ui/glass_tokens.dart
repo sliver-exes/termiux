@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:termiux/core/ui/termius_theme.dart';
+import 'package:termiux/ui/tokens.dart';
 
 /// Accent colour choices. [dynamic] uses Material You when the device has it.
 enum AccentChoice {
@@ -8,14 +8,14 @@ enum AccentChoice {
   crimson(Color(0xffdc143c)),
   cyan(Color(0xff22d3ee)),
   purple(Color(0xff9b6bff)),
-  green(Color(0xff34d399)),
-  dynamic(Color(0xff2091f6));
+  green(Color(0xff3ddc97)),
+  dynamic(Color(0xff3ddc97));
 
   const AccentChoice(this.color);
 
   final Color color;
 
-  static const defaultChoice = AccentChoice.blue;
+  static const defaultChoice = AccentChoice.green;
 
   static AccentChoice fromName(String? name) {
     for (final a in values) {
@@ -46,20 +46,18 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   bool get dark => brightness == Brightness.dark;
 
-  // Flat Termius-style surfaces. The old glass widgets (GlassCard, GlassSurface,
-  // GlassBackground) read these, so every screen that still uses them gets the
-  // new look; blur and translucency are gone, which makes the legacy
-  // "Reduce transparency" switch harmless.
-  Color get bgTop => dark ? Tx.darkGrey1 : Tx.lightGrey6;
-  Color get cardBorder =>
-      dark ? Tx.darkGrey3 : Tx.lightGrey5;
+  // Flat B surfaces. The legacy glass widgets read these, so every screen
+  // that still uses them gets the B look. There is no blur and no
+  // translucency any more; the "Reduce transparency" preference stays so the
+  // setting and its persisted value keep working, and it is always honoured
+  // because nothing is translucent.
+  BPalette get _p => dark ? BPalette.dark : BPalette.light;
+  Color get bgTop => _p.bg;
+  Color get cardBorder => _p.line;
 
   Color get shadow => Colors.transparent;
 
-  Color get chromeFill =>
-      dark ? Tx.darkGrey1 : Tx.lightGrey6;
-
-  double get blurSigma => 24;
+  Color get chromeFill => _p.bg;
 
   @override
   GlassTokens copyWith({

@@ -113,7 +113,6 @@ class TxChooserRow extends StatelessWidget {
   }
 }
 
-
 /// App bar back control: arrow plus the parent page title, as Termius draws
 /// it (hit area 84.6 x 48 dp, arrow 24 dp, label 14 sp).
 class TxBackLabel extends StatelessWidget {
@@ -147,8 +146,9 @@ class TxBackLabel extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(fontWeight: FontWeight.w400),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],
@@ -161,7 +161,6 @@ class TxBackLabel extends StatelessWidget {
     );
   }
 }
-
 
 /// Underlined text field with a floating label, as the Termius host form
 /// draws it: the label (12 sp) sits at the top of a 48.4 dp box once there is
@@ -226,7 +225,8 @@ class _TxFieldState extends State<TxField> {
       fontWeight: FontWeight.w400,
       color: tx.text,
     );
-    final lineHeight = (valueStyle?.fontSize ?? 15) * (valueStyle?.height ?? 1.2);
+    final lineHeight =
+        (valueStyle?.fontSize ?? 15) * (valueStyle?.height ?? 1.2);
     return FormField<String>(
       validator: (_) => widget.validator?.call(widget.controller.text),
       builder: (state) => Column(
@@ -245,7 +245,7 @@ class _TxFieldState extends State<TxField> {
                       widget.label,
                       style: floated
                           ? theme.textTheme.bodySmall?.copyWith(
-                              color: focused ? Tx.blue : tx.muted,
+                              color: focused ? tx.accentText : tx.muted,
                             )
                           : valueStyle?.copyWith(color: txFormHint),
                     ),
@@ -278,7 +278,7 @@ class _TxFieldState extends State<TxField> {
                   bottom: 0,
                   child: Container(
                     height: focused ? 2 : 1,
-                    color: focused ? Tx.blue : Tx.lightGrey4,
+                    color: focused ? tx.accent : tx.border,
                   ),
                 ),
               ],
@@ -330,7 +330,7 @@ class TxInlineChooser extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: 8.7,
-            child: Container(height: 1, color: Tx.lightGrey4),
+            child: Container(height: 1, color: tx.border),
           ),
           Positioned.fill(
             child: IgnorePointer(
@@ -369,14 +369,14 @@ class TxInlineChooser extends StatelessWidget {
                           child: Container(
                             width: 35,
                             height: 35,
-                            decoration: const BoxDecoration(
-                              color: Tx.blue,
+                            decoration: BoxDecoration(
+                              color: tx.accentStrong,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.close_rounded,
                               size: 16,
-                              color: Tx.white,
+                              color: tx.onAccent,
                             ),
                           ),
                         ),

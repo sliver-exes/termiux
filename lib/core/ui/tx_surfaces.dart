@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:termiux/core/ui/termius_theme.dart';
 import 'package:termiux/core/ui/tx_status.dart';
 import 'package:termiux/core/ui/tx_widgets.dart';
+import 'package:termiux/ui/widgets/b_dialog.dart';
 
 /// The one surface every card, notice and pill is drawn on. [fill] picks a
 /// token; nothing outside this file builds a `BoxDecoration` for a surface.
@@ -38,7 +39,7 @@ class TxCard extends StatelessWidget {
   /// Status colour (success/warn/danger): replaces the fill with its tint.
   final Color? tint;
 
-  /// Draws a 1 dp token border (or a 2 dp border in [tint] when tinted).
+  /// Kept for call sites; every B panel is bordered.
   final bool outlined;
   final AlignmentGeometry? alignment;
 
@@ -50,6 +51,8 @@ class TxCard extends StatelessWidget {
       TxFill.variant => c.surfaceVariant,
       TxFill.bg => c.bg,
     };
+    // B panel: flat fill and a 1 px hairline border. A status tint is a
+    // transparent panel with a tinted border (the mockup's banner).
     return Container(
       width: width,
       height: height,
@@ -57,14 +60,11 @@ class TxCard extends StatelessWidget {
       padding: padding,
       alignment: alignment,
       decoration: BoxDecoration(
-        color: tint == null ? base : Color.alphaBlend(c.toneFill(tint!), c.card),
+        color: tint == null ? base : null,
         borderRadius: BorderRadius.circular(radius),
-        border: outlined
-            ? Border.all(
-                color: tint ?? c.border,
-                width: tint == null ? 1 : 2,
-              )
-            : null,
+        border: Border.all(
+          color: tint == null ? c.border : tint!.withValues(alpha: 0.45),
+        ),
       ),
       // Ink from ListTile/InkWell children paints on this, inside the card.
       child: Material(
@@ -98,10 +98,10 @@ class TxBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.tx;
     return TxCard(
-      fill: TxFill.variant,
+      fill: TxFill.card,
       tint: tone?.of(c),
       outlined: outlined,
-      radius: Tx.s12,
+      radius: Tx.radiusCard,
       padding: padding,
       child: DefaultTextStyle.merge(
         style: TextStyle(color: c.text),
@@ -149,7 +149,7 @@ Future<T?> showTxDialog<T>({
   bool barrierDismissible = true,
   bool useRootNavigator = true,
   RouteSettings? routeSettings,
-}) => showDialog<T>(
+}) => showBDialog<T>(
   context: context,
   builder: builder,
   barrierDismissible: barrierDismissible,
@@ -157,7 +157,7 @@ Future<T?> showTxDialog<T>({
   routeSettings: routeSettings,
 );
 
-/// Shows a bottom sheet with the shared sheet style (drag handle, radius 28).
+/// Shows a bottom sheet with the shared sheet style (drag handle, radius 12).
 Future<T?> showTxSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
